@@ -11,13 +11,13 @@ import (
 type PublicKeyset struct {
 	profile Profile
 	pk      PublicKey
-	rlk     RelinearizationKey
+	rlk     RelinKey
 }
 
 type serializedPublicKeyset struct {
-	Profile Profile            `json:"profile"`
-	PK      PublicKey          `json:"pk"`
-	RLK     RelinearizationKey `json:"rlk"`
+	Profile Profile   `json:"profile"`
+	PK      PublicKey `json:"pk"`
+	RLK     RelinKey  `json:"rlk"`
 }
 
 func (pks PublicKeyset) Profile() Profile {
@@ -28,7 +28,7 @@ func (pks PublicKeyset) PK() PublicKey {
 	return pks.pk
 }
 
-func (pks PublicKeyset) RLK() RelinearizationKey {
+func (pks PublicKeyset) RLK() RelinKey {
 	return pks.rlk
 }
 
@@ -93,14 +93,14 @@ type Keyset struct {
 	profile Profile
 	sk      SecretKey
 	pk      PublicKey
-	rlk     RelinearizationKey
+	rlk     RelinKey
 }
 
 type serializedKeyset struct {
-	Profile Profile            `json:"profile"`
-	SK      SecretKey          `json:"sk"`
-	PK      PublicKey          `json:"pk"`
-	RLK     RelinearizationKey `json:"rlk"`
+	Profile Profile   `json:"profile"`
+	SK      SecretKey `json:"sk"`
+	PK      PublicKey `json:"pk"`
+	RLK     RelinKey  `json:"rlk"`
 }
 
 func (ks Keyset) Profile() Profile {
@@ -115,7 +115,7 @@ func (ks Keyset) PK() PublicKey {
 	return ks.pk
 }
 
-func (ks Keyset) RLK() RelinearizationKey {
+func (ks Keyset) RLK() RelinKey {
 	return ks.rlk
 }
 
@@ -202,6 +202,6 @@ func (profile Profile) GenKeys() (Keyset, error) {
 		profile: profile,
 		sk:      SecretKey{profile: profile, value: *sk},
 		pk:      PublicKey{profile: profile, value: *pk},
-		rlk:     RelinearizationKey{profile: profile, value: *rlk},
+		rlk:     RelinKey{profile: profile, value: *rlk},
 	}, nil
 }

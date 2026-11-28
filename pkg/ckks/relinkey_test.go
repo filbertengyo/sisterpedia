@@ -26,7 +26,7 @@ func TestRelinearizationKeyBinaryMarshalling(t *testing.T) {
 		return
 	}
 
-	var recastedKey RelinearizationKey
+	var recastedKey RelinKey
 	err = recastedKey.UnmarshalBinary(payload)
 	if err != nil {
 		t.Errorf("error while decoding key: %v", err)
@@ -64,7 +64,7 @@ func TestRelinearizationKeyJsonMarshalling(t *testing.T) {
 		return
 	}
 
-	var recastedKey RelinearizationKey
+	var recastedKey RelinKey
 	err = json.Unmarshal(payload, &recastedKey)
 	if err != nil {
 		t.Errorf("error while decoding key: %v", err)
