@@ -22,6 +22,32 @@ func (c Ciphertext) Profile() Profile {
 	return c.profile
 }
 
+func (c Ciphertext) Validate() error {
+	if c.value.MetaData == nil || len(c.value.Value) < 2 {
+		return new(ErrInvalidCiphertext)
+	}
+
+	if c.value.IsNTT != c.Profile().params.NTTFlag() {
+		return new(ErrInvalidCiphertext)
+	}
+
+	level := c.value.Value[0].Level()
+	if level < 0 || level > c.Profile().params.MaxLevelQ() {
+		return new(ErrInvalidCiphertext)
+	}
+
+	moduli := c.Profile().params.Q()[:level+1]
+
+	for _, p := range c.value.Value {
+		err := validatePoly(p, c.Profile().params.N(), moduli)
+		if err != nil {
+			return new(ErrInvalidCiphertext)
+		}
+	}
+
+	return nil
+}
+
 func (c Ciphertext) MarshalBinary() ([]byte, error) {
 	ciphertext, err := c.value.MarshalBinary()
 	if err != nil {

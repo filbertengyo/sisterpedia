@@ -105,3 +105,47 @@ func TestCiphertextJsonMarshal(t *testing.T) {
 		return
 	}
 }
+
+func TestCiphertextValidation(t *testing.T) {
+	profile, err := GetProfile("p1")
+	if err != nil {
+		t.Errorf("error when retrieving profile: %v", err)
+		return
+	}
+
+	keyset, err := profile.GenKeys()
+	if err != nil {
+		t.Errorf("error generating keyset: %v", err)
+		return
+	}
+
+	clientCrypto, err := keyset.NewClientCrypto()
+	if err != nil {
+		t.Errorf("error obtaining client crypto: %v", err)
+		return
+	}
+
+	ciphertext, err := clientCrypto.EncryptScalar(5761)
+	if err != nil {
+		t.Errorf("error obtaining ciphertext: %v", err)
+		return
+	}
+
+	err = ciphertext.Validate()
+	if err != nil {
+		t.Error("supposed valid ciphertext failed validation")
+	}
+
+	injectedProfile, err := GetProfile("p2")
+	if err != nil {
+		t.Errorf("error when retrieving injected profile: %v", err)
+		return
+	}
+
+	ciphertext.profile = injectedProfile
+
+	err = ciphertext.Validate()
+	if err == nil {
+		t.Error("invalid ciphertext passed validation")
+	}
+}

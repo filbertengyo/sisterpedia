@@ -33,4 +33,5 @@ const (
 	ErrInvalidRelinKey     = Error("invalid relinearization key")
 	ErrInvalidPublicKeyset = Error("invalid public keyset")
 	ErrInvalidKeyset       = Error("invalid keyset")
+	ErrInvalidCiphertext   = Error("invalid ciphertext")
 )
