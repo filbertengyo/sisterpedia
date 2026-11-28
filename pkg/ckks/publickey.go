@@ -22,6 +22,24 @@ func (pk PublicKey) Profile() Profile {
 	return pk.profile
 }
 
+func (pk PublicKey) Validate() error {
+	params := pk.Profile().params
+	key := pk.value
+
+	if len(key.Value) < 2 {
+		return new(ErrInvalidPublicKey)
+	}
+
+	for i := range key.Value {
+		err := validatePolyQP(key.Value[i], params)
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
 func (pk PublicKey) MarshalBinary() ([]byte, error) {
 	publicKey, err := pk.value.MarshalBinary()
 	if err != nil {

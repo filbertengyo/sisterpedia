@@ -22,6 +22,49 @@ func (rlk RelinKey) Profile() Profile {
 	return rlk.profile
 }
 
+func (rlk RelinKey) Validate() error {
+	params := rlk.Profile().params
+	key := rlk.value
+
+	target := rlwe.NewRelinearizationKey(params)
+
+	if key.BaseTwoDecomposition != target.BaseTwoDecomposition {
+		return new(ErrInvalidRelinKey)
+	}
+
+	if len(key.Value) != len(target.Value) {
+		return new(ErrInvalidRelinKey)
+	}
+
+	for i := range target.Value {
+		if len(key.Value[i]) != len(target.Value[i]) {
+			return new(ErrInvalidRelinKey)
+		}
+
+		for j := range target.Value[i] {
+			if len(key.Value[i][j]) != len(target.Value[i][j]) {
+				return new(ErrInvalidRelinKey)
+			}
+
+			for k := range key.Value[i][j] {
+				err := validatePolyQP(key.Value[i][j][k], params)
+				if err != nil {
+					return new(ErrInvalidRelinKey)
+				}
+			}
+		}
+	}
+
+	compressed := target.Degree() == 0
+	hasSeed := key.Seed != nil
+
+	if compressed != hasSeed {
+		return new(ErrInvalidRelinKey)
+	}
+
+	return nil
+}
+
 func (rlk RelinKey) MarshalBinary() ([]byte, error) {
 	relinKey, err := rlk.value.MarshalBinary()
 	if err != nil {

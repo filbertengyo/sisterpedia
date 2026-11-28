@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"testing"
+
+	"github.com/tuneinsight/lattigo/v6/schemes/ckks"
 )
 
 func TestP1Keygen(t *testing.T) {
@@ -110,6 +112,44 @@ func TestPublicKeysetJsonMarshalling(t *testing.T) {
 	}
 }
 
+func TestPublicKeysetValidation(t *testing.T) {
+	profile, err := GetProfile("p1")
+	if err != nil {
+		t.Errorf("unexpected error when retrieving profile")
+		return
+	}
+
+	keyset, err := profile.GenKeys()
+	if err != nil {
+		t.Errorf("error while generating keys: %v", err)
+		return
+	}
+
+	publicKeyset := keyset.ExportPublic()
+
+	err = publicKeyset.Validate()
+	if err != nil {
+		t.Errorf("supposed valid public keyset failed validation")
+	}
+
+	injectedProfile, err := GetProfile("p2")
+	if err != nil {
+		t.Errorf("unexpected error when retrieving injected profile")
+		return
+	}
+
+	kgen := ckks.NewKeyGenerator(injectedProfile.params)
+	sk := kgen.GenSecretKeyNew()
+	pk := kgen.GenPublicKeyNew(sk)
+
+	publicKeyset.pk.value = *pk
+
+	err = publicKeyset.Validate()
+	if err == nil {
+		t.Errorf("supposed invalid public keyset passed validation")
+	}
+}
+
 func TestKeysetBinaryMarshalling(t *testing.T) {
 	profile, err := GetProfile("p1")
 	if err != nil {
@@ -181,5 +221,41 @@ func TestKeysetJsonMarshalling(t *testing.T) {
 
 	if !bytes.Equal(payload, recastedPayload) {
 		t.Errorf("original and reconstructed payloads do not match")
+	}
+}
+
+func TestKeysetValidation(t *testing.T) {
+	profile, err := GetProfile("p1")
+	if err != nil {
+		t.Errorf("unexpected error when retrieving profile")
+		return
+	}
+
+	keyset, err := profile.GenKeys()
+	if err != nil {
+		t.Errorf("error while generating keys: %v", err)
+		return
+	}
+
+	err = keyset.Validate()
+	if err != nil {
+		t.Errorf("supposed valid keyset failed validation")
+	}
+
+	injectedProfile, err := GetProfile("p2")
+	if err != nil {
+		t.Errorf("unexpected error when retrieving injected profile")
+		return
+	}
+
+	kgen := ckks.NewKeyGenerator(injectedProfile.params)
+	sk := kgen.GenSecretKeyNew()
+	pk := kgen.GenPublicKeyNew(sk)
+
+	keyset.pk.value = *pk
+
+	err = keyset.Validate()
+	if err == nil {
+		t.Errorf("supposed invalid keyset passed validation")
 	}
 }

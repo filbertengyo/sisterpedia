@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/gob"
 	"encoding/json"
+	"errors"
 
 	"github.com/tuneinsight/lattigo/v6/schemes/ckks"
 )
@@ -30,6 +31,18 @@ func (pks PublicKeyset) PK() PublicKey {
 
 func (pks PublicKeyset) RLK() RelinKey {
 	return pks.rlk
+}
+
+func (pks PublicKeyset) Validate() error {
+	pkErr := pks.PK().Validate()
+	rlkErr := pks.RLK().Validate()
+
+	totalErr := errors.Join(pkErr, rlkErr)
+	if totalErr != nil {
+		return errors.Join(totalErr, new(ErrInvalidKeyset))
+	}
+
+	return nil
 }
 
 func (pks PublicKeyset) MarshalBinary() ([]byte, error) {
@@ -117,6 +130,19 @@ func (ks Keyset) PK() PublicKey {
 
 func (ks Keyset) RLK() RelinKey {
 	return ks.rlk
+}
+
+func (ks Keyset) Validate() error {
+	skErr := ks.SK().Validate()
+	pkErr := ks.PK().Validate()
+	rlkErr := ks.RLK().Validate()
+
+	totalErr := errors.Join(skErr, pkErr, rlkErr)
+	if totalErr != nil {
+		return errors.Join(totalErr, new(ErrInvalidKeyset))
+	}
+
+	return nil
 }
 
 func (ks Keyset) MarshalBinary() ([]byte, error) {

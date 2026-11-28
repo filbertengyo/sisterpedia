@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"testing"
+
+	"github.com/tuneinsight/lattigo/v6/schemes/ckks"
 )
 
 func TestPublicKeyBinaryMarshalling(t *testing.T) {
@@ -79,5 +81,41 @@ func TestPublicKeyJsonMarshalling(t *testing.T) {
 
 	if !bytes.Equal(payload, recastedPayload) {
 		t.Errorf("original and reconstructed payloads do not match")
+	}
+}
+
+func TestPublicKeyValidation(t *testing.T) {
+	profile, err := GetProfile("p1")
+	if err != nil {
+		t.Errorf("unexpected error when retrieving profile")
+		return
+	}
+
+	keyset, err := profile.GenKeys()
+	if err != nil {
+		t.Errorf("error while generating keys: %v", err)
+		return
+	}
+
+	err = keyset.PK().Validate()
+	if err != nil {
+		t.Errorf("supposed valid keyset failed validation")
+	}
+
+	injectedProfile, err := GetProfile("p2")
+	if err != nil {
+		t.Errorf("unexpected error when retrieving injected profile")
+		return
+	}
+
+	kgen := ckks.NewKeyGenerator(injectedProfile.params)
+	sk := kgen.GenSecretKeyNew()
+	pk := kgen.GenPublicKeyNew(sk)
+
+	keyset.pk.value = *pk
+
+	err = keyset.Validate()
+	if err == nil {
+		t.Errorf("supposed invalid keyset passed validation")
 	}
 }

@@ -22,6 +22,18 @@ func (sk SecretKey) Profile() Profile {
 	return sk.profile
 }
 
+func (sk SecretKey) Validate() error {
+	params := sk.Profile().params
+	key := sk.value
+
+	err := validatePolyQP(key.Value, params)
+	if err != nil {
+		return new(ErrInvalidSecretKey)
+	}
+
+	return nil
+}
+
 func (sk SecretKey) MarshalBinary() ([]byte, error) {
 	secretKey, err := sk.value.MarshalBinary()
 	if err != nil {
