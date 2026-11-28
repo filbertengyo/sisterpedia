@@ -47,7 +47,7 @@ func (p *Profile) UnmarshalBinary(data []byte) error {
 	name := string(data)
 	profile, err := GetProfile(name)
 	if err != nil {
-		return err
+		return NewEmbeddedError(err.Error(), []error{new(ErrInvalidProfile)})
 	}
 
 	p.name = profile.Name()
@@ -68,12 +68,12 @@ func (p *Profile) UnmarshalJSON(data []byte) error {
 	var name string
 	err := json.Unmarshal(data, &name)
 	if err != nil {
-		return err
+		return NewEmbeddedError(err.Error(), []error{new(ErrInvalidProfile)})
 	}
 
 	profile, err := GetProfile(name)
 	if err != nil {
-		return err
+		return NewEmbeddedError(err.Error(), []error{new(ErrInvalidProfile)})
 	}
 
 	p.name = profile.Name()
@@ -134,7 +134,8 @@ func GetProfile(name string) (Profile, error) {
 	profile, ok := profiles[name]
 
 	if !ok {
-		return Profile{}, fmt.Errorf("ckks profile \"%s\" not found", name)
+		err := fmt.Errorf("ckks profile \"%s\" not found", name)
+		return Profile{}, NewEmbeddedError(err.Error(), []error{new(ErrInvalidProfile)})
 	}
 
 	return profile, nil
