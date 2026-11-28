@@ -17,12 +17,21 @@ func ProfileToB64(profile ckks.Profile) (string, error) {
 }
 
 func ProfileFromB64(b64 string) (ckks.Profile, error) {
+	var profile ckks.Profile
+	var err error
+
+	defer func() {
+		if r := recover(); r != nil {
+			profile = ckks.Profile{}
+			err = new(ErrInvalidPayload)
+		}
+	}()
+
 	data, err := base64.StdEncoding.DecodeString(b64)
 	if err != nil {
 		return ckks.Profile{}, err
 	}
 
-	var profile ckks.Profile
 	err = profile.UnmarshalBinary(data)
 	if err != nil {
 		return ckks.Profile{}, err
@@ -38,7 +47,16 @@ func ProfileToJSON(profile ckks.Profile) (string, error) {
 
 func ProfileFromJSON(json string) (ckks.Profile, error) {
 	var profile ckks.Profile
-	err := profile.UnmarshalJSON([]byte(json))
+	var err error
+
+	defer func() {
+		if r := recover(); r != nil {
+			profile = ckks.Profile{}
+			err = new(ErrInvalidPayload)
+		}
+	}()
+
+	err = profile.UnmarshalJSON([]byte(json))
 	if err != nil {
 		return ckks.Profile{}, err
 	}

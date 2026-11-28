@@ -17,12 +17,21 @@ func CiphertextToB64(ciphertext ckks.Ciphertext) (string, error) {
 }
 
 func CiphertextFromB64(b64 string) (ckks.Ciphertext, error) {
+	var ciphertext ckks.Ciphertext
+	var err error
+
+	defer func() {
+		if r := recover(); r != nil {
+			ciphertext = ckks.Ciphertext{}
+			err = new(ErrInvalidPayload)
+		}
+	}()
+
 	data, err := base64.StdEncoding.DecodeString(b64)
 	if err != nil {
 		return ckks.Ciphertext{}, err
 	}
 
-	var ciphertext ckks.Ciphertext
 	err = ciphertext.UnmarshalBinary(data)
 	if err != nil {
 		return ckks.Ciphertext{}, err
@@ -43,7 +52,16 @@ func CiphertextToJSON(ciphertext ckks.Ciphertext) (string, error) {
 
 func CiphertextFromJSON(json string) (ckks.Ciphertext, error) {
 	var ciphertext ckks.Ciphertext
-	err := ciphertext.UnmarshalJSON([]byte(json))
+	var err error
+
+	defer func() {
+		if r := recover(); r != nil {
+			ciphertext = ckks.Ciphertext{}
+			err = new(ErrInvalidPayload)
+		}
+	}()
+
+	err = ciphertext.UnmarshalJSON([]byte(json))
 	if err != nil {
 		return ckks.Ciphertext{}, err
 	}
