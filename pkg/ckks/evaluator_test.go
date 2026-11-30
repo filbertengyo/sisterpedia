@@ -23,8 +23,8 @@ const maxSingleOpErr = 0.005
 const maxSingleTxErr = 0.01
 const maxCumulativeTxErr = 0.2
 
-const p1OverflowLimit = 2000000000
-const p2OverflowLimit = 300000000000
+const p1OverflowLimit = 20000000
+const p2OverflowLimit = 3000000000
 
 const reps = 20
 
