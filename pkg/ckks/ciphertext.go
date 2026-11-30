@@ -37,16 +37,16 @@ func (c Ciphertext) Describe() string {
 
 func (c Ciphertext) Validate() error {
 	if c.value.MetaData == nil || len(c.value.Value) < 2 {
-		return new(ErrInvalidCiphertext)
+		return ErrInvalidCiphertext
 	}
 
 	if c.value.IsNTT != c.Profile().params.NTTFlag() {
-		return new(ErrInvalidCiphertext)
+		return ErrInvalidCiphertext
 	}
 
 	level := c.value.Value[0].Level()
 	if level < 0 || level > c.Profile().params.MaxLevelQ() {
-		return new(ErrInvalidCiphertext)
+		return ErrInvalidCiphertext
 	}
 
 	moduli := c.Profile().params.Q()[:level+1]
@@ -54,7 +54,7 @@ func (c Ciphertext) Validate() error {
 	for _, p := range c.value.Value {
 		err := validatePoly(p, c.Profile().params.N(), moduli)
 		if err != nil {
-			return new(ErrInvalidCiphertext)
+			return fmt.Errorf("%w: %w", ErrInvalidCiphertext, err)
 		}
 	}
 

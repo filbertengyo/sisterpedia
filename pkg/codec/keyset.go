@@ -2,6 +2,7 @@ package codec
 
 import (
 	"encoding/base64"
+	"fmt"
 
 	"github.com/filbertengyo/sisterpedia/pkg/ckks"
 )
@@ -16,30 +17,27 @@ func KeysetToB64(keyset ckks.Keyset) (string, error) {
 	return b64, nil
 }
 
-func KeysetFromB64(b64 string) (ckks.Keyset, error) {
-	var keyset ckks.Keyset
-	var err error
-
+func KeysetFromB64(b64 string) (keyset ckks.Keyset, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			keyset = ckks.Keyset{}
-			err = new(ErrInvalidPayload)
+			err = fmt.Errorf("%w: %v", ErrInvalidPayload, r)
 		}
 	}()
 
 	data, err := base64.StdEncoding.DecodeString(b64)
 	if err != nil {
-		return ckks.Keyset{}, err
+		return ckks.Keyset{}, fmt.Errorf("%w: %w", ErrInvalidPayload, err)
 	}
 
 	err = keyset.UnmarshalBinary(data)
 	if err != nil {
-		return ckks.Keyset{}, err
+		return ckks.Keyset{}, fmt.Errorf("%w: %w", ErrInvalidPayload, err)
 	}
 
 	err = keyset.Validate()
 	if err != nil {
-		return ckks.Keyset{}, err
+		return ckks.Keyset{}, fmt.Errorf("%w: %w", ErrInvalidPayload, err)
 	}
 
 	return keyset, nil
@@ -50,25 +48,22 @@ func KeysetToJSON(keyset ckks.Keyset) (string, error) {
 	return string(raw), err
 }
 
-func KeysetFromJSON(json string) (ckks.Keyset, error) {
-	var keyset ckks.Keyset
-	var err error
-
+func KeysetFromJSON(json string) (keyset ckks.Keyset, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			keyset = ckks.Keyset{}
-			err = new(ErrInvalidPayload)
+			err = fmt.Errorf("%w: %v", ErrInvalidPayload, r)
 		}
 	}()
 
 	err = keyset.UnmarshalJSON([]byte(json))
 	if err != nil {
-		return ckks.Keyset{}, err
+		return ckks.Keyset{}, fmt.Errorf("%w: %w", ErrInvalidPayload, err)
 	}
 
 	err = keyset.Validate()
 	if err != nil {
-		return ckks.Keyset{}, err
+		return ckks.Keyset{}, fmt.Errorf("%w: %w", ErrInvalidPayload, err)
 	}
 
 	return keyset, nil
@@ -84,30 +79,27 @@ func PublicKeysetToB64(keyset ckks.PublicKeyset) (string, error) {
 	return b64, nil
 }
 
-func PublicKeysetFromB64(b64 string) (ckks.PublicKeyset, error) {
-	var keyset ckks.PublicKeyset
-	var err error
-
+func PublicKeysetFromB64(b64 string) (keyset ckks.PublicKeyset, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			keyset = ckks.PublicKeyset{}
-			err = new(ErrInvalidPayload)
+			err = fmt.Errorf("%w: %v", ErrInvalidPayload, r)
 		}
 	}()
 
 	data, err := base64.StdEncoding.DecodeString(b64)
 	if err != nil {
-		return ckks.PublicKeyset{}, err
+		return ckks.PublicKeyset{}, fmt.Errorf("%w: %w", ErrInvalidPayload, err)
 	}
 
 	err = keyset.UnmarshalBinary(data)
 	if err != nil {
-		return ckks.PublicKeyset{}, err
+		return ckks.PublicKeyset{}, fmt.Errorf("%w: %w", ErrInvalidPayload, err)
 	}
 
 	err = keyset.Validate()
 	if err != nil {
-		return ckks.PublicKeyset{}, err
+		return ckks.PublicKeyset{}, fmt.Errorf("%w: %w", ErrInvalidPayload, err)
 	}
 
 	return keyset, nil
@@ -118,25 +110,22 @@ func PublicKeysetToJSON(keyset ckks.PublicKeyset) (string, error) {
 	return string(raw), err
 }
 
-func PublicKeysetFromJSON(json string) (ckks.PublicKeyset, error) {
-	var keyset ckks.PublicKeyset
-	var err error
-
+func PublicKeysetFromJSON(json string) (keyset ckks.PublicKeyset, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			keyset = ckks.PublicKeyset{}
-			err = new(ErrInvalidPayload)
+			err = fmt.Errorf("%w: %v", ErrInvalidPayload, r)
 		}
 	}()
 
 	err = keyset.UnmarshalJSON([]byte(json))
 	if err != nil {
-		return ckks.PublicKeyset{}, err
+		return ckks.PublicKeyset{}, fmt.Errorf("%w: %w", ErrInvalidPayload, err)
 	}
 
 	err = keyset.Validate()
 	if err != nil {
-		return ckks.PublicKeyset{}, err
+		return ckks.PublicKeyset{}, fmt.Errorf("%w: %w", ErrInvalidPayload, err)
 	}
 
 	return keyset, nil

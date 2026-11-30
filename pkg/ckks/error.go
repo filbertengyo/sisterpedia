@@ -1,39 +1,16 @@
 package ckks
 
-type Error string
+import "github.com/filbertengyo/sisterpedia/pkg/util"
 
-func (e *Error) Error() string {
-	return string(*e)
-}
-
-type EmbeddedError struct {
-	message        string
-	embeddedErrors []error
-}
-
-func (e *EmbeddedError) Error() string {
-	return e.message
-}
-
-func (e *EmbeddedError) Unwrap() []error {
-	return e.embeddedErrors
-}
-
-func NewEmbeddedError(message string, errors []error) *EmbeddedError {
-	return &EmbeddedError{
-		message:        message,
-		embeddedErrors: errors,
-	}
-}
-
-const (
-	ErrInvalidProfile      = Error("invalid profile")
-	ErrInvalidSecretKey    = Error("invalid secret key")
-	ErrInvalidPublicKey    = Error("invalid public key")
-	ErrInvalidRelinKey     = Error("invalid relinearization key")
-	ErrInvalidPublicKeyset = Error("invalid public keyset")
-	ErrInvalidKeyset       = Error("invalid keyset")
-	ErrInvalidCiphertext   = Error("invalid ciphertext")
-	ErrInvalidArgument     = Error("invalid argument")
-	ErrExhausted           = Error("ciphertext is exhausted")
+var (
+	ErrInvalidProfile      = util.NewError("invalid profile")
+	ErrInvalidSecretKey    = util.NewError("invalid secret key")
+	ErrInvalidPublicKey    = util.NewError("invalid public key")
+	ErrInvalidRelinKey     = util.NewError("invalid relinearization key")
+	ErrInvalidPublicKeyset = util.NewError("invalid public keyset")
+	ErrInvalidKeyset       = util.NewError("invalid keyset")
+	ErrInvalidCiphertext   = util.NewError("invalid ciphertext")
+	ErrInvalidArgument     = util.NewError("invalid argument")
+	ErrExhausted           = util.NewError("ciphertext is exhausted")
+	ErrInvalidPolynomial   = util.NewError("invalid polynomial")
 )

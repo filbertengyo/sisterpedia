@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/filbertengyo/sisterpedia/config"
+	"github.com/filbertengyo/sisterpedia/pkg/util"
 	ckks "github.com/tuneinsight/lattigo/v6/schemes/ckks"
 	"gopkg.in/yaml.v3"
 )
@@ -47,7 +48,7 @@ func (p *Profile) UnmarshalBinary(data []byte) error {
 	name := string(data)
 	profile, err := GetProfile(name)
 	if err != nil {
-		return NewEmbeddedError(err.Error(), []error{new(ErrInvalidProfile)})
+		return util.NewEmbeddedError(err.Error(), ErrInvalidProfile)
 	}
 
 	p.name = profile.Name()
@@ -68,12 +69,12 @@ func (p *Profile) UnmarshalJSON(data []byte) error {
 	var name string
 	err := json.Unmarshal(data, &name)
 	if err != nil {
-		return NewEmbeddedError(err.Error(), []error{new(ErrInvalidProfile)})
+		return util.NewEmbeddedError(err.Error(), ErrInvalidProfile)
 	}
 
 	profile, err := GetProfile(name)
 	if err != nil {
-		return NewEmbeddedError(err.Error(), []error{new(ErrInvalidProfile)})
+		return util.NewEmbeddedError(err.Error(), ErrInvalidProfile)
 	}
 
 	p.name = profile.Name()
@@ -135,7 +136,7 @@ func GetProfile(name string) (Profile, error) {
 
 	if !ok {
 		err := fmt.Errorf("ckks profile \"%s\" not found", name)
-		return Profile{}, NewEmbeddedError(err.Error(), []error{new(ErrInvalidProfile)})
+		return Profile{}, util.NewEmbeddedError(err.Error(), ErrInvalidProfile)
 	}
 
 	return profile, nil

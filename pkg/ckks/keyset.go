@@ -39,7 +39,7 @@ func (pks PublicKeyset) Validate() error {
 
 	totalErr := errors.Join(pkErr, rlkErr)
 	if totalErr != nil {
-		return errors.Join(totalErr, new(ErrInvalidKeyset))
+		return errors.Join(totalErr, ErrInvalidKeyset)
 	}
 
 	return nil
@@ -139,7 +139,7 @@ func (ks Keyset) Validate() error {
 
 	totalErr := errors.Join(skErr, pkErr, rlkErr)
 	if totalErr != nil {
-		return errors.Join(totalErr, new(ErrInvalidKeyset))
+		return errors.Join(totalErr, ErrInvalidKeyset)
 	}
 
 	return nil

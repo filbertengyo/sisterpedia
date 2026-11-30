@@ -1,8 +1,7 @@
 package ckks
 
 import (
-	"errors"
-
+	"github.com/filbertengyo/sisterpedia/pkg/util"
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
 	"github.com/tuneinsight/lattigo/v6/schemes/ckks"
 )
@@ -40,7 +39,7 @@ func (cc ClientCrypto) DecryptScalar(ciphertext Ciphertext) (float64, error) {
 	}
 
 	if len(values) < 1 {
-		return 0, errors.New("plaintext is shorter than expected")
+		return 0, util.NewEmbeddedError("plaintext is shorter than expected", ErrInvalidCiphertext)
 	}
 
 	return values[0], nil

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/gob"
 	"encoding/json"
+	"fmt"
 
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
 )
@@ -28,7 +29,7 @@ func (sk SecretKey) Validate() error {
 
 	err := validatePolyQP(key.Value, params)
 	if err != nil {
-		return new(ErrInvalidSecretKey)
+		return fmt.Errorf("%w: %w", ErrInvalidSecretKey, err)
 	}
 
 	return nil

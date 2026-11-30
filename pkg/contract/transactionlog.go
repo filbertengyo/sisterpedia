@@ -1,7 +1,6 @@
 package contract
 
 import (
-	"errors"
 	"math"
 	"slices"
 )
@@ -48,7 +47,7 @@ func DecryptTransactionLog[CT any](decryptor decryptor[CT], ciphertext CT) (Tran
 	}
 
 	if int(math.Round(seedValues[0])) != TransactionLogMagicNumber0 {
-		return TransactionLog{}, errors.New("transaction log magic number does not match")
+		return TransactionLog{}, ErrMagicNumberMismatch
 	}
 
 	vectorSize := int(math.Round(seedValues[1]))
@@ -61,7 +60,7 @@ func DecryptTransactionLog[CT any](decryptor decryptor[CT], ciphertext CT) (Tran
 
 	offset := 2
 	if offset+1 > len(values) {
-		return TransactionLog{}, errors.New("unexpected end of vector")
+		return TransactionLog{}, ErrUnexpectedEndOfVector
 	}
 
 	logIdSizeValue := values[offset]
@@ -69,7 +68,7 @@ func DecryptTransactionLog[CT any](decryptor decryptor[CT], ciphertext CT) (Tran
 
 	offset += 1
 	if offset+logIdSize > len(values) {
-		return TransactionLog{}, errors.New("unexpected end of vector")
+		return TransactionLog{}, ErrUnexpectedEndOfVector
 	}
 
 	logIdValues := values[offset : offset+logIdSize]
@@ -79,7 +78,7 @@ func DecryptTransactionLog[CT any](decryptor decryptor[CT], ciphertext CT) (Tran
 
 	offset += logIdSize
 	if offset+1 > len(values) {
-		return TransactionLog{}, errors.New("unexpected end of vector")
+		return TransactionLog{}, ErrUnexpectedEndOfVector
 	}
 
 	productNumberSizeValue := values[offset]
@@ -87,7 +86,7 @@ func DecryptTransactionLog[CT any](decryptor decryptor[CT], ciphertext CT) (Tran
 
 	offset += 1
 	if offset+productNumberSize > len(values) {
-		return TransactionLog{}, errors.New("unexpected end of vector")
+		return TransactionLog{}, ErrUnexpectedEndOfVector
 	}
 
 	productNumberValues := values[offset : offset+productNumberSize]
@@ -97,7 +96,7 @@ func DecryptTransactionLog[CT any](decryptor decryptor[CT], ciphertext CT) (Tran
 
 	offset += productNumberSize
 	if offset+1 > len(values) {
-		return TransactionLog{}, errors.New("unexpected end of vector")
+		return TransactionLog{}, ErrUnexpectedEndOfVector
 	}
 
 	quantityValue := values[offset]
@@ -107,7 +106,7 @@ func DecryptTransactionLog[CT any](decryptor decryptor[CT], ciphertext CT) (Tran
 
 	offset += 1
 	if offset+1 > len(values) {
-		return TransactionLog{}, errors.New("unexpected end of vector")
+		return TransactionLog{}, ErrUnexpectedEndOfVector
 	}
 
 	discountNumberSizeValue := values[offset]
@@ -115,7 +114,7 @@ func DecryptTransactionLog[CT any](decryptor decryptor[CT], ciphertext CT) (Tran
 
 	offset += 1
 	if offset+discountNumberSize > len(values) {
-		return TransactionLog{}, errors.New("unexpected end of vector")
+		return TransactionLog{}, ErrUnexpectedEndOfVector
 	}
 
 	discountNumberValues := values[offset : offset+discountNumberSize]
@@ -137,7 +136,7 @@ func DecryptTransactionLog[CT any](decryptor decryptor[CT], ciphertext CT) (Tran
 	isNoisy := maxNoise > WarnNoiseTolerance
 
 	if maxNoise > MaxNoiseTolerance {
-		return TransactionLog{}, errors.New("ciphertext is too noisy")
+		return TransactionLog{}, ErrTooNoisy
 	}
 
 	return TransactionLog{

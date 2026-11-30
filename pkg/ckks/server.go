@@ -60,7 +60,7 @@ func (sc ServerCrypto) EncryptVectorAt(values []float64, level int) (Ciphertext,
 
 func (sc ServerCrypto) Verify(ciphertext Ciphertext) error {
 	if ciphertext.Profile().Name() != sc.PublicKeyset().Profile().Name() {
-		return new(ErrInvalidCiphertext)
+		return ErrInvalidCiphertext
 	}
 
 	return nil

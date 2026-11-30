@@ -2,6 +2,7 @@ package codec
 
 import (
 	"encoding/base64"
+	"fmt"
 
 	"github.com/filbertengyo/sisterpedia/pkg/ckks"
 )
@@ -16,30 +17,27 @@ func SecretKeyToB64(secretKey ckks.SecretKey) (string, error) {
 	return b64, nil
 }
 
-func SecretKeyFromB64(b64 string) (ckks.SecretKey, error) {
-	var secretKey ckks.SecretKey
-	var err error
-
+func SecretKeyFromB64(b64 string) (secretKey ckks.SecretKey, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			secretKey = ckks.SecretKey{}
-			err = new(ErrInvalidPayload)
+			err = fmt.Errorf("%w: %v", ErrInvalidPayload, r)
 		}
 	}()
 
 	data, err := base64.StdEncoding.DecodeString(b64)
 	if err != nil {
-		return ckks.SecretKey{}, err
+		return ckks.SecretKey{}, fmt.Errorf("%w: %w", ErrInvalidPayload, err)
 	}
 
 	err = secretKey.UnmarshalBinary(data)
 	if err != nil {
-		return ckks.SecretKey{}, err
+		return ckks.SecretKey{}, fmt.Errorf("%w: %w", ErrInvalidPayload, err)
 	}
 
 	err = secretKey.Validate()
 	if err != nil {
-		return ckks.SecretKey{}, err
+		return ckks.SecretKey{}, fmt.Errorf("%w: %w", ErrInvalidPayload, err)
 	}
 
 	return secretKey, nil
@@ -50,25 +48,22 @@ func SecretKeyToJSON(secretKey ckks.SecretKey) (string, error) {
 	return string(raw), err
 }
 
-func SecretKeyFromJSON(json string) (ckks.SecretKey, error) {
-	var secretKey ckks.SecretKey
-	var err error
-
+func SecretKeyFromJSON(json string) (secretKey ckks.SecretKey, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			secretKey = ckks.SecretKey{}
-			err = new(ErrInvalidPayload)
+			err = fmt.Errorf("%w: %v", ErrInvalidPayload, r)
 		}
 	}()
 
 	err = secretKey.UnmarshalJSON([]byte(json))
 	if err != nil {
-		return ckks.SecretKey{}, err
+		return ckks.SecretKey{}, fmt.Errorf("%w: %w", ErrInvalidPayload, err)
 	}
 
 	err = secretKey.Validate()
 	if err != nil {
-		return ckks.SecretKey{}, err
+		return ckks.SecretKey{}, fmt.Errorf("%w: %w", ErrInvalidPayload, err)
 	}
 
 	return secretKey, nil
@@ -84,30 +79,27 @@ func PublicKeyToB64(publicKey ckks.PublicKey) (string, error) {
 	return b64, nil
 }
 
-func PublicKeyFromB64(b64 string) (ckks.PublicKey, error) {
-	var publicKey ckks.PublicKey
-	var err error
-
+func PublicKeyFromB64(b64 string) (publicKey ckks.PublicKey, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			publicKey = ckks.PublicKey{}
-			err = new(ErrInvalidPayload)
+			err = fmt.Errorf("%w: %v", ErrInvalidPayload, r)
 		}
 	}()
 
 	data, err := base64.StdEncoding.DecodeString(b64)
 	if err != nil {
-		return ckks.PublicKey{}, err
+		return ckks.PublicKey{}, fmt.Errorf("%w: %w", ErrInvalidPayload, err)
 	}
 
 	err = publicKey.UnmarshalBinary(data)
 	if err != nil {
-		return ckks.PublicKey{}, err
+		return ckks.PublicKey{}, fmt.Errorf("%w: %w", ErrInvalidPayload, err)
 	}
 
 	err = publicKey.Validate()
 	if err != nil {
-		return ckks.PublicKey{}, err
+		return ckks.PublicKey{}, fmt.Errorf("%w: %w", ErrInvalidPayload, err)
 	}
 
 	return publicKey, nil
@@ -118,25 +110,22 @@ func PublicKeyToJSON(publicKey ckks.PublicKey) (string, error) {
 	return string(raw), err
 }
 
-func PublicKeyFromJSON(json string) (ckks.PublicKey, error) {
-	var publicKey ckks.PublicKey
-	var err error
-
+func PublicKeyFromJSON(json string) (publicKey ckks.PublicKey, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			publicKey = ckks.PublicKey{}
-			err = new(ErrInvalidPayload)
+			err = fmt.Errorf("%w: %v", ErrInvalidPayload, r)
 		}
 	}()
 
 	err = publicKey.UnmarshalJSON([]byte(json))
 	if err != nil {
-		return ckks.PublicKey{}, err
+		return ckks.PublicKey{}, fmt.Errorf("%w: %w", ErrInvalidPayload, err)
 	}
 
 	err = publicKey.Validate()
 	if err != nil {
-		return ckks.PublicKey{}, err
+		return ckks.PublicKey{}, fmt.Errorf("%w: %w", ErrInvalidPayload, err)
 	}
 
 	return publicKey, nil
@@ -152,30 +141,27 @@ func RelinKeyToB64(relinKey ckks.RelinKey) (string, error) {
 	return b64, nil
 }
 
-func RelinKeyFromB64(b64 string) (ckks.RelinKey, error) {
-	var relinKey ckks.RelinKey
-	var err error
-
+func RelinKeyFromB64(b64 string) (relinKey ckks.RelinKey, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			relinKey = ckks.RelinKey{}
-			err = new(ErrInvalidPayload)
+			err = fmt.Errorf("%w: %v", ErrInvalidPayload, r)
 		}
 	}()
 
 	data, err := base64.StdEncoding.DecodeString(b64)
 	if err != nil {
-		return ckks.RelinKey{}, err
+		return ckks.RelinKey{}, fmt.Errorf("%w: %w", ErrInvalidPayload, err)
 	}
 
 	err = relinKey.UnmarshalBinary(data)
 	if err != nil {
-		return ckks.RelinKey{}, err
+		return ckks.RelinKey{}, fmt.Errorf("%w: %w", ErrInvalidPayload, err)
 	}
 
 	err = relinKey.Validate()
 	if err != nil {
-		return ckks.RelinKey{}, err
+		return ckks.RelinKey{}, fmt.Errorf("%w: %w", ErrInvalidPayload, err)
 	}
 
 	return relinKey, nil
@@ -186,25 +172,22 @@ func RelinKeyToJSON(relinKey ckks.RelinKey) (string, error) {
 	return string(raw), err
 }
 
-func RelinKeyFromJSON(json string) (ckks.RelinKey, error) {
-	var relinKey ckks.RelinKey
-	var err error
-
+func RelinKeyFromJSON(json string) (relinKey ckks.RelinKey, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			relinKey = ckks.RelinKey{}
-			err = new(ErrInvalidPayload)
+			err = fmt.Errorf("%w: %v", ErrInvalidPayload, r)
 		}
 	}()
 
 	err = relinKey.UnmarshalJSON([]byte(json))
 	if err != nil {
-		return ckks.RelinKey{}, err
+		return ckks.RelinKey{}, fmt.Errorf("%w: %w", ErrInvalidPayload, err)
 	}
 
 	err = relinKey.Validate()
 	if err != nil {
-		return ckks.RelinKey{}, err
+		return ckks.RelinKey{}, fmt.Errorf("%w: %w", ErrInvalidPayload, err)
 	}
 
 	return relinKey, nil

@@ -1,8 +1,7 @@
 package ckks
 
 import (
-	"errors"
-
+	"github.com/filbertengyo/sisterpedia/pkg/util"
 	"github.com/tuneinsight/lattigo/v6/ring"
 	"github.com/tuneinsight/lattigo/v6/ring/ringqp"
 	"github.com/tuneinsight/lattigo/v6/schemes/ckks"
@@ -10,19 +9,19 @@ import (
 
 func validatePoly(p ring.Poly, N int, moduli []uint64) error {
 	if len(p.Coeffs) != len(moduli) {
-		return errors.New("coeffs don't match moduli")
+		return util.NewEmbeddedError("coeffs don't match moduli", ErrInvalidPolynomial)
 	}
 
 	for i, row := range p.Coeffs {
 		if len(row) != N {
-			return errors.New("length of coeffs row does not match N")
+			return util.NewEmbeddedError("length of coeffs row does not match N", ErrInvalidPolynomial)
 		}
 
 		qi := moduli[i]
 
 		for _, c := range row {
 			if c >= qi {
-				return errors.New("coeff row element is not properly reduced")
+				return util.NewEmbeddedError("coeff row element is not properly reduced", ErrInvalidPolynomial)
 			}
 		}
 	}

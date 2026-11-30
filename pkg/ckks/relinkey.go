@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/gob"
 	"encoding/json"
+	"fmt"
 
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
 )
@@ -29,27 +30,27 @@ func (rlk RelinKey) Validate() error {
 	target := rlwe.NewRelinearizationKey(params)
 
 	if key.BaseTwoDecomposition != target.BaseTwoDecomposition {
-		return new(ErrInvalidRelinKey)
+		return ErrInvalidRelinKey
 	}
 
 	if len(key.Value) != len(target.Value) {
-		return new(ErrInvalidRelinKey)
+		return ErrInvalidRelinKey
 	}
 
 	for i := range target.Value {
 		if len(key.Value[i]) != len(target.Value[i]) {
-			return new(ErrInvalidRelinKey)
+			return ErrInvalidRelinKey
 		}
 
 		for j := range target.Value[i] {
 			if len(key.Value[i][j]) != len(target.Value[i][j]) {
-				return new(ErrInvalidRelinKey)
+				return ErrInvalidRelinKey
 			}
 
 			for k := range key.Value[i][j] {
 				err := validatePolyQP(key.Value[i][j][k], params)
 				if err != nil {
-					return new(ErrInvalidRelinKey)
+					return fmt.Errorf("%w: %w", ErrInvalidRelinKey, err)
 				}
 			}
 		}
@@ -59,7 +60,7 @@ func (rlk RelinKey) Validate() error {
 	hasSeed := key.Seed != nil
 
 	if compressed != hasSeed {
-		return new(ErrInvalidRelinKey)
+		return ErrInvalidRelinKey
 	}
 
 	return nil

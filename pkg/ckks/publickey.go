@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/gob"
 	"encoding/json"
+	"fmt"
 
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
 )
@@ -27,13 +28,13 @@ func (pk PublicKey) Validate() error {
 	key := pk.value
 
 	if len(key.Value) < 2 {
-		return new(ErrInvalidPublicKey)
+		return ErrInvalidPublicKey
 	}
 
 	for i := range key.Value {
 		err := validatePolyQP(key.Value[i], params)
 		if err != nil {
-			return err
+			return fmt.Errorf("%w: %w", ErrInvalidPublicKey, err)
 		}
 	}
 

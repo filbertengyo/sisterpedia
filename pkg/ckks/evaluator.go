@@ -122,7 +122,7 @@ func (e Evaluator) MulFull(a Ciphertext, b Ciphertext) (Ciphertext, error) {
 
 	err = e.evaluator.Rescale(ciphertext, ciphertext)
 	if err != nil {
-		return Ciphertext{}, new(ErrExhausted)
+		return Ciphertext{}, ErrExhausted
 	}
 
 	return e.encode(*ciphertext), nil
@@ -141,7 +141,7 @@ func (e Evaluator) MulPartial(a Ciphertext, b []float64) (Ciphertext, error) {
 
 	err = e.evaluator.Rescale(ciphertext, ciphertext)
 	if err != nil {
-		return Ciphertext{}, new(ErrExhausted)
+		return Ciphertext{}, ErrExhausted
 	}
 
 	return e.encode(*ciphertext), nil
@@ -160,7 +160,7 @@ func (e Evaluator) MulSingle(a Ciphertext, b float64) (Ciphertext, error) {
 
 	err = e.evaluator.Rescale(ciphertext, ciphertext)
 	if err != nil {
-		return Ciphertext{}, new(ErrExhausted)
+		return Ciphertext{}, ErrExhausted
 	}
 
 	return e.encode(*ciphertext), nil
@@ -211,7 +211,7 @@ func (e Evaluator) partialTransform(a Ciphertext, b []float64) (rlwe.Ciphertext,
 	}
 
 	if len(b) > e.sc.pks.profile.params.MaxSlots() {
-		return rlwe.Ciphertext{}, nil, new(ErrInvalidArgument)
+		return rlwe.Ciphertext{}, nil, ErrInvalidArgument
 	}
 
 	return a.value, b, nil
