@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/gob"
 	"encoding/json"
+	"fmt"
 
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
 )
@@ -20,6 +21,18 @@ type serializedCiphertext struct {
 
 func (c Ciphertext) Profile() Profile {
 	return c.profile
+}
+
+func (c Ciphertext) Level() int {
+	return c.value.Level()
+}
+
+func (c Ciphertext) Log2Scale() float64 {
+	return c.value.LogScale()
+}
+
+func (c Ciphertext) Describe() string {
+	return fmt.Sprintf("ciphertext of level %d and log2 scale %f", c.Level(), c.Log2Scale())
 }
 
 func (c Ciphertext) Validate() error {
