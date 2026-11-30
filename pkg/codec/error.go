@@ -19,7 +19,7 @@ func (e *EmbeddedError) Unwrap() []error {
 	return e.embeddedErrors
 }
 
-func NewEmbeddedError(message string, errors... error) *EmbeddedError {
+func NewEmbeddedError(message string, errors ...error) *EmbeddedError {
 	return &EmbeddedError{
 		message:        message,
 		embeddedErrors: errors,

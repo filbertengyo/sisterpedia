@@ -6,7 +6,7 @@ import (
 )
 
 type Evaluator struct {
-	sc ServerCrypto
+	sc        ServerCrypto
 	evaluator ckks.Evaluator
 }
 
@@ -16,7 +16,7 @@ func (sc ServerCrypto) NewEvaluator() Evaluator {
 	evaluator := ckks.NewEvaluator(params, evks)
 
 	return Evaluator{
-		sc: sc,
+		sc:        sc,
 		evaluator: *evaluator,
 	}
 }
@@ -181,13 +181,21 @@ func (e Evaluator) fullTransform(a Ciphertext, b Ciphertext) (rlwe.Ciphertext, r
 	c2 := b.value
 	if c1.Level() > c2.Level() {
 		c1 = *c1.CopyNew()
-		e.evaluator.SetScale(&c1, c2.Scale)
+
+		err = e.evaluator.SetScale(&c1, c2.Scale)
+		if err != nil {
+			return rlwe.Ciphertext{}, rlwe.Ciphertext{}, err
+		}
 
 		diff := c1.Level() - c2.Level()
 		e.evaluator.DropLevel(&c1, diff)
 	} else if c1.Level() < c2.Level() {
 		c2 = *c2.CopyNew()
-		e.evaluator.SetScale(&c2, c1.Scale)
+
+		err = e.evaluator.SetScale(&c2, c1.Scale)
+		if err != nil {
+			return rlwe.Ciphertext{}, rlwe.Ciphertext{}, err
+		}
 
 		diff := c2.Level() - c1.Level()
 		e.evaluator.DropLevel(&c2, diff)
@@ -221,6 +229,6 @@ func (e Evaluator) singleTransform(a Ciphertext, b float64) (rlwe.Ciphertext, fl
 func (e Evaluator) encode(c rlwe.Ciphertext) Ciphertext {
 	return Ciphertext{
 		profile: e.sc.pks.profile,
-		value: c,
+		value:   c,
 	}
 }

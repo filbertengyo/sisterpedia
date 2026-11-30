@@ -34,6 +34,6 @@ const (
 	ErrInvalidPublicKeyset = Error("invalid public keyset")
 	ErrInvalidKeyset       = Error("invalid keyset")
 	ErrInvalidCiphertext   = Error("invalid ciphertext")
-	ErrInvalidArgument	   = Error("invalid argument")
-	ErrExhausted		   = Error("ciphertext is exhausted")
+	ErrInvalidArgument     = Error("invalid argument")
+	ErrExhausted           = Error("ciphertext is exhausted")
 )

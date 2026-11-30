@@ -256,7 +256,7 @@ func getDeps(profile string) (ClientCrypto, Evaluator, error) {
 		return ClientCrypto{}, Evaluator{}, err
 	}
 
-	e := c.ServerCrypto.NewEvaluator()
+	e := c.NewEvaluator()
 
 	return c, e, nil
 }
@@ -554,7 +554,8 @@ func testOverflow(t *testing.T, p string, l float64) {
 		b = transact(b, price, quantity, discount, flatcut)
 		cb, err = ctransact(ev, cb, price, quantity, discount, flatcut)
 		if err != nil {
-
+			t.Error(err)
+			return
 		}
 
 		p, err := cc.DecryptScalar(cb)

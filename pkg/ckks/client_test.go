@@ -99,7 +99,7 @@ func TestDecryptVector(t *testing.T) {
 	}
 
 	maxDist := 0.001
-	for i, _ := range plaintext {
+	for i := range plaintext {
 		dist := math.Abs(decrypted[i] - plaintext[i])
 		if dist > maxDist {
 			t.Errorf("distance on element %d between plaintext (%f) and decrypted (%f) is too large", i, plaintext, decrypted)

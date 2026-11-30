@@ -68,7 +68,7 @@ func (c Ciphertext) MarshalBinary() ([]byte, error) {
 	}
 
 	payload := serializedCiphertext{
-		Profile: c.Profile(),
+		Profile:    c.Profile(),
 		Ciphertext: ciphertext,
 	}
 
