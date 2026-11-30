@@ -180,10 +180,16 @@ func (e Evaluator) fullTransform(a Ciphertext, b Ciphertext) (rlwe.Ciphertext, r
 	c1 := a.value
 	c2 := b.value
 	if c1.Level() > c2.Level() {
+		c1 = *c1.CopyNew()
+		e.evaluator.SetScale(&c1, c2.Scale)
+
 		diff := c1.Level() - c2.Level()
 		e.evaluator.DropLevel(&c1, diff)
 	} else if c1.Level() < c2.Level() {
-		diff := c1.Level() - c2.Level()
+		c2 = *c2.CopyNew()
+		e.evaluator.SetScale(&c2, c1.Scale)
+
+		diff := c2.Level() - c1.Level()
 		e.evaluator.DropLevel(&c2, diff)
 	}
 

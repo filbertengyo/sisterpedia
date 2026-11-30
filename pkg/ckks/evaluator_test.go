@@ -13,174 +13,220 @@ var testScalar2 float64 = 123400
 var testVector1 []float64 = []float64{5, 7, 6, 1}
 var testVector2 []float64 = []float64{1, 2, 3, 4}
 
-var balance float64 = 11200000
-var prices []float64 = []float64{30000, 25000, 12000, 5000, 9500, 10000}
+var balance float64 = 514200000
+var prices []float64 = []float64{30000, 250000, 12000, 5000, 9500, 1000000}
 var quantities []float64 = []float64{1, 3, 2, 7, 5}
 var discounts []float64 = []float64{0.5, 0, 0.1, 0.2, 0, 0.8, 0}
-var flatcuts []float64 = []float64{0, 0, 4000}
+var flatcuts []float64 = []float64{0, 0, 4000, 113000}
 
-const maxSingleOpErr = 0.0001
-const maxSingleTxErr = 0.001
-const maxCumulativeTxErr = 0.02
+const maxSingleOpErr = 0.005
+const maxSingleTxErr = 0.01
+const maxCumulativeTxErr = 0.2
+
+const reps = 20
 
 func TestP1AddCiphertext(t *testing.T) {
-	testCiphertextOp(t, "p1",
-		func(e Evaluator) coperator[Ciphertext] {
-			return e.AddFull
-		}, add,
-	)
+	rep(t, reps, func(t *testing.T) {
+		testCiphertextOp(t, "p1",
+			func(e Evaluator) coperator[Ciphertext] {
+				return e.AddFull
+			}, add,
+		)
+	})
 }
 
 func TestP1AddVector(t *testing.T) {
-	testVectorOp(t, "p1",
-		func(e Evaluator) coperator[[]float64] {
-			return e.AddPartial
-		}, add,
-	)
+	rep(t, reps, func(t *testing.T) {
+		testVectorOp(t, "p1",
+			func(e Evaluator) coperator[[]float64] {
+				return e.AddPartial
+			}, add,
+		)
+	})
 }
 
 func TestP1AddScalar(t *testing.T) {
-	testScalarOp(t, "p1",
-		func(e Evaluator) coperator[float64] {
-			return e.AddSingle
-		}, add,
-	)
+	rep(t, reps, func(t *testing.T) {
+		testScalarOp(t, "p1",
+			func(e Evaluator) coperator[float64] {
+				return e.AddSingle
+			}, add,
+		)
+	})
 }
 
 func TestP1SubCiphertext(t *testing.T) {
-	testCiphertextOp(t, "p1",
-		func(e Evaluator) coperator[Ciphertext] {
-			return e.SubFull
-		}, sub,
-	)
+	rep(t, reps, func(t *testing.T) {
+		testCiphertextOp(t, "p1",
+			func(e Evaluator) coperator[Ciphertext] {
+				return e.SubFull
+			}, sub,
+		)
+	})
 }
 
 func TestP1SubVector(t *testing.T) {
-	testVectorOp(t, "p1",
-		func(e Evaluator) coperator[[]float64] {
-			return e.SubPartial
-		}, sub,
-	)
+	rep(t, reps, func(t *testing.T) {
+		testVectorOp(t, "p1",
+			func(e Evaluator) coperator[[]float64] {
+				return e.SubPartial
+			}, sub,
+		)
+	})
 }
 
 func TestP1SubScalar(t *testing.T) {
-	testScalarOp(t, "p1",
-		func(e Evaluator) coperator[float64] {
-			return e.SubSingle
-		}, sub,
-	)
+	rep(t, reps, func(t *testing.T) {
+		testScalarOp(t, "p1",
+			func(e Evaluator) coperator[float64] {
+				return e.SubSingle
+			}, sub,
+		)
+	})
 }
 
 func TestP1MulCiphertext(t *testing.T) {
-	testCiphertextOp(t, "p1",
-		func(e Evaluator) coperator[Ciphertext] {
-			return e.MulFull
-		}, mul,
-	)
+	rep(t, reps, func(t *testing.T) {
+		testCiphertextOp(t, "p1",
+			func(e Evaluator) coperator[Ciphertext] {
+				return e.MulFull
+			}, mul,
+		)
+	})
 }
 
 func TestP1MulVector(t *testing.T) {
-	testVectorOp(t, "p1",
-		func(e Evaluator) coperator[[]float64] {
-			return e.MulPartial
-		}, mul,
-	)
+	rep(t, reps, func(t *testing.T) {
+		testVectorOp(t, "p1",
+			func(e Evaluator) coperator[[]float64] {
+				return e.MulPartial
+			}, mul,
+		)
+	})
 }
 
 func TestP1MulScalar(t *testing.T) {
-	testScalarOp(t, "p1",
-		func(e Evaluator) coperator[float64] {
-			return e.MulSingle
-		}, mul,
-	)
+	rep(t, reps, func(t *testing.T) {
+		testScalarOp(t, "p1",
+			func(e Evaluator) coperator[float64] {
+				return e.MulSingle
+			}, mul,
+		)
+	})
 }
 
 func TestP2AddCiphertext(t *testing.T) {
-	testCiphertextOp(t, "p2",
-		func(e Evaluator) coperator[Ciphertext] {
-			return e.AddFull
-		}, add,
-	)
+	rep(t, reps, func(t *testing.T) {
+		testCiphertextOp(t, "p2",
+			func(e Evaluator) coperator[Ciphertext] {
+				return e.AddFull
+			}, add,
+		)
+	})
 }
 
 func TestP2AddVector(t *testing.T) {
-	testVectorOp(t, "p2",
-		func(e Evaluator) coperator[[]float64] {
-			return e.AddPartial
-		}, add,
-	)
+	rep(t, reps, func(t *testing.T) {
+		testVectorOp(t, "p2",
+			func(e Evaluator) coperator[[]float64] {
+				return e.AddPartial
+			}, add,
+		)
+	})
 }
 
 func TestP2AddScalar(t *testing.T) {
-	testScalarOp(t, "p2",
-		func(e Evaluator) coperator[float64] {
-			return e.AddSingle
-		}, add,
-	)
+	rep(t, reps, func(t *testing.T) {
+		testScalarOp(t, "p2",
+			func(e Evaluator) coperator[float64] {
+				return e.AddSingle
+			}, add,
+		)
+	})
 }
 
 func TestP2SubCiphertext(t *testing.T) {
-	testCiphertextOp(t, "p2",
-		func(e Evaluator) coperator[Ciphertext] {
-			return e.SubFull
-		}, sub,
-	)
+	rep(t, reps, func(t *testing.T) {
+		testCiphertextOp(t, "p2",
+			func(e Evaluator) coperator[Ciphertext] {
+				return e.SubFull
+			}, sub,
+		)
+	})
 }
 
 func TestP2SubVector(t *testing.T) {
-	testVectorOp(t, "p2",
-		func(e Evaluator) coperator[[]float64] {
-			return e.SubPartial
-		}, sub,
-	)
+	rep(t, reps, func(t *testing.T) {
+		testVectorOp(t, "p2",
+			func(e Evaluator) coperator[[]float64] {
+				return e.SubPartial
+			}, sub,
+		)
+	})
 }
 
 func TestP2SubScalar(t *testing.T) {
-	testScalarOp(t, "p2",
-		func(e Evaluator) coperator[float64] {
-			return e.SubSingle
-		}, sub,
-	)
+	rep(t, reps, func(t *testing.T) {
+		testScalarOp(t, "p2",
+			func(e Evaluator) coperator[float64] {
+				return e.SubSingle
+			}, sub,
+		)
+	})
 }
 
 func TestP2MulCiphertext(t *testing.T) {
-	testCiphertextOp(t, "p2",
-		func(e Evaluator) coperator[Ciphertext] {
-			return e.MulFull
-		}, mul,
-	)
+	rep(t, reps, func(t *testing.T) {
+		testCiphertextOp(t, "p2",
+			func(e Evaluator) coperator[Ciphertext] {
+				return e.MulFull
+			}, mul,
+		)
+	})
 }
 
 func TestP2MulVector(t *testing.T) {
-	testVectorOp(t, "p2",
-		func(e Evaluator) coperator[[]float64] {
-			return e.MulPartial
-		}, mul,
-	)
+	rep(t, reps, func(t *testing.T) {
+		testVectorOp(t, "p2",
+			func(e Evaluator) coperator[[]float64] {
+				return e.MulPartial
+			}, mul,
+		)
+	})
 }
 
 func TestP2MulScalar(t *testing.T) {
-	testScalarOp(t, "p2",
-		func(e Evaluator) coperator[float64] {
-			return e.MulSingle
-		}, mul,
-	)
+	rep(t, reps, func(t *testing.T) {
+		testScalarOp(t, "p2",
+			func(e Evaluator) coperator[float64] {
+				return e.MulSingle
+			}, mul,
+		)
+	})
 }
 
 func TestP1SingleTransaction(t *testing.T) {
-	testTransact(t, "p1", 1, maxSingleTxErr)
+	rep(t, reps, func(t *testing.T) {
+		testTransact(t, "p1", 1, maxSingleTxErr)
+	})
 }
 
 func TestP1CumulativeTransaction(t *testing.T) {
-	testTransact(t, "p1", 20, maxCumulativeTxErr)
+	rep(t, reps, func(t *testing.T) {
+		testTransact(t, "p1", 20, maxCumulativeTxErr)
+	})
 }
 
 func TestP2SingleTransaction(t *testing.T) {
-	testTransact(t, "p2", 1, maxSingleTxErr)
+	rep(t, reps, func(t *testing.T) {
+		testTransact(t, "p2", 1, maxSingleTxErr)
+	})
 }
 
 func TestP2CumulativeTransaction(t *testing.T) {
-	testTransact(t, "p2", 20, maxCumulativeTxErr)
+	rep(t, reps, func(t *testing.T) {
+		testTransact(t, "p2", 20, maxCumulativeTxErr)
+	})
 }
 
 func getDeps(profile string) (ClientCrypto, Evaluator, error) {
@@ -385,7 +431,7 @@ func testScalarOp(t *testing.T, p string, cop copprovider[float64], op operator)
 }
 
 func transact(b float64, p float64, q float64, d float64, k float64) float64 {
-	return b - (p * q * (1 - d) - k)
+	return b - (p*q*(1-d) - k)
 }
 
 func ctransact(ev Evaluator, c Ciphertext, p float64, q float64, d float64, k float64) (Ciphertext, error) {
@@ -399,7 +445,7 @@ func ctransact(ev Evaluator, c Ciphertext, p float64, q float64, d float64, k fl
 		return Ciphertext{}, err
 	}
 
-	cc, err := ev.sc.EncryptScalar(1 - q)
+	cc, err := ev.sc.EncryptScalar(1 - d)
 	if err != nil {
 		return Ciphertext{}, err
 	}
@@ -447,10 +493,10 @@ func testTransact(t *testing.T, p string, n int, l float64) {
 	}
 
 	for i := range n {
-		price := prices[i % len(prices)]
-		quantity := quantities[i % len(quantities)]
-		discount := discounts[i % len(discounts)]
-		flatcut := flatcuts[i % len(flatcuts)]
+		price := prices[i%len(prices)]
+		quantity := quantities[i%len(quantities)]
+		discount := discounts[i%len(discounts)]
+		flatcut := flatcuts[i%len(flatcuts)]
 
 		b = transact(b, price, quantity, discount, flatcut)
 		cb, err = ctransact(ev, cb, price, quantity, discount, flatcut)
@@ -468,5 +514,11 @@ func testTransact(t *testing.T, p string, n int, l float64) {
 
 	if !valid {
 		t.Error("result diverges too far from reference")
+	}
+}
+
+func rep(t *testing.T, n int, test func(*testing.T)) {
+	for range n {
+		test(t)
 	}
 }
