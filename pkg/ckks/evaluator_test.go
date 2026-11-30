@@ -7,8 +7,8 @@ import (
 	"testing"
 )
 
-var testScalar1 float64 = 5761
-var testScalar2 float64 = 1234
+var testScalar1 float64 = 5761000
+var testScalar2 float64 = 123400
 
 var testVector1 []float64 = []float64{5, 7, 6, 1}
 var testVector2 []float64 = []float64{1, 2, 3, 4}
@@ -252,8 +252,6 @@ func scalarVerifyWith(cc ClientCrypto, c Ciphertext, v float64, t float64) (bool
 	if err != nil {
 		return false, err
 	}
-
-	print(p, " ", v, "\n")
 
 	return math.Abs(p-v) <= t, nil
 }
