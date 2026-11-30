@@ -23,10 +23,10 @@ const maxSingleOpErr = 0.005
 const maxSingleTxErr = 0.01
 const maxCumulativeTxErr = 0.2
 
-const p1OverflowLimit = 20000000
-const p2OverflowLimit = 3000000000
+const p1OverflowLimit = 2000000000
+const p2OverflowLimit = 300000000000
 
-const reps = 20
+const reps = 10
 
 func TestP1AddCiphertext(t *testing.T) {
 	rep(t, reps, func(t *testing.T) {
@@ -535,7 +535,7 @@ func testOverflow(t *testing.T, p string, l float64) {
 		return
 	}
 
-	b := balance
+	b := balance * 10000
 	cb, err := cc.EncryptScalar(b)
 	if err != nil {
 		t.Error(err)

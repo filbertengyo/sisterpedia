@@ -25,4 +25,3 @@ Setelah transaksi pertama saldo tetap di level L-2;
 p1 has a limit of ~2.000.000.000 before overflowing.
 p2 has a limit of ~300.000.000.000 before overflowing.
 Both profiles are tested to have an error no more than 0.2 after 20 transactions starting from a starting balance of ~500.000.000.
-Commited overflow limit testing is truncated to avoid time limits on ci pipeline.
