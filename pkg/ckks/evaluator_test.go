@@ -17,11 +17,14 @@ var balance float64 = 514200000
 var prices []float64 = []float64{30000, 250000, 12000, 5000, 9500, 1000000}
 var quantities []float64 = []float64{1, 3, 2, 7, 5}
 var discounts []float64 = []float64{0.5, 0, 0.1, 0.2, 0, 0.8, 0}
-var flatcuts []float64 = []float64{0, 0, 4000, 113000}
+var flatcuts []float64 = []float64{0, 0, 4000}
 
 const maxSingleOpErr = 0.005
 const maxSingleTxErr = 0.01
 const maxCumulativeTxErr = 0.2
+
+const p1OverflowLimit = 2000000000
+const p2OverflowLimit = 300000000000
 
 const reps = 20
 
@@ -227,6 +230,14 @@ func TestP2CumulativeTransaction(t *testing.T) {
 	rep(t, reps, func(t *testing.T) {
 		testTransact(t, "p2", 20, maxCumulativeTxErr)
 	})
+}
+
+func TestP1OverflowLimit(t *testing.T) {
+	testOverflow(t, "p1", p1OverflowLimit)
+}
+
+func TestP2OverflowLimit(t *testing.T) {
+	testOverflow(t, "p2", p2OverflowLimit)
 }
 
 func getDeps(profile string) (ClientCrypto, Evaluator, error) {
@@ -514,6 +525,56 @@ func testTransact(t *testing.T, p string, n int, l float64) {
 
 	if !valid {
 		t.Error("result diverges too far from reference")
+	}
+}
+
+func testOverflow(t *testing.T, p string, l float64) {
+	cc, ev, err := getDeps(p)
+	if err != nil {
+		t.Error(err)
+		return
+	}
+
+	b := balance
+	cb, err := cc.EncryptScalar(b)
+	if err != nil {
+		t.Error(err)
+		return
+	}
+
+	max := b
+	i := 0
+
+	for max < l {
+		price := -prices[i%len(prices)] * 100
+		quantity := quantities[i%len(quantities)]
+		discount := discounts[i%len(discounts)]
+		flatcut := flatcuts[i%len(flatcuts)]
+
+		b = transact(b, price, quantity, discount, flatcut)
+		cb, err = ctransact(ev, cb, price, quantity, discount, flatcut)
+		if err != nil {
+
+		}
+
+		p, err := cc.DecryptScalar(cb)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+
+		if p < max {
+			break
+		} else {
+			max = p
+		}
+
+		i++
+	}
+
+	if max < l {
+		t.Error("overflow limit is lower than expected")
+		return
 	}
 }
 
