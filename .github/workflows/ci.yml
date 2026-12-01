@@ -52,7 +52,7 @@ jobs:
           # config: .golangci.yml (includes gofmt formatter check)
 
   web:
-    name: Web (lint, test, typecheck, build)
+    name: Web (lint, typecheck, build)
     runs-on: ubuntu-latest
     defaults:
       run:
