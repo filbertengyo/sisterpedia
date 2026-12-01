@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/filbertengyo/sisterpedia/config"
 	"github.com/filbertengyo/sisterpedia/pkg/util"
@@ -148,4 +149,17 @@ func GetProfile(name string) (Profile, error) {
 	}
 
 	return profile, nil
+}
+
+func Profiles() []Profile {
+	result := make([]Profile, 0, len(profiles))
+	for _, profile := range profiles {
+		result = append(result, profile)
+	}
+
+	slices.SortFunc(result, func(a, b Profile) int {
+		return strings.Compare(a.Name(), b.Name())
+	})
+
+	return result
 }
