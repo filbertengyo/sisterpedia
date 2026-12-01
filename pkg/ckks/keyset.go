@@ -5,7 +5,10 @@ import (
 	"encoding/gob"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"math"
 
+	"github.com/tuneinsight/lattigo/v6/core/rlwe"
 	"github.com/tuneinsight/lattigo/v6/schemes/ckks"
 )
 
@@ -16,9 +19,9 @@ type PublicKeyset struct {
 }
 
 type serializedPublicKeyset struct {
-	Profile Profile   `json:"profile"`
-	PK      PublicKey `json:"pk"`
-	RLK     RelinKey  `json:"rlk"`
+	Profile Profile `json:"profile"`
+	PK      []byte  `json:"pk"`
+	RLK     []byte  `json:"rlk"`
 }
 
 func (pks PublicKeyset) Profile() Profile {
@@ -46,16 +49,15 @@ func (pks PublicKeyset) Validate() error {
 }
 
 func (pks PublicKeyset) MarshalBinary() ([]byte, error) {
-	payload := serializedPublicKeyset{
-		Profile: pks.Profile(),
-		PK:      pks.PK(),
-		RLK:     pks.RLK(),
+	payload, err := pks.toPayload()
+	if err != nil {
+		return nil, err
 	}
 
 	var buffer bytes.Buffer
 	encoder := gob.NewEncoder(&buffer)
 
-	err := encoder.Encode(payload)
+	err = encoder.Encode(payload)
 	if err != nil {
 		return nil, err
 	}
@@ -73,19 +75,21 @@ func (pks *PublicKeyset) UnmarshalBinary(data []byte) error {
 		return err
 	}
 
-	pks.profile = payload.Profile
-	pks.pk = payload.PK
-	pks.rlk = payload.RLK
+	err = pks.fromPayload(payload)
+	if err != nil {
+		return err
+	}
 
 	return nil
 }
 
 func (pks PublicKeyset) MarshalJSON() ([]byte, error) {
-	return json.Marshal(serializedPublicKeyset{
-		Profile: pks.Profile(),
-		PK:      pks.PK(),
-		RLK:     pks.RLK(),
-	})
+	payload, err := pks.toPayload()
+	if err != nil {
+		return nil, err
+	}
+
+	return json.Marshal(payload)
 }
 
 func (pks *PublicKeyset) UnmarshalJSON(data []byte) error {
@@ -95,9 +99,48 @@ func (pks *PublicKeyset) UnmarshalJSON(data []byte) error {
 		return err
 	}
 
+	err = pks.fromPayload(payload)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (pks PublicKeyset) toPayload() (serializedPublicKeyset, error) {
+	pkBin, err := pks.pk.value.MarshalBinary()
+	if err != nil {
+		return serializedPublicKeyset{}, err
+	}
+
+	rlkBin, err := pks.rlk.value.MarshalBinary()
+	if err != nil {
+		return serializedPublicKeyset{}, err
+	}
+
+	return serializedPublicKeyset{
+		Profile: pks.profile,
+		PK:      pkBin,
+		RLK:     rlkBin,
+	}, nil
+}
+
+func (pks *PublicKeyset) fromPayload(payload serializedPublicKeyset) error {
+	var pk rlwe.PublicKey
+	err := pk.UnmarshalBinary(payload.PK)
+	if err != nil {
+		return err
+	}
+
+	var rlk rlwe.RelinearizationKey
+	err = rlk.UnmarshalBinary(payload.RLK)
+	if err != nil {
+		return err
+	}
+
 	pks.profile = payload.Profile
-	pks.pk = payload.PK
-	pks.rlk = payload.RLK
+	pks.pk = PublicKey{profile: payload.Profile, value: pk}
+	pks.rlk = RelinKey{profile: payload.Profile, value: rlk}
 
 	return nil
 }
@@ -110,10 +153,10 @@ type Keyset struct {
 }
 
 type serializedKeyset struct {
-	Profile Profile   `json:"profile"`
-	SK      SecretKey `json:"sk"`
-	PK      PublicKey `json:"pk"`
-	RLK     RelinKey  `json:"rlk"`
+	Profile Profile `json:"profile"`
+	SK      []byte  `json:"sk"`
+	PK      []byte  `json:"pk"`
+	RLK     []byte  `json:"rlk"`
 }
 
 func (ks Keyset) Profile() Profile {
@@ -132,6 +175,10 @@ func (ks Keyset) RLK() RelinKey {
 	return ks.rlk
 }
 
+const skvalmaxerr = 0.001
+
+var skvalprobe = []float64{1, 1, 1, 1}
+
 func (ks Keyset) Validate() error {
 	skErr := ks.SK().Validate()
 	pkErr := ks.PK().Validate()
@@ -142,21 +189,54 @@ func (ks Keyset) Validate() error {
 		return errors.Join(totalErr, ErrInvalidKeyset)
 	}
 
+	encoder := ckks.NewEncoder(ks.profile.params)
+	encryptor := ckks.NewEncryptor(ks.profile.params, &ks.pk.value)
+	evaluator := ckks.NewEvaluator(ks.profile.params, rlwe.NewMemEvaluationKeySet(&ks.rlk.value))
+	decryptor := ckks.NewDecryptor(ks.profile.params, &ks.sk.value)
+
+	pt := ckks.NewPlaintext(ks.profile.params, 1)
+	err := encoder.Encode(skvalprobe, pt)
+	if err != nil {
+		return fmt.Errorf("%w: failed key relation verification", ErrInvalidKeyset)
+	}
+
+	ct, err := encryptor.EncryptNew(pt)
+	if err != nil {
+		return fmt.Errorf("%w: failed key relation verification", ErrInvalidKeyset)
+	}
+
+	err = evaluator.MulRelin(ct, ct, ct)
+	if err != nil {
+		return fmt.Errorf("%w: failed key relation verification", ErrInvalidKeyset)
+	}
+
+	dt := decryptor.DecryptNew(ct)
+
+	result := make([]float64, len(skvalprobe))
+	err = encoder.Decode(dt, result)
+	if err != nil {
+		return fmt.Errorf("%w: failed key relation verification", ErrInvalidKeyset)
+	}
+
+	for i := range skvalprobe {
+		if math.Abs(result[i]-skvalprobe[i]) > skvalmaxerr {
+			return fmt.Errorf("%w: keys do not match", ErrInvalidKeyset)
+		}
+	}
+
 	return nil
 }
 
 func (ks Keyset) MarshalBinary() ([]byte, error) {
-	payload := serializedKeyset{
-		Profile: ks.Profile(),
-		SK:      ks.SK(),
-		PK:      ks.PK(),
-		RLK:     ks.RLK(),
+	payload, err := ks.toPayload()
+	if err != nil {
+		return nil, err
 	}
 
 	var buffer bytes.Buffer
 	encoder := gob.NewEncoder(&buffer)
 
-	err := encoder.Encode(payload)
+	err = encoder.Encode(payload)
 	if err != nil {
 		return nil, err
 	}
@@ -174,21 +254,21 @@ func (ks *Keyset) UnmarshalBinary(data []byte) error {
 		return err
 	}
 
-	ks.profile = payload.Profile
-	ks.sk = payload.SK
-	ks.pk = payload.PK
-	ks.rlk = payload.RLK
+	err = ks.fromPayload(payload)
+	if err != nil {
+		return err
+	}
 
 	return nil
 }
 
 func (ks Keyset) MarshalJSON() ([]byte, error) {
-	return json.Marshal(serializedKeyset{
-		Profile: ks.Profile(),
-		SK:      ks.SK(),
-		PK:      ks.PK(),
-		RLK:     ks.RLK(),
-	})
+	payload, err := ks.toPayload()
+	if err != nil {
+		return nil, err
+	}
+
+	return json.Marshal(payload)
 }
 
 func (ks *Keyset) UnmarshalJSON(data []byte) error {
@@ -198,10 +278,61 @@ func (ks *Keyset) UnmarshalJSON(data []byte) error {
 		return err
 	}
 
+	err = ks.fromPayload(payload)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (ks Keyset) toPayload() (serializedKeyset, error) {
+	skBin, err := ks.sk.value.MarshalBinary()
+	if err != nil {
+		return serializedKeyset{}, err
+	}
+
+	pkBin, err := ks.pk.value.MarshalBinary()
+	if err != nil {
+		return serializedKeyset{}, err
+	}
+
+	rlkBin, err := ks.rlk.value.MarshalBinary()
+	if err != nil {
+		return serializedKeyset{}, err
+	}
+
+	return serializedKeyset{
+		Profile: ks.profile,
+		SK:      skBin,
+		PK:      pkBin,
+		RLK:     rlkBin,
+	}, nil
+}
+
+func (ks *Keyset) fromPayload(payload serializedKeyset) error {
+	var sk rlwe.SecretKey
+	err := sk.UnmarshalBinary(payload.SK)
+	if err != nil {
+		return err
+	}
+
+	var pk rlwe.PublicKey
+	err = pk.UnmarshalBinary(payload.PK)
+	if err != nil {
+		return err
+	}
+
+	var rlk rlwe.RelinearizationKey
+	err = rlk.UnmarshalBinary(payload.RLK)
+	if err != nil {
+		return err
+	}
+
 	ks.profile = payload.Profile
-	ks.sk = payload.SK
-	ks.pk = payload.PK
-	ks.rlk = payload.RLK
+	ks.sk = SecretKey{profile: payload.Profile, value: sk}
+	ks.pk = PublicKey{profile: payload.Profile, value: pk}
+	ks.rlk = RelinKey{profile: payload.Profile, value: rlk}
 
 	return nil
 }
