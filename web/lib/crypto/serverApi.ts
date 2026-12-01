@@ -1,7 +1,6 @@
-// Server REST API client (docs/API_CONTRACT.md).
+import { ShopError, type ShopErrorCode } from "./protocol";
 
-import { ShopError, type ShopErrorCode } from "../protocol";
-import { API_BASE_URL } from "./config";
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000").replace(/\/+$/, "");
 
 const SERVER_CODES = new Set<ShopErrorCode>([
   "account_not_found",

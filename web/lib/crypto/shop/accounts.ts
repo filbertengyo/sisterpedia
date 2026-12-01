@@ -1,6 +1,6 @@
 import { ShopError, assertUserId } from "../protocol";
 import { rpc } from "./rpc";
-import { server, userPath } from "./server";
+import { server, userPath } from "../serverApi";
 import type { ActivateResult, BalanceView } from "./types";
 import { assertAmount } from "./validate";
 import { b64Bytes, balanceView, cipherView } from "./views";

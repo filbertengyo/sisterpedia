@@ -1,4 +1,4 @@
-import { server } from "./server";
+import { server } from "../serverApi";
 import type { Catalog } from "./types";
 
 let catalogPromise: Promise<Catalog> | null = null;

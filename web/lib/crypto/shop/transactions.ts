@@ -2,7 +2,7 @@ import { ShopError, assertUserId } from "../protocol";
 import { getCatalog } from "./catalog";
 import { MAX_VALUE } from "./config";
 import { rpc } from "./rpc";
-import { server, userPath } from "./server";
+import { server, userPath } from "../serverApi";
 import type { HistoryItem, TransactInput, TransactResult } from "./types";
 import { assertAmount } from "./validate";
 import { balanceView, cipherView, round2 } from "./views";
