@@ -52,7 +52,7 @@ jobs:
           # config: .golangci.yml (includes gofmt formatter check)
 
   web:
-    name: Web (lint, typecheck, build)
+    name: Web (lint, test, typecheck, build)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -64,8 +64,17 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
       - run: npm ci
       - run: npm run lint
+      # keystore/worker tests need the WASM bridge
+      - name: Build WASM bridge
+        working-directory: .
+        run: make wasm
+      - run: npm test
       # Next generates global types (e.g. LayoutProps) into .next/types; tsc needs them
       - run: npx next typegen
       - run: npx tsc --noEmit
