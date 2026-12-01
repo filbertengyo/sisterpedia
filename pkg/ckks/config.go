@@ -40,6 +40,14 @@ func (p Profile) LogDefaultScale() int {
 	return p.logDefaultScale
 }
 
+func (p Profile) MaxLevel() int {
+	return p.params.MaxLevel()
+}
+
+func (p Profile) Slots() int {
+	return p.params.MaxSlots()
+}
+
 func (p Profile) MarshalBinary() ([]byte, error) {
 	return []byte(p.Name()), nil
 }
