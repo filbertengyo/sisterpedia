@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"reflect"
 	"syscall/js"
 )
@@ -60,7 +61,7 @@ func wrapFunc[T any](fn gofunc[T]) (jsfunc, error) {
 				argsMap[i] = func(v js.Value) (_ reflect.Value, err error) {
 					defer recoverJSError(&err)
 
-					if v.Type() != js.TypeNumber {
+					if v.Type() != js.TypeNumber || !isInteger(v.Float()) {
 						err = errors.New("type is not integer")
 						return reflect.Value{}, err
 					}
@@ -71,7 +72,7 @@ func wrapFunc[T any](fn gofunc[T]) (jsfunc, error) {
 				argsMap[i] = func(v js.Value) (_ reflect.Value, err error) {
 					defer recoverJSError(&err)
 
-					if v.Type() != js.TypeNumber {
+					if v.Type() != js.TypeNumber || !isInteger(v.Float()) {
 						err = errors.New("type is not integer")
 						return reflect.Value{}, err
 					}
@@ -108,6 +109,25 @@ func wrapFunc[T any](fn gofunc[T]) (jsfunc, error) {
 			case reflect.Slice:
 				argsMap[i] = func(v js.Value) (_ reflect.Value, err error) {
 					data, err := jsArrayStringify(v)
+					if err != nil {
+						return reflect.Value{}, err
+					}
+
+					ptr := reflect.New(argType)
+					err = json.Unmarshal([]byte(data), ptr.Interface())
+					if err != nil {
+						return reflect.Value{}, fmt.Errorf("could not unpack json: %w", err)
+					}
+
+					return ptr.Elem(), err
+				}
+			case reflect.Struct:
+				argsMap[i] = func(v js.Value) (_ reflect.Value, err error) {
+					if v.Type() != js.TypeObject {
+						return reflect.Value{}, errors.New("type is not object")
+					}
+
+					data, err := jsonStringify(v)
 					if err != nil {
 						return reflect.Value{}, err
 					}
@@ -181,6 +201,10 @@ func callWrapped[T any](
 	}
 
 	return response{Ok: true, Value: value}
+}
+
+func isInteger(f float64) bool {
+	return !math.IsInf(f, 0) && f == math.Trunc(f)
 }
 
 func recoverJSError(err *error) {

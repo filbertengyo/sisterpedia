@@ -4,20 +4,45 @@
 // WebAssembly (GOOS=js GOARCH=wasm). It runs inside a Web Worker and exposes the
 // functions listed in docs/CRYPTO_BRIDGE.md on the global "sisterpedia" object.
 //
-// Initial stub: only registers "version" and "ping". The real bridge is
-// implemented in issue A3.1+ on top of pkg/ckks and pkg/codec.
+// Every function returns a JSON string of the form
+// {"ok": true, "value": ...} or {"ok": false, "error": {"code", "message"}}.
 package main
 
-import "syscall/js"
+import (
+	"fmt"
+	"syscall/js"
+)
 
 func main() {
 	api := js.Global().Get("Object").New()
-	api.Set("version", "stub")
-	api.Set("ping", js.FuncOf(func(_ js.Value, _ []js.Value) any {
-		return "pong"
-	}))
+
+	register(api, "profiles", profiles)
+	register(api, "genKeys", genKeys)
+	register(api, "saveKeyset", saveKeyset)
+	register(api, "loadKeyset", loadKeyset)
+	register(api, "validateKeyset", validateKeyset)
+	register(api, "exportPublic", exportPublic)
+	register(api, "encryptScalar", encryptScalar)
+	register(api, "encryptVector", encryptVector)
+	register(api, "encryptTransaction", encryptTransaction)
+	register(api, "decryptScalar", decryptScalar)
+	register(api, "decryptVector", decryptVector)
+	register(api, "decryptTransaction", decryptTransaction)
+	register(api, "ciphertextInfo", ciphertextInfo)
+	register(api, "version", version)
+	register(api, "ping", ping)
+
 	js.Global().Set("sisterpedia", api)
 
 	// Keep the Go runtime alive so exported functions stay callable.
 	select {}
+}
+
+func register[T any](api js.Value, name string, fn gofunc[T]) {
+	wrapped, err := wrapFunc(fn)
+	if err != nil {
+		panic(fmt.Sprintf("could not register %q: %v", name, err))
+	}
+
+	api.Set(name, js.FuncOf(wrapped))
 }
