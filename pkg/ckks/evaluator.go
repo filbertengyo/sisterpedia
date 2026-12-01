@@ -1,6 +1,8 @@
 package ckks
 
 import (
+	"fmt"
+
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
 	"github.com/tuneinsight/lattigo/v6/schemes/ckks"
 )
@@ -33,7 +35,7 @@ func (e Evaluator) AddFull(a Ciphertext, b Ciphertext) (Ciphertext, error) {
 
 	ciphertext, err := e.evaluator.AddNew(&c1, &c2)
 	if err != nil {
-		return Ciphertext{}, err
+		return Ciphertext{}, fmt.Errorf("%w: %w", ErrEvaluation, err)
 	}
 
 	return e.encode(*ciphertext), nil
@@ -47,7 +49,7 @@ func (e Evaluator) AddPartial(a Ciphertext, b []float64) (Ciphertext, error) {
 
 	ciphertext, err := e.evaluator.AddNew(&c, b)
 	if err != nil {
-		return Ciphertext{}, err
+		return Ciphertext{}, fmt.Errorf("%w: %w", ErrEvaluation, err)
 	}
 
 	return e.encode(*ciphertext), nil
@@ -61,7 +63,7 @@ func (e Evaluator) AddSingle(a Ciphertext, b float64) (Ciphertext, error) {
 
 	ciphertext, err := e.evaluator.AddNew(&c, []float64{b})
 	if err != nil {
-		return Ciphertext{}, err
+		return Ciphertext{}, fmt.Errorf("%w: %w", ErrEvaluation, err)
 	}
 
 	return e.encode(*ciphertext), nil
@@ -75,7 +77,7 @@ func (e Evaluator) SubFull(a Ciphertext, b Ciphertext) (Ciphertext, error) {
 
 	ciphertext, err := e.evaluator.SubNew(&c1, &c2)
 	if err != nil {
-		return Ciphertext{}, err
+		return Ciphertext{}, fmt.Errorf("%w: %w", ErrEvaluation, err)
 	}
 
 	return e.encode(*ciphertext), nil
@@ -89,7 +91,7 @@ func (e Evaluator) SubPartial(a Ciphertext, b []float64) (Ciphertext, error) {
 
 	ciphertext, err := e.evaluator.SubNew(&c, b)
 	if err != nil {
-		return Ciphertext{}, err
+		return Ciphertext{}, fmt.Errorf("%w: %w", ErrEvaluation, err)
 	}
 
 	return e.encode(*ciphertext), nil
@@ -103,7 +105,7 @@ func (e Evaluator) SubSingle(a Ciphertext, b float64) (Ciphertext, error) {
 
 	ciphertext, err := e.evaluator.SubNew(&c, []float64{b})
 	if err != nil {
-		return Ciphertext{}, err
+		return Ciphertext{}, fmt.Errorf("%w: %w", ErrEvaluation, err)
 	}
 
 	return e.encode(*ciphertext), nil
@@ -117,12 +119,12 @@ func (e Evaluator) MulFull(a Ciphertext, b Ciphertext) (Ciphertext, error) {
 
 	ciphertext, err := e.evaluator.MulRelinNew(&c1, &c2)
 	if err != nil {
-		return Ciphertext{}, err
+		return Ciphertext{}, fmt.Errorf("%w: %w", ErrEvaluation, err)
 	}
 
 	err = e.evaluator.Rescale(ciphertext, ciphertext)
 	if err != nil {
-		return Ciphertext{}, ErrExhausted
+		return Ciphertext{}, fmt.Errorf("%w: %w", ErrExhausted, err)
 	}
 
 	return e.encode(*ciphertext), nil
@@ -136,12 +138,12 @@ func (e Evaluator) MulPartial(a Ciphertext, b []float64) (Ciphertext, error) {
 
 	ciphertext, err := e.evaluator.MulRelinNew(&c, b)
 	if err != nil {
-		return Ciphertext{}, err
+		return Ciphertext{}, fmt.Errorf("%w: %w", ErrEvaluation, err)
 	}
 
 	err = e.evaluator.Rescale(ciphertext, ciphertext)
 	if err != nil {
-		return Ciphertext{}, ErrExhausted
+		return Ciphertext{}, fmt.Errorf("%w: %w", ErrExhausted, err)
 	}
 
 	return e.encode(*ciphertext), nil
@@ -155,12 +157,12 @@ func (e Evaluator) MulSingle(a Ciphertext, b float64) (Ciphertext, error) {
 
 	ciphertext, err := e.evaluator.MulRelinNew(&c, []float64{b})
 	if err != nil {
-		return Ciphertext{}, err
+		return Ciphertext{}, fmt.Errorf("%w: %w", ErrEvaluation, err)
 	}
 
 	err = e.evaluator.Rescale(ciphertext, ciphertext)
 	if err != nil {
-		return Ciphertext{}, ErrExhausted
+		return Ciphertext{}, fmt.Errorf("%w: %w", ErrExhausted, err)
 	}
 
 	return e.encode(*ciphertext), nil
@@ -184,7 +186,7 @@ func (e Evaluator) fullTransform(a Ciphertext, b Ciphertext) (rlwe.Ciphertext, r
 
 		err = e.evaluator.SetScale(&c1, c2.Scale)
 		if err != nil {
-			return rlwe.Ciphertext{}, rlwe.Ciphertext{}, err
+			return rlwe.Ciphertext{}, rlwe.Ciphertext{}, fmt.Errorf("%w: %w", ErrEvaluation, err)
 		}
 
 		diff := c1.Level() - c2.Level()
@@ -194,7 +196,7 @@ func (e Evaluator) fullTransform(a Ciphertext, b Ciphertext) (rlwe.Ciphertext, r
 
 		err = e.evaluator.SetScale(&c2, c1.Scale)
 		if err != nil {
-			return rlwe.Ciphertext{}, rlwe.Ciphertext{}, err
+			return rlwe.Ciphertext{}, rlwe.Ciphertext{}, fmt.Errorf("%w: %w", ErrEvaluation, err)
 		}
 
 		diff := c2.Level() - c1.Level()

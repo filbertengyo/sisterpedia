@@ -44,7 +44,7 @@ func (pk PublicKey) Validate() error {
 func (pk PublicKey) MarshalBinary() ([]byte, error) {
 	publicKey, err := pk.value.MarshalBinary()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrSerialization, err)
 	}
 
 	payload := serializedPublicKey{
@@ -57,7 +57,7 @@ func (pk PublicKey) MarshalBinary() ([]byte, error) {
 
 	err = encoder.Encode(payload)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrSerialization, err)
 	}
 
 	return buffer.Bytes(), nil
@@ -70,13 +70,13 @@ func (pk *PublicKey) UnmarshalBinary(data []byte) error {
 	var payload serializedPublicKey
 	err := decoder.Decode(&payload)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrInvalidPublicKey, err)
 	}
 
 	pk.profile = payload.Profile
 	err = pk.value.UnmarshalBinary(payload.PublicKey)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrInvalidPublicKey, err)
 	}
 
 	return nil
@@ -85,7 +85,7 @@ func (pk *PublicKey) UnmarshalBinary(data []byte) error {
 func (pk PublicKey) MarshalJSON() ([]byte, error) {
 	publicKey, err := pk.value.MarshalBinary()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrSerialization, err)
 	}
 
 	payload := serializedPublicKey{
@@ -93,20 +93,25 @@ func (pk PublicKey) MarshalJSON() ([]byte, error) {
 		PublicKey: publicKey,
 	}
 
-	return json.Marshal(payload)
+	data, err := json.Marshal(payload)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrSerialization, err)
+	}
+
+	return data, nil
 }
 
 func (pk *PublicKey) UnmarshalJSON(data []byte) error {
 	var payload serializedPublicKey
 	err := json.Unmarshal(data, &payload)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrInvalidPublicKey, err)
 	}
 
 	pk.profile = payload.Profile
 	err = pk.value.UnmarshalBinary(payload.PublicKey)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrInvalidPublicKey, err)
 	}
 
 	return nil

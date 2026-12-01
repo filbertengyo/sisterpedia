@@ -38,7 +38,7 @@ func (sk SecretKey) Validate() error {
 func (sk SecretKey) MarshalBinary() ([]byte, error) {
 	secretKey, err := sk.value.MarshalBinary()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrSerialization, err)
 	}
 
 	payload := serializedSecretKey{
@@ -51,7 +51,7 @@ func (sk SecretKey) MarshalBinary() ([]byte, error) {
 
 	err = encoder.Encode(payload)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrSerialization, err)
 	}
 
 	return buffer.Bytes(), nil
@@ -64,13 +64,13 @@ func (sk *SecretKey) UnmarshalBinary(data []byte) error {
 	var payload serializedSecretKey
 	err := decoder.Decode(&payload)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrInvalidSecretKey, err)
 	}
 
 	sk.profile = payload.Profile
 	err = sk.value.UnmarshalBinary(payload.SecretKey)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrInvalidSecretKey, err)
 	}
 
 	return nil
@@ -79,7 +79,7 @@ func (sk *SecretKey) UnmarshalBinary(data []byte) error {
 func (sk SecretKey) MarshalJSON() ([]byte, error) {
 	secretKey, err := sk.value.MarshalBinary()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrSerialization, err)
 	}
 
 	payload := serializedSecretKey{
@@ -87,20 +87,25 @@ func (sk SecretKey) MarshalJSON() ([]byte, error) {
 		SecretKey: secretKey,
 	}
 
-	return json.Marshal(payload)
+	data, err := json.Marshal(payload)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrSerialization, err)
+	}
+
+	return data, nil
 }
 
 func (sk *SecretKey) UnmarshalJSON(data []byte) error {
 	var payload serializedSecretKey
 	err := json.Unmarshal(data, &payload)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrInvalidSecretKey, err)
 	}
 
 	sk.profile = payload.Profile
 	err = sk.value.UnmarshalBinary(payload.SecretKey)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrInvalidSecretKey, err)
 	}
 
 	return nil

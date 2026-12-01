@@ -30,6 +30,12 @@ jobs:
         run: |
           GOOS=js GOARCH=wasm go vet ./cmd/wasm
           GOOS=js GOARCH=wasm go build -o /dev/null ./cmd/wasm
+      # the WASM tests run in Node through Go's wasm exec wrapper
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Test WASM bridge (encrypt/decrypt roundtrips in Node)
+        run: make test-wasm
 
   lint:
     name: Go lint (golangci-lint)

@@ -1,6 +1,9 @@
 package ckks
 
 import (
+	"fmt"
+
+	"github.com/filbertengyo/sisterpedia/pkg/util"
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
 	"github.com/tuneinsight/lattigo/v6/schemes/ckks"
 )
@@ -41,15 +44,24 @@ func (sc ServerCrypto) EncryptScalarAt(value float64, level int) (Ciphertext, er
 }
 
 func (sc ServerCrypto) EncryptVectorAt(values []float64, level int) (Ciphertext, error) {
+	params := sc.PublicKeyset().Profile().params
+	if len(values) > params.MaxSlots() {
+		return Ciphertext{}, util.NewEmbeddedError("vector is longer than the available slots", ErrInvalidArgument)
+	}
+
+	if level < 0 || level > params.MaxLevel() {
+		return Ciphertext{}, util.NewEmbeddedError("level is out of range", ErrInvalidArgument)
+	}
+
 	plaintext := ckks.NewPlaintext(sc.PublicKeyset().Profile().params, level)
 	err := sc.encoder.Encode(values, plaintext)
 	if err != nil {
-		return Ciphertext{}, err
+		return Ciphertext{}, fmt.Errorf("%w: %w", ErrEncryption, err)
 	}
 
 	ciphertext, err := sc.encryptor.EncryptNew(plaintext)
 	if err != nil {
-		return Ciphertext{}, err
+		return Ciphertext{}, fmt.Errorf("%w: %w", ErrEncryption, err)
 	}
 
 	return Ciphertext{
@@ -60,7 +72,7 @@ func (sc ServerCrypto) EncryptVectorAt(values []float64, level int) (Ciphertext,
 
 func (sc ServerCrypto) Verify(ciphertext Ciphertext) error {
 	if ciphertext.Profile().Name() != sc.PublicKeyset().Profile().Name() {
-		return ErrInvalidCiphertext
+		return util.NewEmbeddedError("ciphertext profile does not match keyset profile", ErrInvalidCiphertext)
 	}
 
 	return nil

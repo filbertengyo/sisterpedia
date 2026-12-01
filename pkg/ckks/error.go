@@ -13,4 +13,8 @@ var (
 	ErrInvalidArgument     = util.NewError("invalid argument")
 	ErrExhausted           = util.NewError("ciphertext is exhausted")
 	ErrInvalidPolynomial   = util.NewError("invalid polynomial")
+	ErrSerialization       = util.NewError("serialization failed")
+	ErrEncryption          = util.NewError("encryption failed")
+	ErrDecryption          = util.NewError("decryption failed")
+	ErrEvaluation          = util.NewError("homomorphic evaluation failed")
 )

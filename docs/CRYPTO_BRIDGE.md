@@ -1,8 +1,8 @@
 # Browser Crypto Bridge (v1)
 
-Status: **proposal, replaces the former `CLIENT_API.md` (local Go service)**. To be frozen in the architecture-change discussion (epic #16).
+Status: **stable**. No further changes planned.
 
-All cryptography on the user's side runs **in the browser**: Lattigo (CKKS) compiled to WebAssembly (`cmd/wasm`, `GOOS=js GOARCH=wasm`) and executed inside a **Web Worker**. There is no local service to install. The same `pkg/ckks` and `pkg/codec` packages are used natively by the server, so serialized keys and ciphertexts are byte-compatible.
+All cryptography on the user's side runs **in the browser**: Lattigo (CKKS) compiled to WebAssembly (`cmd/wasm`, `GOOS=js GOARCH=wasm`) and executed inside a **Web Worker**. The same `pkg/ckks` and `pkg/codec` packages are used natively by the server, so serialized keys and ciphertexts are byte-compatible.
 
 ```
 GUI (React)  ->  crypto worker (TS) -> WASM bridge (Go, Lattigo)
@@ -15,62 +15,116 @@ GUI (React)  ->  crypto worker (TS) -> WASM bridge (Go, Lattigo)
 | Layer | Location | Responsibility |
 |---|---|---|
 | WASM bridge | `cmd/wasm` (Go) | pure crypto functions, no I/O, no storage, no network |
-| Worker + shop module | `web/lib/crypto/*.ts` | loads WASM, keystore, orchestrates the five services, talks to the server |
+| Crypto worker | `web/lib/crypto/worker/` | loads WASM, owns the keystore, every operation that touches keys |
+| Shop module | `web/lib/crypto/shop/` (main thread) | public API: validates input, talks to the server, proxies key operations to the worker via `postMessage` |
 | GUI | `web/app`, `web/components` | calls the shop module only; never touches keys or raw WASM |
 
 ## 1. WASM bridge (global `sisterpedia`, called from the worker)
-All keys/ciphertexts are **standard Base64 strings** of the library's binary serialization. Every function is synchronous and returns `{ "ok": true, "value": ... }` or `{ "ok": false, "error": { "code": "...", "message": "..." } }`. A Go panic is recovered and returned as `internal_error`.
+Every function is synchronous and returns `{ "ok": true, "value": ... }` or `{ "ok": false, "error": { "code": "...", "message": "..." } }`. A Go panic is recovered and returned as `internal_error`.
 
 | Function | Arguments | `value` |
 |---|---|---|
 | `profiles()` | - | `[{name, logN, maxLevel, slots}]` |
-| `genKeys(profile)` | `"p1"\|"p2"` | `{params, secret_key, public_key, relin_key}` |
-| `validateKeys(params, secret_key, public_key)` | b64 x3 | `true` (pk matches sk, params loadable) |
-| `encryptScalar(params, public_key, x)` | b64, b64, number | `ciphertext` (b64) |
-| `encryptVector(params, public_key, values)` | b64, b64, number[] | `ciphertext` (b64) |
-| `decryptScalar(params, secret_key, ciphertext)` | b64 x3 | `number` (slot 0, raw) |
-| `decryptVector(params, secret_key, ciphertext, n)` | b64 x3, int | `number[]` (first `n` slots) |
-| `ciphertextInfo(params, ciphertext)` | b64 x2 | `{level, log2Scale, bytes}` |
+| `genKeys(profile)` | `"p1"\|"p2"` | `ref` |
+| `saveKeyset(ref)` | `ref` | `{profile, sk, pk, rlk}` |
+| `loadKeyset(keyset)` | `{profile, sk, pk, rlk}` | `ref` |
+| `validateKeyset(keyset)` | `{profile, sk, pk, rlk}` | `bool` |
+| `exportPublic(ref)` | `ref` | `{profile, pk, rlk}` |
+| `encryptScalar(ref, x)` | `ref`, `number` | `ciphertext` (b64) |
+| `encryptVector(ref, values)` | `ref`, `number[]` | `ciphertext` (b64) |
+| `encryptTransaction(ref, {pid, qty, dsc})` | `ref`, `{string, int, string}` | `ciphertext` (b64) |
+| `decryptScalar(ref, ciphertext)` | `ref`, `ciphertext` | `number` (slot 0, raw) |
+| `decryptVector(ref, ciphertext, n)` | `ref`, `ciphertext`, `int` | `number[]` (first `n` slots) |
+| `decryptTransaction(ref, ciphertext)` | `ref`, `ciphertext` | `{productId, quantity, discountId, warning}` |
+| `ciphertextInfo(ciphertext)` | `ciphertext` | `{level, log2Scale, bytes}` |
 | `version()` | - | build/library version string |
+
+Note: The keyset objects' fields should mostly be treated as opaque with the profile field used to store the profile's name
 
 Error codes: `invalid_payload` (bad Base64 or unloadable binary), `params_mismatch`, `keys_mismatch`, `value_out_of_range`, `unknown_profile`, `internal_error`.
 
 Rules: no secret material in error messages; no logging of arguments; limit accepted Base64 size per call.
 
-## 2. Shop module (`web/lib/crypto/shop.ts`, runs in the worker)
-The GUI uses this async API through `postMessage` (a thin proxy in the main thread). Result shapes keep the fields the GUI needs: the decrypted value **and** a ciphertext preview to display side by side.
+## 2. Shop module (`web/lib/crypto/shop/`, main thread)
+The GUI imports this async API directly. It calls the server itself (ciphertext only) and sends every operation that needs keys to the crypto worker (`worker/`) by `user_id` through a `postMessage` proxy, so secret keys never reach the main thread. Result shapes keep the fields the GUI needs: the decrypted value **and** a ciphertext preview to display side by side.
 
 ```ts
-interface CipherView { preview: string; bytes: number }          // first 60 b64 chars + "...", binary size
+interface CipherView {
+  preview: string; // first 60 b64 chars + "..."
+  bytes: number; // binary size
+}
 
 interface BalanceView {
-  user_id: string; balance: number; balance_raw: number; negative: boolean;
+  user_id: string;
+  balance: number;
+  balance_raw: number;
+  negative: boolean;
   enc_balance: CipherView;
 }
 interface TransactResult extends BalanceView {
-  transaction_id: string; total: number; total_raw: number;
-  enc_total: CipherView; warnings: ("insufficient_balance")[];
+  transaction_id: string;
+  total: number;
+  total_raw: number;
+  enc_total: CipherView;
+  warnings: ("insufficient_balance")[];
 }
 interface HistoryItem {
-  transaction_id: string; created_at: string;
-  product_id: string; quantity: number; discount_code: string;
-  total: number; total_raw: number;
-  enc_total: CipherView; enc_metadata: CipherView;
+  transaction_id: string;
+  created_at: string;
+  product_id: string;
+  quantity: number;
+  discount_code: string;
+  total: number;
+  total_raw: number;
+  enc_total: CipherView;
+  enc_metadata: CipherView;
   warning: "metadata_uncertain" | null;
 }
 
 init(): Promise<void>
-getConfig(): Promise<{profiles: string[]; default_profile: string; max_value: number; tolerance: number}>
-listUsers(): Promise<{user_id: string; profile: string}[]>
-getCatalog(): Promise<Catalog>                                    // proxies server GET /catalog
-activate(userId: string, profile: string): Promise<{status: "activated"; enc_balance: CipherView;
-                                                    artifact_bytes: {params: number; public_key: number; relin_key: number}}>
+
+getConfig(): Promise<{
+  profiles: string[];
+  default_profile: string;
+  max_value: number;
+  tolerance: number;
+}>
+
+listUsers(): Promise<{
+  user_id: string;
+  profile: string;
+}[]>
+
+getCatalog(): Promise<Catalog> // proxies server GET /catalog
+
+activate(userId: string, profile: string): Promise<{
+  status: "activated";
+  enc_balance: CipherView;
+  artifact_bytes: {
+    public_key: number;
+    relin_key: number
+  }
+}>
+
 getBalance(userId: string): Promise<BalanceView>
+
 topup(userId: string, amount: number): Promise<BalanceView>
-transact(userId: string, productId: string, quantity: number, discountCode?: string): Promise<TransactResult>
+
+transact({
+  userId: string,
+  productId: string,
+  quantity: number,
+  discountCode?: string
+}): Promise<TransactResult>
+
 getHistory(userId: string): Promise<HistoryItem[]>
-exportKeys(userId: string): Promise<Blob>                         // zip, CONTAINS THE SECRET KEY
-importKeys(userId: string, file: File): Promise<{status: "imported"; profile: string}>
+
+exportKeys(userId: string): Promise<Blob> // zip, CONTAINS THE SECRET KEY
+
+importKeys(userId: string, file: File): Promise<{
+  status: "imported";
+  profile: string;
+}>
 ```
 Errors are thrown as `ShopError{ code, message }`. Codes: `invalid_input`, `value_out_of_range`, `keys_not_found`, `keys_corrupt`, `keys_mismatch`, `user_exists_locally`, plus codes forwarded from the server (`account_not_found`, `account_exists`, `product_not_found`, `discount_not_found`, `evaluation_failed`, `invalid_payload`, `context_mismatch`), and `server_unreachable`.
 
@@ -82,10 +136,10 @@ Behavior:
 - Rounded display: `balance`/`total` rounded to 2 decimals; `*_raw` is the raw decrypted CKKS value.
 - `max_value` default 500000 (silent overflow beyond that, see `PARAMS.md`).
 
-## 3. Keystore (IndexedDB, `web/lib/crypto/keystore.ts`)
-- DB `sisterpedia-keys`, object store `users`, key `user_id` (`^[a-z0-9_-]{3,32}$`), record `{user_id, profile, params, secret_key, public_key, relin_key, created_at}`.
+## 3. Keystore (IndexedDB, `web/lib/crypto/worker/keystore.ts`)
+- DB `sisterpedia-keys`, object store `users`, key `user_id` (`^[a-z0-9_-]{3,32}$`), record `{user_id, keyset: {profile, sk, pk, rlk}, created_at}`.
 - **Only the worker reads/writes this store.** The main thread never receives `secret_key` except as the blob returned by `exportKeys`.
-- Export/import bundle = zip with `params.json`, `secret.key`, `public.key`, `relin.key` (same names as `docs`/README, Table 2.3 of the spec). Import validates names, size (max 16 MiB), then `validateKeys` before saving. Zip-slip is prevented by accepting only these four names.
+- Export/import bundle = zip with `metadata.json`, `secret.key`, `public.key`, `relin.key`. Import validates names, size (max 16 MiB), then `validateKeys` before saving. Zip-slip is prevented by accepting only these four names.
 - Browser data loss (clearing site data) loses the secret key: the GUI must warn and offer export.
 
 ## 4. Security notes specific to the browser

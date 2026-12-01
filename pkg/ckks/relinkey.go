@@ -69,7 +69,7 @@ func (rlk RelinKey) Validate() error {
 func (rlk RelinKey) MarshalBinary() ([]byte, error) {
 	relinKey, err := rlk.value.MarshalBinary()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrSerialization, err)
 	}
 
 	payload := serializedRelinKey{
@@ -82,7 +82,7 @@ func (rlk RelinKey) MarshalBinary() ([]byte, error) {
 
 	err = encoder.Encode(payload)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrSerialization, err)
 	}
 
 	return buffer.Bytes(), nil
@@ -95,13 +95,13 @@ func (rlk *RelinKey) UnmarshalBinary(data []byte) error {
 	var payload serializedRelinKey
 	err := decoder.Decode(&payload)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrInvalidRelinKey, err)
 	}
 
 	rlk.profile = payload.Profile
 	err = rlk.value.UnmarshalBinary(payload.RelinKey)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrInvalidRelinKey, err)
 	}
 
 	return nil
@@ -110,7 +110,7 @@ func (rlk *RelinKey) UnmarshalBinary(data []byte) error {
 func (rlk RelinKey) MarshalJSON() ([]byte, error) {
 	relinKey, err := rlk.value.MarshalBinary()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrSerialization, err)
 	}
 
 	payload := serializedRelinKey{
@@ -118,20 +118,25 @@ func (rlk RelinKey) MarshalJSON() ([]byte, error) {
 		RelinKey: relinKey,
 	}
 
-	return json.Marshal(payload)
+	data, err := json.Marshal(payload)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrSerialization, err)
+	}
+
+	return data, nil
 }
 
 func (rlk *RelinKey) UnmarshalJSON(data []byte) error {
 	var payload serializedRelinKey
 	err := json.Unmarshal(data, &payload)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrInvalidRelinKey, err)
 	}
 
 	rlk.profile = payload.Profile
 	err = rlk.value.UnmarshalBinary(payload.RelinKey)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrInvalidRelinKey, err)
 	}
 
 	return nil

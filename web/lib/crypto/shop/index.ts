@@ -1,0 +1,8 @@
+export { ShopError, type ShopErrorCode } from "../protocol";
+export type * from "./types";
+
+export { init, getConfig, listUsers } from "./system";
+export { getCatalog } from "./catalog";
+export { activate, getBalance, topup } from "./accounts";
+export { transact, getHistory } from "./transactions";
+export { exportKeys, importKeys } from "./keys";
