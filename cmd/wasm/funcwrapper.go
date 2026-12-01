@@ -162,7 +162,10 @@ func wrapFunc[T any](fn gofunc[T]) (jsfunc, error) {
 			data, _ = json.Marshal(errorResponse(codeInternalError, "could not marshal response"))
 		}
 
-		return js.ValueOf(string(data))
+		// Hand JS a plain object rather than JSON text. Handler values are
+		// only serialisable through their MarshalJSON methods, so the
+		// response goes through JSON either way.
+		return js.Global().Get("JSON").Call("parse", string(data))
 	}, nil
 }
 

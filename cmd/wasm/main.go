@@ -4,7 +4,7 @@
 // WebAssembly (GOOS=js GOARCH=wasm). It runs inside a Web Worker and exposes the
 // functions listed in docs/CRYPTO_BRIDGE.md on the global "sisterpedia" object.
 //
-// Every function returns a JSON string of the form
+// Every function returns a plain object of the form
 // {"ok": true, "value": ...} or {"ok": false, "error": {"code", "message"}}.
 package main
 
