@@ -107,3 +107,87 @@ describe("keys loaded back from the keystore", () => {
     await expect(handlers.encryptScalar("corrupt", 1)).rejects.toMatchObject({ code: "keys_corrupt" });
   });
 });
+
+describe("user isolation", () => {
+  it("gives every user their own keys", async () => {
+    const alice = await handlers.createKeys("alice", "p1");
+    const bob = await handlers.createKeys("bob", "p1");
+
+    expect(bob.public_key).not.toBe(alice.public_key);
+    expect(bob.relin_key).not.toBe(alice.relin_key);
+    expect((await keystore.getRecord("bob"))!.keyset.sk).not.toBe((await keystore.getRecord("alice"))!.keyset.sk);
+  });
+
+  // CKKS does not detect a wrong key: decryption succeeds and yields noise.
+  it("does not decrypt another user's ciphertext", async () => {
+    await handlers.createKeys("alice", "p1");
+    await handlers.createKeys("bob", "p1");
+    const ct = await handlers.encryptScalar("alice", 12345.67);
+
+    expect(Math.abs((await handlers.decryptScalar("bob", ct)) - 12345.67)).toBeGreaterThan(1);
+
+    await restartWorker();
+    expect(Math.abs((await handlers.decryptScalar("bob", ct)) - 12345.67)).toBeGreaterThan(1);
+    expect(await handlers.decryptScalar("alice", ct)).toBeCloseTo(12345.67, 4);
+  });
+
+  it("does not read another user's transaction metadata", async () => {
+    await handlers.createKeys("alice", "p1");
+    await handlers.createKeys("bob", "p1");
+    const ct = await handlers.encryptTransaction("alice", { pid: "P001", qty: 3, dsc: "COMBO" });
+
+    await expect(handlers.decryptTransaction("bob", ct)).rejects.toMatchObject({ code: "invalid_payload" });
+  });
+
+  it("uses each user's own keys when operations interleave", async () => {
+    await handlers.createKeys("alice", "p1");
+    await handlers.createKeys("bob", "p1");
+    await handlers.createKeys("carol", "p2");
+    await restartWorker();
+
+    // Concurrent first use: each user's keys load from the store in parallel.
+    const users = ["alice", "bob", "carol"] as const;
+    const values = { alice: 111.5, bob: 222.25, carol: 333.75 };
+    const cts = await Promise.all(users.map((u) => handlers.encryptScalar(u, values[u])));
+    const plain = await Promise.all(users.map((u, i) => handlers.decryptScalar(u, cts[i])));
+
+    users.forEach((u, i) => expect(plain[i]).toBeCloseTo(values[u], 4));
+
+    // and nobody else's keys recover a user's value.
+    for (const [i, owner] of users.entries()) {
+      for (const other of users.filter((u) => u !== owner)) {
+        const leaked = await handlers.decryptScalar(other, cts[i]).then(
+          (v) => Math.abs(v - values[owner]) < 1,
+          () => false,
+        );
+        expect(leaked, `${other} decrypted ${owner}'s ciphertext`).toBe(false);
+      }
+    }
+  });
+
+  it("leaves other users working when one user's keys are deleted", async () => {
+    await handlers.createKeys("alice", "p1");
+    await handlers.createKeys("bob", "p1");
+    const ct = await handlers.encryptScalar("bob", 42);
+
+    await handlers.deleteKeys("alice");
+
+    await expect(handlers.encryptScalar("alice", 1)).rejects.toMatchObject({ code: "keys_not_found" });
+    expect(await handlers.decryptScalar("bob", ct)).toBeCloseTo(42, 4);
+    expect((await handlers.listUsers()).map((u) => u.user_id)).toEqual(["bob"]);
+  });
+
+  it("does not let a user replace another user's keys", async () => {
+    await handlers.createKeys("alice", "p1");
+    const ct = await handlers.encryptScalar("alice", 9.5);
+
+    await handlers.createKeys("bob", "p1");
+    await expect(handlers.createKeys("alice", "p1")).rejects.toMatchObject({ code: "user_exists_locally" });
+    await expect(handlers.importKeys("alice", await handlers.exportKeys("bob"))).rejects.toMatchObject({
+      code: "user_exists_locally",
+    });
+
+    await restartWorker();
+    expect(await handlers.decryptScalar("alice", ct)).toBeCloseTo(9.5, 4);
+  });
+});
