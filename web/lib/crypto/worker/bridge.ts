@@ -34,8 +34,19 @@ export class BridgeError extends Error {
 let bridge: Record<string, BridgeFunction> | null = null;
 let bridgeLoading: Promise<void> | null = null;
 
+function registeredApi(): Record<string, BridgeFunction> | undefined {
+  return (globalThis as unknown as { sisterpedia?: Record<string, BridgeFunction> }).sisterpedia;
+}
+
 function loadBridge(): Promise<void> {
   bridgeLoading ??= (async () => {
+    // Use preloaded wasm binary during tests
+    const existing = registeredApi();
+    if (existing) {
+      bridge = existing;
+      return;
+    }
+
     await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ WASM_EXEC_URL);
 
     const go = new Go();
@@ -50,7 +61,7 @@ function loadBridge(): Promise<void> {
 
     void go.run(instance);
 
-    const api = (globalThis as unknown as { sisterpedia?: Record<string, BridgeFunction> }).sisterpedia;
+    const api = registeredApi();
     if (!api) throw new Error("WASM bridge did not register its API");
     bridge = api;
   })();

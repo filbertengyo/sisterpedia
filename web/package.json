@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "vitest run",
+    "fixtures:keys": "node scripts/generate-key-fixture.mjs",
+    "results:cross-decryption": "node scripts/cross-decryption.mjs"
   },
   "dependencies": {
     "jszip": "3.10.2",
@@ -20,6 +23,8 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
-    "typescript": "^5"
+    "fake-indexeddb": "6.2.8",
+    "typescript": "^5",
+    "vitest": "4.1.12"
   }
 }

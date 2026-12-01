@@ -1,0 +1,265 @@
+{
+  "generated_at": "2026-12-01T22:08:02.222Z",
+  "bridge_version": "sisterpedia-wasm dev (lattigo v6.2.0, go1.27.3-X:nodwarf5)",
+  "duration_ms": 1125,
+  "recovery_threshold": 1,
+  "users": [
+    {
+      "user": "alice",
+      "profile": "p1",
+      "value": 111.5,
+      "tx": {
+        "pid": "P001",
+        "qty": 3,
+        "dsc": "COMBO"
+      }
+    },
+    {
+      "user": "bob",
+      "profile": "p1",
+      "value": 222.25,
+      "tx": {
+        "pid": "P002",
+        "qty": 1,
+        "dsc": ""
+      }
+    },
+    {
+      "user": "carol",
+      "profile": "p2",
+      "value": 333.75,
+      "tx": {
+        "pid": "P003",
+        "qty": 7,
+        "dsc": "DISC10"
+      }
+    }
+  ],
+  "isolated": true,
+  "scalar": [
+    {
+      "owner": "alice",
+      "reader": "alice",
+      "own": true,
+      "plaintext": 111.5,
+      "decrypted": 111.5000000014607,
+      "abs_error": 1.4607053344661836e-9,
+      "error": null,
+      "recovered": true
+    },
+    {
+      "owner": "alice",
+      "reader": "bob",
+      "own": false,
+      "plaintext": 111.5,
+      "decrypted": 2.653689724101539e+30,
+      "abs_error": 2.653689724101539e+30,
+      "error": null,
+      "recovered": false
+    },
+    {
+      "owner": "alice",
+      "reader": "carol",
+      "own": false,
+      "plaintext": 111.5,
+      "decrypted": null,
+      "abs_error": null,
+      "error": "params_mismatch",
+      "recovered": false
+    },
+    {
+      "owner": "bob",
+      "reader": "alice",
+      "own": false,
+      "plaintext": 222.25,
+      "decrypted": -5.92014115334864e+30,
+      "abs_error": 5.92014115334864e+30,
+      "error": null,
+      "recovered": false
+    },
+    {
+      "owner": "bob",
+      "reader": "bob",
+      "own": true,
+      "plaintext": 222.25,
+      "decrypted": 222.25000000002177,
+      "abs_error": 2.177102942368947e-11,
+      "error": null,
+      "recovered": true
+    },
+    {
+      "owner": "bob",
+      "reader": "carol",
+      "own": false,
+      "plaintext": 222.25,
+      "decrypted": null,
+      "abs_error": null,
+      "error": "params_mismatch",
+      "recovered": false
+    },
+    {
+      "owner": "carol",
+      "reader": "alice",
+      "own": false,
+      "plaintext": 333.75,
+      "decrypted": null,
+      "abs_error": null,
+      "error": "params_mismatch",
+      "recovered": false
+    },
+    {
+      "owner": "carol",
+      "reader": "bob",
+      "own": false,
+      "plaintext": 333.75,
+      "decrypted": null,
+      "abs_error": null,
+      "error": "params_mismatch",
+      "recovered": false
+    },
+    {
+      "owner": "carol",
+      "reader": "carol",
+      "own": true,
+      "plaintext": 333.75,
+      "decrypted": 333.7499999956017,
+      "abs_error": 4.398316377773881e-9,
+      "error": null,
+      "recovered": true
+    }
+  ],
+  "transaction": [
+    {
+      "owner": "alice",
+      "reader": "alice",
+      "own": true,
+      "plaintext": {
+        "productId": "P001",
+        "quantity": 3,
+        "discountId": "COMBO"
+      },
+      "decrypted": {
+        "productId": "P001",
+        "quantity": 3,
+        "discountId": "COMBO",
+        "warning": null
+      },
+      "error": null,
+      "recovered": true
+    },
+    {
+      "owner": "alice",
+      "reader": "bob",
+      "own": false,
+      "plaintext": {
+        "productId": "P001",
+        "quantity": 3,
+        "discountId": "COMBO"
+      },
+      "decrypted": null,
+      "error": "invalid_payload",
+      "recovered": false
+    },
+    {
+      "owner": "alice",
+      "reader": "carol",
+      "own": false,
+      "plaintext": {
+        "productId": "P001",
+        "quantity": 3,
+        "discountId": "COMBO"
+      },
+      "decrypted": null,
+      "error": "params_mismatch",
+      "recovered": false
+    },
+    {
+      "owner": "bob",
+      "reader": "alice",
+      "own": false,
+      "plaintext": {
+        "productId": "P002",
+        "quantity": 1,
+        "discountId": ""
+      },
+      "decrypted": null,
+      "error": "invalid_payload",
+      "recovered": false
+    },
+    {
+      "owner": "bob",
+      "reader": "bob",
+      "own": true,
+      "plaintext": {
+        "productId": "P002",
+        "quantity": 1,
+        "discountId": ""
+      },
+      "decrypted": {
+        "productId": "P002",
+        "quantity": 1,
+        "discountId": "",
+        "warning": null
+      },
+      "error": null,
+      "recovered": true
+    },
+    {
+      "owner": "bob",
+      "reader": "carol",
+      "own": false,
+      "plaintext": {
+        "productId": "P002",
+        "quantity": 1,
+        "discountId": ""
+      },
+      "decrypted": null,
+      "error": "params_mismatch",
+      "recovered": false
+    },
+    {
+      "owner": "carol",
+      "reader": "alice",
+      "own": false,
+      "plaintext": {
+        "productId": "P003",
+        "quantity": 7,
+        "discountId": "DISC10"
+      },
+      "decrypted": null,
+      "error": "params_mismatch",
+      "recovered": false
+    },
+    {
+      "owner": "carol",
+      "reader": "bob",
+      "own": false,
+      "plaintext": {
+        "productId": "P003",
+        "quantity": 7,
+        "discountId": "DISC10"
+      },
+      "decrypted": null,
+      "error": "params_mismatch",
+      "recovered": false
+    },
+    {
+      "owner": "carol",
+      "reader": "carol",
+      "own": true,
+      "plaintext": {
+        "productId": "P003",
+        "quantity": 7,
+        "discountId": "DISC10"
+      },
+      "decrypted": {
+        "productId": "P003",
+        "quantity": 7,
+        "discountId": "DISC10",
+        "warning": null
+      },
+      "error": null,
+      "recovered": true
+    }
+  ]
+}
