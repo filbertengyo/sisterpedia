@@ -64,7 +64,7 @@ func (c Ciphertext) Validate() error {
 func (c Ciphertext) MarshalBinary() ([]byte, error) {
 	ciphertext, err := c.value.MarshalBinary()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrSerialization, err)
 	}
 
 	payload := serializedCiphertext{
@@ -77,7 +77,7 @@ func (c Ciphertext) MarshalBinary() ([]byte, error) {
 
 	err = encoder.Encode(payload)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrSerialization, err)
 	}
 
 	return buffer.Bytes(), nil
@@ -90,13 +90,13 @@ func (c *Ciphertext) UnmarshalBinary(data []byte) error {
 	var payload serializedCiphertext
 	err := decoder.Decode(&payload)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrInvalidCiphertext, err)
 	}
 
 	c.profile = payload.Profile
 	err = c.value.UnmarshalBinary(payload.Ciphertext)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrInvalidCiphertext, err)
 	}
 
 	return nil
@@ -105,7 +105,7 @@ func (c *Ciphertext) UnmarshalBinary(data []byte) error {
 func (c Ciphertext) MarshalJSON() ([]byte, error) {
 	ciphertext, err := c.value.MarshalBinary()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrSerialization, err)
 	}
 
 	payload := serializedCiphertext{
@@ -113,20 +113,25 @@ func (c Ciphertext) MarshalJSON() ([]byte, error) {
 		Ciphertext: ciphertext,
 	}
 
-	return json.Marshal(payload)
+	data, err := json.Marshal(payload)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrSerialization, err)
+	}
+
+	return data, nil
 }
 
 func (c *Ciphertext) UnmarshalJSON(data []byte) error {
 	var payload serializedCiphertext
 	err := json.Unmarshal(data, &payload)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrInvalidCiphertext, err)
 	}
 
 	c.profile = payload.Profile
 	err = c.value.UnmarshalBinary(payload.Ciphertext)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrInvalidCiphertext, err)
 	}
 
 	return nil

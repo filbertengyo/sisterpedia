@@ -46,11 +46,19 @@ func DecryptTransactionLog[CT any](decryptor decryptor[CT], ciphertext CT) (Tran
 		return TransactionLog{}, err
 	}
 
+	if len(seedValues) < 2 {
+		return TransactionLog{}, ErrUnexpectedEndOfVector
+	}
+
 	if int(math.Round(seedValues[0])) != TransactionLogMagicNumber0 {
 		return TransactionLog{}, ErrMagicNumberMismatch
 	}
 
 	vectorSize := int(math.Round(seedValues[1]))
+	if vectorSize < 2 {
+		return TransactionLog{}, ErrUnexpectedEndOfVector
+	}
+
 	values, err := decryptor.DecryptVector(ciphertext, vectorSize)
 	if err != nil {
 		return TransactionLog{}, err

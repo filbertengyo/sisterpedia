@@ -42,7 +42,7 @@ func (pks PublicKeyset) Validate() error {
 
 	totalErr := errors.Join(pkErr, rlkErr)
 	if totalErr != nil {
-		return errors.Join(totalErr, ErrInvalidKeyset)
+		return errors.Join(totalErr, ErrInvalidPublicKeyset)
 	}
 
 	return nil
@@ -59,7 +59,7 @@ func (pks PublicKeyset) MarshalBinary() ([]byte, error) {
 
 	err = encoder.Encode(payload)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrSerialization, err)
 	}
 
 	return buffer.Bytes(), nil
@@ -72,7 +72,7 @@ func (pks *PublicKeyset) UnmarshalBinary(data []byte) error {
 	var payload serializedPublicKeyset
 	err := decoder.Decode(&payload)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrInvalidPublicKeyset, err)
 	}
 
 	err = pks.fromPayload(payload)
@@ -89,14 +89,19 @@ func (pks PublicKeyset) MarshalJSON() ([]byte, error) {
 		return nil, err
 	}
 
-	return json.Marshal(payload)
+	data, err := json.Marshal(payload)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrSerialization, err)
+	}
+
+	return data, nil
 }
 
 func (pks *PublicKeyset) UnmarshalJSON(data []byte) error {
 	var payload serializedPublicKeyset
 	err := json.Unmarshal(data, &payload)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrInvalidPublicKeyset, err)
 	}
 
 	err = pks.fromPayload(payload)
@@ -110,12 +115,12 @@ func (pks *PublicKeyset) UnmarshalJSON(data []byte) error {
 func (pks PublicKeyset) toPayload() (serializedPublicKeyset, error) {
 	pkBin, err := pks.pk.value.MarshalBinary()
 	if err != nil {
-		return serializedPublicKeyset{}, err
+		return serializedPublicKeyset{}, fmt.Errorf("%w: %w", ErrSerialization, err)
 	}
 
 	rlkBin, err := pks.rlk.value.MarshalBinary()
 	if err != nil {
-		return serializedPublicKeyset{}, err
+		return serializedPublicKeyset{}, fmt.Errorf("%w: %w", ErrSerialization, err)
 	}
 
 	return serializedPublicKeyset{
@@ -129,13 +134,13 @@ func (pks *PublicKeyset) fromPayload(payload serializedPublicKeyset) error {
 	var pk rlwe.PublicKey
 	err := pk.UnmarshalBinary(payload.PK)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrInvalidPublicKeyset, err)
 	}
 
 	var rlk rlwe.RelinearizationKey
 	err = rlk.UnmarshalBinary(payload.RLK)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrInvalidPublicKeyset, err)
 	}
 
 	pks.profile = payload.Profile
@@ -238,7 +243,7 @@ func (ks Keyset) MarshalBinary() ([]byte, error) {
 
 	err = encoder.Encode(payload)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrSerialization, err)
 	}
 
 	return buffer.Bytes(), nil
@@ -251,7 +256,7 @@ func (ks *Keyset) UnmarshalBinary(data []byte) error {
 	var payload serializedKeyset
 	err := decoder.Decode(&payload)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrInvalidKeyset, err)
 	}
 
 	err = ks.fromPayload(payload)
@@ -268,14 +273,19 @@ func (ks Keyset) MarshalJSON() ([]byte, error) {
 		return nil, err
 	}
 
-	return json.Marshal(payload)
+	data, err := json.Marshal(payload)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrSerialization, err)
+	}
+
+	return data, nil
 }
 
 func (ks *Keyset) UnmarshalJSON(data []byte) error {
 	var payload serializedKeyset
 	err := json.Unmarshal(data, &payload)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrInvalidKeyset, err)
 	}
 
 	err = ks.fromPayload(payload)
@@ -289,17 +299,17 @@ func (ks *Keyset) UnmarshalJSON(data []byte) error {
 func (ks Keyset) toPayload() (serializedKeyset, error) {
 	skBin, err := ks.sk.value.MarshalBinary()
 	if err != nil {
-		return serializedKeyset{}, err
+		return serializedKeyset{}, fmt.Errorf("%w: %w", ErrSerialization, err)
 	}
 
 	pkBin, err := ks.pk.value.MarshalBinary()
 	if err != nil {
-		return serializedKeyset{}, err
+		return serializedKeyset{}, fmt.Errorf("%w: %w", ErrSerialization, err)
 	}
 
 	rlkBin, err := ks.rlk.value.MarshalBinary()
 	if err != nil {
-		return serializedKeyset{}, err
+		return serializedKeyset{}, fmt.Errorf("%w: %w", ErrSerialization, err)
 	}
 
 	return serializedKeyset{
@@ -314,19 +324,19 @@ func (ks *Keyset) fromPayload(payload serializedKeyset) error {
 	var sk rlwe.SecretKey
 	err := sk.UnmarshalBinary(payload.SK)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrInvalidKeyset, err)
 	}
 
 	var pk rlwe.PublicKey
 	err = pk.UnmarshalBinary(payload.PK)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrInvalidKeyset, err)
 	}
 
 	var rlk rlwe.RelinearizationKey
 	err = rlk.UnmarshalBinary(payload.RLK)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrInvalidKeyset, err)
 	}
 
 	ks.profile = payload.Profile
