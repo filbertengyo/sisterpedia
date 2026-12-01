@@ -19,7 +19,7 @@ Request:
 ```json
 {
   "user_id": "vanessa",
-  "params": "<b64 parameter CKKS terserialisasi>",
+  "profile": "p1",
   "public_key": "<b64>",
   "relin_key": "<b64>",
   "enc_balance": "<b64 ciphertext Enc(0)>"
@@ -29,7 +29,7 @@ Respons `201 Created`:
 ```json
 {"status": "activated", "user_id": "vanessa", "enc_balance": "<b64>"}
 ```
-Catatan: payload **tidak boleh** memuat secret key. Server menolak bila salah satu blob bukan tipe yang diharapkan (`400 secret_key_rejected` bila terdeteksi sebagai sk). Parameter harus sama persis dengan salah satu profil di `ALLOWED_PROFILES` (`400 context_mismatch`). `user_id` sudah ada -> `409 account_exists`.
+Catatan: payload **tidak boleh** memuat secret key. Server menolak bila salah satu blob bukan tipe yang diharapkan (`400 secret_key_rejected` bila terdeteksi sebagai sk). `profile` adalah nama profil CKKS (mis. `p1`, `p2`, lihat `config/profiles.yaml`) dan harus salah satu dari `ALLOWED_PROFILES` (`400 context_mismatch`); `public_key`, `relin_key`, dan `enc_balance` harus dibuat dengan profil tersebut (`400 context_mismatch` bila tidak cocok). `user_id` sudah ada -> `409 account_exists`.
 
 ### 2. CheckBalance - `GET /accounts/{user_id}/balance`
 Respons `200 OK`:
@@ -106,5 +106,5 @@ Bentuk galat: `{"error": "<kode>", "detail": "<teks tanpa ciphertext>"}`.
 
 ## Pertanyaan terbuka untuk QnA
 1. Tabel 2.4 menulis masukan `Transact` = "ID pengguna dan ciphertext nominal pengisian saldo", sedangkan Algoritma 1 membutuhkan `c_q`, `c_m`, harga, diskon. Kontrak ini mengikuti Algoritma 1.
-2. Apakah serialisasi biner bawaan pustaka untuk `params`, `public_key`, `relin_key` terpisah sudah memenuhi Tabel 2.3?
+2. Apakah serialisasi biner bawaan pustaka untuk `public_key`, `relin_key` terpisah (parameter cukup diidentifikasi lewat nama `profile`) sudah memenuhi Tabel 2.3?
 3. Apakah `409` untuk aktivasi ganda dapat diterima?

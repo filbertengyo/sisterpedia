@@ -15,7 +15,8 @@ GUI (React)  ->  crypto worker (TS) -> WASM bridge (Go, Lattigo)
 | Layer | Location | Responsibility |
 |---|---|---|
 | WASM bridge | `cmd/wasm` (Go) | pure crypto functions, no I/O, no storage, no network |
-| Worker + shop module | `web/lib/crypto/*.ts` | loads WASM, keystore, orchestrates the five services, talks to the server |
+| Crypto worker | `web/lib/crypto/worker.ts` | loads WASM, owns the keystore, every operation that touches keys |
+| Shop module | `web/lib/crypto/shop.ts` (main thread) | public API: validates input, talks to the server, proxies key operations to the worker via `postMessage` |
 | GUI | `web/app`, `web/components` | calls the shop module only; never touches keys or raw WASM |
 
 ## 1. WASM bridge (global `sisterpedia`, called from the worker)
@@ -44,8 +45,8 @@ Error codes: `invalid_payload` (bad Base64 or unloadable binary), `params_mismat
 
 Rules: no secret material in error messages; no logging of arguments; limit accepted Base64 size per call.
 
-## 2. Shop module (`web/lib/crypto/shop.ts`, runs in the worker)
-The GUI uses this async API through `postMessage` (a thin proxy in the main thread). Result shapes keep the fields the GUI needs: the decrypted value **and** a ciphertext preview to display side by side.
+## 2. Shop module (`web/lib/crypto/shop.ts`, main thread)
+The GUI imports this async API directly. It calls the server itself (ciphertext only) and sends every operation that needs keys to the crypto worker (`worker.ts`) by `user_id` through a `postMessage` proxy, so secret keys never reach the main thread. Result shapes keep the fields the GUI needs: the decrypted value **and** a ciphertext preview to display side by side.
 
 ```ts
 interface CipherView {
@@ -100,7 +101,6 @@ activate(userId: string, profile: string): Promise<{
   status: "activated";
   enc_balance: CipherView;
   artifact_bytes: {
-    params: number;
     public_key: number;
     relin_key: number
   }
