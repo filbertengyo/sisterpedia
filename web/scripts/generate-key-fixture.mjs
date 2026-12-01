@@ -9,28 +9,17 @@
 //
 // The bundle contains a secret key. It must never be used for a real account.
 
-import { readFileSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 import JSZip from "jszip";
+import { REPO_DIR, caller, loadBridge } from "./lib/bridge.mjs";
 
-const WEB_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const OUT_DIR = resolve(WEB_DIR, "../tests/fixtures/keys");
+const OUT_DIR = resolve(REPO_DIR, "tests/fixtures/keys");
 const args = process.argv.slice(2);
 const mismatched = args.includes("--mismatched");
 const profile = args.find((a) => !a.startsWith("--")) ?? "p1";
 
-await import(pathToFileURL(resolve(WEB_DIR, "public/wasm_exec.js")).href);
-const go = new globalThis.Go();
-const { instance } = await WebAssembly.instantiate(readFileSync(resolve(WEB_DIR, "public/crypto.wasm")), go.importObject);
-void go.run(instance);
-const bridge = globalThis.sisterpedia;
-
-function call(name, ...args) {
-  const res = bridge[name](...args);
-  if (!res.ok) throw new Error(`${name}: ${res.error.code}: ${res.error.message}`);
-  return res.value;
-}
+const call = caller(await loadBridge());
 
 const ref = call("genKeys", profile);
 const keyset = call("saveKeyset", ref);

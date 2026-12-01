@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "fixtures:keys": "node scripts/generate-key-fixture.mjs"
+    "fixtures:keys": "node scripts/generate-key-fixture.mjs",
+    "results:cross-decryption": "node scripts/cross-decryption.mjs"
   },
   "dependencies": {
     "jszip": "3.10.2",
