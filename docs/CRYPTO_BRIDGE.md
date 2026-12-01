@@ -1,6 +1,6 @@
 # Browser Crypto Bridge (v1)
 
-Status: **planned design**. Can be adjusted as development continues.
+Status: **stable**. No further changes planned.
 
 All cryptography on the user's side runs **in the browser**: Lattigo (CKKS) compiled to WebAssembly (`cmd/wasm`, `GOOS=js GOARCH=wasm`) and executed inside a **Web Worker**. The same `pkg/ckks` and `pkg/codec` packages are used natively by the server, so serialized keys and ciphertexts are byte-compatible.
 
@@ -15,8 +15,8 @@ GUI (React)  ->  crypto worker (TS) -> WASM bridge (Go, Lattigo)
 | Layer | Location | Responsibility |
 |---|---|---|
 | WASM bridge | `cmd/wasm` (Go) | pure crypto functions, no I/O, no storage, no network |
-| Crypto worker | `web/lib/crypto/worker.ts` | loads WASM, owns the keystore, every operation that touches keys |
-| Shop module | `web/lib/crypto/shop.ts` (main thread) | public API: validates input, talks to the server, proxies key operations to the worker via `postMessage` |
+| Crypto worker | `web/lib/crypto/worker/` | loads WASM, owns the keystore, every operation that touches keys |
+| Shop module | `web/lib/crypto/shop/` (main thread) | public API: validates input, talks to the server, proxies key operations to the worker via `postMessage` |
 | GUI | `web/app`, `web/components` | calls the shop module only; never touches keys or raw WASM |
 
 ## 1. WASM bridge (global `sisterpedia`, called from the worker)
@@ -45,8 +45,8 @@ Error codes: `invalid_payload` (bad Base64 or unloadable binary), `params_mismat
 
 Rules: no secret material in error messages; no logging of arguments; limit accepted Base64 size per call.
 
-## 2. Shop module (`web/lib/crypto/shop.ts`, main thread)
-The GUI imports this async API directly. It calls the server itself (ciphertext only) and sends every operation that needs keys to the crypto worker (`worker.ts`) by `user_id` through a `postMessage` proxy, so secret keys never reach the main thread. Result shapes keep the fields the GUI needs: the decrypted value **and** a ciphertext preview to display side by side.
+## 2. Shop module (`web/lib/crypto/shop/`, main thread)
+The GUI imports this async API directly. It calls the server itself (ciphertext only) and sends every operation that needs keys to the crypto worker (`worker/`) by `user_id` through a `postMessage` proxy, so secret keys never reach the main thread. Result shapes keep the fields the GUI needs: the decrypted value **and** a ciphertext preview to display side by side.
 
 ```ts
 interface CipherView {
@@ -136,7 +136,7 @@ Behavior:
 - Rounded display: `balance`/`total` rounded to 2 decimals; `*_raw` is the raw decrypted CKKS value.
 - `max_value` default 500000 (silent overflow beyond that, see `PARAMS.md`).
 
-## 3. Keystore (IndexedDB, `web/lib/crypto/keystore.ts`)
+## 3. Keystore (IndexedDB, `web/lib/crypto/worker/keystore.ts`)
 - DB `sisterpedia-keys`, object store `users`, key `user_id` (`^[a-z0-9_-]{3,32}$`), record `{user_id, keyset: {profile, sk, pk, rlk}, created_at}`.
 - **Only the worker reads/writes this store.** The main thread never receives `secret_key` except as the blob returned by `exportKeys`.
 - Export/import bundle = zip with `metadata.json`, `secret.key`, `public.key`, `relin.key`. Import validates names, size (max 16 MiB), then `validateKeys` before saving. Zip-slip is prevented by accepting only these four names.

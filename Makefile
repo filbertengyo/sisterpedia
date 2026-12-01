@@ -1,5 +1,5 @@
 # Basic targets; the rest is filled in by the OPS/C2/C3 issues.
-.PHONY: build test lint wasm run-server web-dev up down test-all bench
+.PHONY: build test test-wasm lint wasm run-server web-dev up down test-all bench
 
 # The race detector needs cgo (a C compiler). Enable it only when gcc is present;
 # CI always runs with -race.
@@ -10,6 +10,9 @@ build:
 
 test:
 	go test $(RACE) -cover ./...
+
+test-wasm:
+	GOOS=js GOARCH=wasm go test -exec "$$(go env GOROOT)/lib/wasm/go_js_wasm_exec" ./cmd/wasm
 
 lint:
 	golangci-lint run ./...
@@ -31,7 +34,7 @@ up:
 down:
 	docker compose down
 
-test-all: test
+test-all: test test-wasm
 	@echo "TODO: e2e U01-U10 (issue C2)"
 
 bench:

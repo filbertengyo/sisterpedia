@@ -14,6 +14,12 @@ import (
 )
 
 func main() {
+	js.Global().Set("sisterpedia", newAPI())
+
+	select {}
+}
+
+func newAPI() js.Value {
 	api := js.Global().Get("Object").New()
 
 	register(api, "profiles", profiles)
@@ -32,10 +38,7 @@ func main() {
 	register(api, "version", version)
 	register(api, "ping", ping)
 
-	js.Global().Set("sisterpedia", api)
-
-	// Keep the Go runtime alive so exported functions stay callable.
-	select {}
+	return api
 }
 
 func register[T any](api js.Value, name string, fn gofunc[T]) {
