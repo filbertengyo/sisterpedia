@@ -1,5 +1,7 @@
 // Public result types of the shop API.
+import type { ProfileInfo } from "../protocol";
 
+export type { ProfileInfo };
 export interface CipherView {
   preview: string; // first 60 b64 chars + "..."
   bytes: number; // binary size
@@ -44,11 +46,14 @@ export interface ShopConfig {
   default_profile: string;
   max_value: number;
   tolerance: number;
+  /** Parameters of every profile known to the crypto bridge. */
+  profile_info: ProfileInfo[];
+  bridge_version: string;
 }
 
-export interface ActivateResult {
+export interface ActivateResult extends BalanceView {
   status: "activated";
-  enc_balance: CipherView;
+  profile: string;
   artifact_bytes: { public_key: number; relin_key: number };
 }
 

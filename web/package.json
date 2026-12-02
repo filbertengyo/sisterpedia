@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "fixtures:keys": "node scripts/generate-key-fixture.mjs",
     "results:cross-decryption": "node scripts/cross-decryption.mjs"
   },
@@ -18,7 +20,8 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@types/node": "^20",
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^24.19.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",

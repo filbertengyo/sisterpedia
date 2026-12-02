@@ -17,4 +17,5 @@ var (
 	ErrEncryption          = util.NewError("encryption failed")
 	ErrDecryption          = util.NewError("decryption failed")
 	ErrEvaluation          = util.NewError("homomorphic evaluation failed")
+	ErrPrivateKeyMaterial  = util.NewError("payload contains private key material")
 )

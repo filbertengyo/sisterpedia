@@ -49,14 +49,49 @@ function failWorker(message: string) {
   pending.clear();
 }
 
+export interface RpcCall {
+  method: WorkerMethod;
+  ms: number;
+}
+
+type RpcListener = (call: RpcCall) => void;
+
+const rpcListeners = new Set<RpcListener>();
+
+/** Subscribes to the duration of every call into the crypto worker; returns the unsubscribe function. */
+export function onRpc(listener: RpcListener): () => void {
+  rpcListeners.add(listener);
+  return () => rpcListeners.delete(listener);
+}
+
+function notifyRpc(call: RpcCall) {
+  for (const listener of rpcListeners) {
+    try {
+      listener(call);
+    } catch {
+      // An observer must never break a call.
+    }
+  }
+}
+
 export function rpc<M extends WorkerMethod>(
   method: M,
   ...args: Parameters<WorkerApi[M]>
 ): Promise<ReturnType<WorkerApi[M]>> {
   const w = getWorker();
   const id = nextId++;
+  const started = performance.now();
   return new Promise((resolve, reject) => {
-    pending.set(id, { resolve: resolve as (v: unknown) => void, reject });
+    pending.set(id, {
+      resolve: (v) => {
+        notifyRpc({ method, ms: performance.now() - started });
+        resolve(v as ReturnType<WorkerApi[M]>);
+      },
+      reject: (e) => {
+        notifyRpc({ method, ms: performance.now() - started });
+        reject(e);
+      },
+    });
     const request: WorkerRequest<M> = { id, method, args };
     w.postMessage(request);
   });

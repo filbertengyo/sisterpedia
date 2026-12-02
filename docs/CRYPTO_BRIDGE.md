@@ -24,7 +24,7 @@ Every function is synchronous and returns `{ "ok": true, "value": ... }` or `{ "
 
 | Function | Arguments | `value` |
 |---|---|---|
-| `profiles()` | - | `[{name, logN, maxLevel, slots}]` |
+| `profiles()` | - | `[{name, logN, maxLevel, slots, logDefaultScale, logQP, maxValue}]` (`maxValue` = largest |x| that does not overflow at level 0) |
 | `genKeys(profile)` | `"p1"\|"p2"` | `ref` |
 | `saveKeyset(ref)` | `ref` | `{profile, sk, pk, rlk}` |
 | `loadKeyset(keyset)` | `{profile, sk, pk, rlk}` | `ref` |
@@ -88,6 +88,8 @@ getConfig(): Promise<{
   default_profile: string;
   max_value: number;
   tolerance: number;
+  profile_info: ProfileInfo[]; // bridge profiles(): name, logN, maxLevel, slots, logDefaultScale, logQP, maxValue
+  bridge_version: string;
 }>
 
 listUsers(): Promise<{
@@ -97,9 +99,9 @@ listUsers(): Promise<{
 
 getCatalog(): Promise<Catalog> // proxies server GET /catalog
 
-activate(userId: string, profile: string): Promise<{
+activate(userId: string, profile: string): Promise<BalanceView & {
   status: "activated";
-  enc_balance: CipherView;
+  profile: string;
   artifact_bytes: {
     public_key: number;
     relin_key: number
@@ -121,12 +123,17 @@ getHistory(userId: string): Promise<HistoryItem[]>
 
 exportKeys(userId: string): Promise<Blob> // zip, CONTAINS THE SECRET KEY
 
+deleteLocalKeys(userId: string): Promise<void> // removes the keys from this browser
+
+onExchange(listener: (e: Exchange) => void): () => void // every request to the server (method, path, status, ms, byte sizes, Server-Timing eval ms, bodies)
+onRpc(listener: (c: {method: string; ms: number}) => void): () => void // duration of every call into the crypto worker
+
 importKeys(userId: string, file: File): Promise<{
   status: "imported";
   profile: string;
 }>
 ```
-Errors are thrown as `ShopError{ code, message }`. Codes: `invalid_input`, `value_out_of_range`, `keys_not_found`, `keys_corrupt`, `keys_mismatch`, `user_exists_locally`, plus codes forwarded from the server (`account_not_found`, `account_exists`, `product_not_found`, `discount_not_found`, `evaluation_failed`, `invalid_payload`, `context_mismatch`), and `server_unreachable`.
+Errors are thrown as `ShopError{ code, message }`. Codes: `invalid_input`, `value_out_of_range`, `keys_not_found`, `keys_corrupt`, `keys_mismatch`, `user_exists_locally`, plus codes forwarded from the server (`account_not_found`, `account_exists`, `product_not_found`, `discount_not_found`, `evaluation_failed`, `invalid_payload`, `invalid_json`, `context_mismatch`, `secret_key_rejected`, `payload_too_large`), and `server_unreachable`.
 
 Behavior:
 - `activate`: generate keys -> validate -> store in IndexedDB -> encrypt `0` -> `POST /accounts`. If the server rejects, delete the new local keys.
@@ -157,3 +164,9 @@ Behavior:
 | 2x mul+relin+rescale | 6.6 ms | 17 ms | 20 ms | 54 ms |
 | decrypt | 0.4 ms | 0.95 ms | 7.7 ms | 32 ms |
 Artifact sizes (binary): pk 512 / 1280 KiB, relin key 1536 / 5120 KiB, ciphertext 384 / 1024 KiB (p1 / p2). WASM binary 12 MB raw, about 2.9 MB gzip. Max error vs reference (12500 x 2 x 0.9 = 22500): 8.5e-5 (p1), 1.4e-4 (p2). Not yet measured in a real browser.
+
+## 6. Wire format notes
+- `public_key` and `relin_key` sent to the server are the raw library serialization (Base64) of the public key and the relinearization key; `POST /accounts` also carries the profile **name** (`p1`, `p2`), not serialized parameters.
+- Every ciphertext (`enc_*`) is the `ckks.Ciphertext` envelope (profile name + library serialization). The server refuses a ciphertext of another profile (`context_mismatch`), one that is not at the default scale (`context_mismatch`), and any blob shaped like a secret key (`secret_key_rejected`).
+- Before a blob reaches the library's deserializer, `pkg/ckks/shape.go` checks that it has exactly the binary structure of an object of that kind for the profile. Lattigo allocates slices from lengths it reads in the input, so this prevents a small payload from forcing a huge allocation.
+- `enc_metadata` is the encrypted transaction log of `pkg/contract` (product ID, quantity, discount code). Decryption flags `metadata_uncertain` when a decrypted slot is more than 0.25 from an integer.

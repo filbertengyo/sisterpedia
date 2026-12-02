@@ -11,6 +11,7 @@ The "client" is the user's browser: all encryption/decryption runs there (Lattig
 - Base64 string kosong atau tidak valid -> `400 invalid_payload`.
 - Penolakan **tidak** mengubah saldo maupun riwayat. Pembaruan saldo + penambahan riwayat disimpan atomik.
 - Waktu memakai RFC 3339 UTC.
+- Format kawat: `public_key` dan `relin_key` berupa serialisasi mentah pustaka (Base64); setiap `enc_*` berupa amplop `ckks.Ciphertext` (nama profil + serialisasi pustaka). Ciphertext profil lain atau berskala bukan default -> `400 context_mismatch`; blob berbentuk secret key di field mana pun -> `400 secret_key_rejected`.
 
 ## Endpoint
 

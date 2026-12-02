@@ -77,3 +77,35 @@ func (sc ServerCrypto) Verify(ciphertext Ciphertext) error {
 
 	return nil
 }
+
+// EncryptScalarForMul encrypts a constant meant to be multiplied (and then
+// rescaled) with a ciphertext sitting at the given level. The constant gets
+// the scale of the prime that the rescaling divides by, so the product comes
+// back at exactly the default scale instead of drifting by the relative
+// difference between that prime and 2^LogDefaultScale (about 1e-7 on p1).
+// Without it, subtracting a bill from a balance would mix slightly different
+// scales and the error would grow with the size of the balance.
+func (sc ServerCrypto) EncryptScalarForMul(value float64, level int) (Ciphertext, error) {
+	params := sc.PublicKeyset().Profile().params
+	if level < 1 || level > params.MaxLevel() {
+		return Ciphertext{}, ErrInvalidArgument
+	}
+
+	plaintext := ckks.NewPlaintext(params, level)
+	plaintext.Scale = rlwe.NewScale(params.Q()[level])
+
+	err := sc.encoder.Encode([]float64{value}, plaintext)
+	if err != nil {
+		return Ciphertext{}, fmt.Errorf("%w: %w", ErrEncryption, err)
+	}
+
+	ciphertext, err := sc.encryptor.EncryptNew(plaintext)
+	if err != nil {
+		return Ciphertext{}, fmt.Errorf("%w: %w", ErrEncryption, err)
+	}
+
+	return Ciphertext{
+		profile: sc.PublicKeyset().Profile(),
+		value:   *ciphertext,
+	}, nil
+}

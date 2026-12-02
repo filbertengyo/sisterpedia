@@ -1,0 +1,22 @@
+{
+  "request": {
+    "body": {
+      "discount_code": "COMBO",
+      "enc_metadata": "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1Byb2ZpbGUB/4IAAQpDaXBoZXJ0ZXh0AQoA... [Base64 dipotong: 524888 karakter, 393664 byte biner]",
+      "enc_quantity": "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1Byb2ZpbGUB/4IAAQpDaXBoZXJ0ZXh0AQoA... [Base64 dipotong: 524888 karakter, 393664 byte biner]",
+      "product_id": "P001"
+    },
+    "body_bytes": 1049857,
+    "method": "POST",
+    "path": "/accounts/u05-p1-289580/transactions"
+  },
+  "response": {
+    "body": {
+      "enc_balance": "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1Byb2ZpbGUB/4IAAQpDaXBoZXJ0ZXh0AQoA... [Base64 dipotong: 175320 karakter, 131488 byte biner]",
+      "enc_total": "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1Byb2ZpbGUB/4IAAQpDaXBoZXJ0ZXh0AQoA... [Base64 dipotong: 175320 karakter, 131488 byte biner]",
+      "transaction_id": "01M8TD4JB4CXG5RESS9AYYGYF5"
+    },
+    "body_bytes": 350720,
+    "status": 201
+  }
+}

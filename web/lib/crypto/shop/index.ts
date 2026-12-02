@@ -5,4 +5,6 @@ export { init, getConfig, listUsers } from "./system";
 export { getCatalog } from "./catalog";
 export { activate, getBalance, topup } from "./accounts";
 export { transact, getHistory } from "./transactions";
-export { exportKeys, importKeys } from "./keys";
+export { exportKeys, importKeys, deleteLocalKeys } from "./keys";
+export { onExchange, type Exchange } from "./server";
+export { onRpc, type RpcCall } from "./rpc";

@@ -68,7 +68,7 @@ func (sk *SecretKey) UnmarshalBinary(data []byte) error {
 	}
 
 	sk.profile = payload.Profile
-	err = sk.value.UnmarshalBinary(payload.SecretKey)
+	err = decodeSecretKey(payload.Profile, payload.SecretKey, &sk.value)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidSecretKey, err)
 	}
@@ -103,7 +103,7 @@ func (sk *SecretKey) UnmarshalJSON(data []byte) error {
 	}
 
 	sk.profile = payload.Profile
-	err = sk.value.UnmarshalBinary(payload.SecretKey)
+	err = decodeSecretKey(payload.Profile, payload.SecretKey, &sk.value)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidSecretKey, err)
 	}

@@ -1,0 +1,41 @@
+{
+  "request": {
+    "body": null,
+    "body_bytes": 0,
+    "method": "GET",
+    "path": "/accounts/u05-p1-289580/transactions"
+  },
+  "response": {
+    "body": {
+      "transactions": [
+        {
+          "created_at": "2026-12-02T03:35:26Z",
+          "enc_metadata": "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1Byb2ZpbGUB/4IAAQpDaXBoZXJ0ZXh0AQoA... [Base64 dipotong: 524888 karakter, 393664 byte biner]",
+          "enc_total": "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1Byb2ZpbGUB/4IAAQpDaXBoZXJ0ZXh0AQoA... [Base64 dipotong: 175320 karakter, 131488 byte biner]",
+          "transaction_id": "01M8TD4J31TT1WZ69MZBKDKFDQ"
+        },
+        {
+          "created_at": "2026-12-02T03:35:26Z",
+          "enc_metadata": "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1Byb2ZpbGUB/4IAAQpDaXBoZXJ0ZXh0AQoA... [Base64 dipotong: 524888 karakter, 393664 byte biner]",
+          "enc_total": "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1Byb2ZpbGUB/4IAAQpDaXBoZXJ0ZXh0AQoA... [Base64 dipotong: 175320 karakter, 131488 byte biner]",
+          "transaction_id": "01M8TD4J699GP38QET3XZZV9M7"
+        },
+        {
+          "created_at": "2026-12-02T03:35:26Z",
+          "enc_metadata": "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1Byb2ZpbGUB/4IAAQpDaXBoZXJ0ZXh0AQoA... [Base64 dipotong: 524888 karakter, 393664 byte biner]",
+          "enc_total": "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1Byb2ZpbGUB/4IAAQpDaXBoZXJ0ZXh0AQoA... [Base64 dipotong: 175320 karakter, 131488 byte biner]",
+          "transaction_id": "01M8TD4J9016D7HEYY0BPV8JDG"
+        },
+        {
+          "created_at": "2026-12-02T03:35:26Z",
+          "enc_metadata": "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1Byb2ZpbGUB/4IAAQpDaXBoZXJ0ZXh0AQoA... [Base64 dipotong: 524888 karakter, 393664 byte biner]",
+          "enc_total": "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1Byb2ZpbGUB/4IAAQpDaXBoZXJ0ZXh0AQoA... [Base64 dipotong: 175320 karakter, 131488 byte biner]",
+          "transaction_id": "01M8TD4JB4CXG5RESS9AYYGYF5"
+        }
+      ],
+      "user_id": "u05-p1-289580"
+    },
+    "body_bytes": 2801345,
+    "status": 200
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "request": {
+    "body": {
+      "enc_amount": "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1Byb2ZpbGUB/4IAAQpDaXBoZXJ0ZXh0AQoA... [Base64 dipotong: 524888 karakter, 393664 byte biner]"
+    },
+    "body_bytes": 524905,
+    "method": "POST",
+    "path": "/accounts/u04-p1-289580/topup"
+  },
+  "response": {
+    "body": {
+      "enc_balance": "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1Byb2ZpbGUB/4IAAQpDaXBoZXJ0ZXh0AQoA... [Base64 dipotong: 524888 karakter, 393664 byte biner]",
+      "user_id": "u04-p1-289580"
+    },
+    "body_bytes": 524933,
+    "status": 200
+  }
+}

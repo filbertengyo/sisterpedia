@@ -74,7 +74,7 @@ func (pk *PublicKey) UnmarshalBinary(data []byte) error {
 	}
 
 	pk.profile = payload.Profile
-	err = pk.value.UnmarshalBinary(payload.PublicKey)
+	err = decodePublicKey(payload.Profile, payload.PublicKey, &pk.value)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidPublicKey, err)
 	}
@@ -109,7 +109,7 @@ func (pk *PublicKey) UnmarshalJSON(data []byte) error {
 	}
 
 	pk.profile = payload.Profile
-	err = pk.value.UnmarshalBinary(payload.PublicKey)
+	err = decodePublicKey(payload.Profile, payload.PublicKey, &pk.value)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidPublicKey, err)
 	}

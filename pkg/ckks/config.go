@@ -163,3 +163,6 @@ func Profiles() []Profile {
 
 	return result
 }
+
+// LibraryVersion is the pinned Lattigo version (see go.mod).
+const LibraryVersion = "github.com/tuneinsight/lattigo/v6 v6.2.0"

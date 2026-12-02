@@ -99,7 +99,7 @@ func (rlk *RelinKey) UnmarshalBinary(data []byte) error {
 	}
 
 	rlk.profile = payload.Profile
-	err = rlk.value.UnmarshalBinary(payload.RelinKey)
+	err = decodeRelinKey(payload.Profile, payload.RelinKey, &rlk.value)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidRelinKey, err)
 	}
@@ -134,7 +134,7 @@ func (rlk *RelinKey) UnmarshalJSON(data []byte) error {
 	}
 
 	rlk.profile = payload.Profile
-	err = rlk.value.UnmarshalBinary(payload.RelinKey)
+	err = decodeRelinKey(payload.Profile, payload.RelinKey, &rlk.value)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidRelinKey, err)
 	}

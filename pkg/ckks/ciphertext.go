@@ -94,7 +94,7 @@ func (c *Ciphertext) UnmarshalBinary(data []byte) error {
 	}
 
 	c.profile = payload.Profile
-	err = c.value.UnmarshalBinary(payload.Ciphertext)
+	err = decodeCiphertext(payload.Profile, payload.Ciphertext, &c.value)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidCiphertext, err)
 	}
@@ -129,10 +129,23 @@ func (c *Ciphertext) UnmarshalJSON(data []byte) error {
 	}
 
 	c.profile = payload.Profile
-	err = c.value.UnmarshalBinary(payload.Ciphertext)
+	err = decodeCiphertext(payload.Profile, payload.Ciphertext, &c.value)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidCiphertext, err)
 	}
 
 	return nil
+}
+
+// HasDefaultScale reports whether the ciphertext carries exactly the profile's
+// default scale. All ciphertexts of the protocol (fresh client inputs,
+// balances, totals) keep this exact scale, so additions never mix scales.
+func (c Ciphertext) HasDefaultScale() bool {
+	return c.value.Scale.Equal(c.Profile().params.DefaultScale())
+}
+
+// IsFresh reports whether the ciphertext sits at the profile's top level, as
+// every ciphertext produced by encryption does.
+func (c Ciphertext) IsFresh() bool {
+	return c.Level() == c.Profile().params.MaxLevel()
 }

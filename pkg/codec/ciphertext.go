@@ -68,3 +68,14 @@ func CiphertextFromJSON(json string) (ciphertext ckks.Ciphertext, err error) {
 
 	return ciphertext, nil
 }
+
+// IsPrivateKeyB64 reports whether b64 decodes to a serialized private (secret) key.
+// Servers use it to reject a payload that carries one in a public field.
+func IsPrivateKeyB64(b64 string) bool {
+	data, err := base64.StdEncoding.DecodeString(b64)
+	if err != nil {
+		return false
+	}
+
+	return ckks.LooksLikePrivateKey(data)
+}

@@ -3,14 +3,13 @@ import { rpc } from "./rpc";
 import { server, userPath } from "./server";
 import type { ActivateResult, BalanceView } from "./types";
 import { assertAmount } from "./validate";
-import { b64Bytes, balanceView, cipherView } from "./views";
+import { b64Bytes, balanceView } from "./views";
 
 export async function activate(userId: string, profile: string): Promise<ActivateResult> {
   assertUserId(userId);
   if (typeof profile !== "string" || profile === "") throw new ShopError("invalid_input", "profile is required");
 
   const artifacts = await rpc("createKeys", userId, profile);
-
   let encBalance: string;
   try {
     const encZero = await rpc("encryptScalar", userId, 0);
@@ -29,7 +28,8 @@ export async function activate(userId: string, profile: string): Promise<Activat
 
   return {
     status: "activated",
-    enc_balance: cipherView(encBalance),
+    profile: artifacts.profile,
+    ...(await balanceView(userId, encBalance)),
     artifact_bytes: {
       public_key: b64Bytes(artifacts.public_key),
       relin_key: b64Bytes(artifacts.relin_key),

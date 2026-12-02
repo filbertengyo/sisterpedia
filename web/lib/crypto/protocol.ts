@@ -13,6 +13,9 @@ export type ShopErrorCode =
   | "evaluation_failed"
   | "invalid_payload"
   | "context_mismatch"
+  | "invalid_json"
+  | "secret_key_rejected"
+  | "payload_too_large"
   | "server_unreachable"
   // Anything unexpected
   | "internal_error";
@@ -40,6 +43,10 @@ export interface ProfileInfo {
   logN: number;
   maxLevel: number;
   slots: number;
+  logDefaultScale: number;
+  logQP: number;
+  /** Largest absolute value that does not overflow at the lowest level. */
+  maxValue: number;
 }
 
 /** Public artifacts of a keyset, safe to send to the server. */

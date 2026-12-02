@@ -1,0 +1,16 @@
+{
+  "request": {
+    "body": null,
+    "body_bytes": 0,
+    "method": "GET",
+    "path": "/accounts/u01-p1-289580/balance"
+  },
+  "response": {
+    "body": {
+      "enc_balance": "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1Byb2ZpbGUB/4IAAQpDaXBoZXJ0ZXh0AQoA... [Base64 dipotong: 524888 karakter, 393664 byte biner]",
+      "user_id": "u01-p1-289580"
+    },
+    "body_bytes": 524933,
+    "status": 200
+  }
+}

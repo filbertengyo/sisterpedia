@@ -12,3 +12,9 @@ export async function importKeys(userId: string, file: File): Promise<{ status: 
   const { profile } = await rpc("importKeys", userId, file);
   return { status: "imported", profile };
 }
+
+/** Deletes the keys of a user from this browser (irreversible unless they were exported). */
+export async function deleteLocalKeys(userId: string): Promise<void> {
+  assertUserId(userId);
+  await rpc("deleteKeys", userId);
+}

@@ -132,13 +132,13 @@ func (pks PublicKeyset) toPayload() (serializedPublicKeyset, error) {
 
 func (pks *PublicKeyset) fromPayload(payload serializedPublicKeyset) error {
 	var pk rlwe.PublicKey
-	err := pk.UnmarshalBinary(payload.PK)
+	err := decodePublicKey(payload.Profile, payload.PK, &pk)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidPublicKeyset, err)
 	}
 
 	var rlk rlwe.RelinearizationKey
-	err = rlk.UnmarshalBinary(payload.RLK)
+	err = decodeRelinKey(payload.Profile, payload.RLK, &rlk)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidPublicKeyset, err)
 	}
@@ -322,19 +322,19 @@ func (ks Keyset) toPayload() (serializedKeyset, error) {
 
 func (ks *Keyset) fromPayload(payload serializedKeyset) error {
 	var sk rlwe.SecretKey
-	err := sk.UnmarshalBinary(payload.SK)
+	err := decodeSecretKey(payload.Profile, payload.SK, &sk)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidKeyset, err)
 	}
 
 	var pk rlwe.PublicKey
-	err = pk.UnmarshalBinary(payload.PK)
+	err = decodePublicKey(payload.Profile, payload.PK, &pk)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidKeyset, err)
 	}
 
 	var rlk rlwe.RelinearizationKey
-	err = rlk.UnmarshalBinary(payload.RLK)
+	err = decodeRelinKey(payload.Profile, payload.RLK, &rlk)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidKeyset, err)
 	}
@@ -371,4 +371,66 @@ func (profile Profile) GenKeys() (Keyset, error) {
 		pk:      PublicKey{profile: profile, value: *pk},
 		rlk:     RelinKey{profile: profile, value: *rlk},
 	}, nil
+}
+
+// NewPublicKeyset assembles and validates a public keyset from the raw
+// serialization of its public key and relinearization key (the two blobs a
+// client sends when activating an account). Blobs that have the structure of
+// a secret key are rejected with ErrPrivateKeyMaterial.
+func (p Profile) NewPublicKeyset(pk, rlk []byte) (PublicKeyset, error) {
+	var pks PublicKeyset
+
+	err := pks.fromPayload(serializedPublicKeyset{Profile: p, PK: pk, RLK: rlk})
+	if err != nil {
+		return PublicKeyset{}, err
+	}
+
+	err = pks.Validate()
+	if err != nil {
+		return PublicKeyset{}, err
+	}
+
+	return pks, nil
+}
+
+// Parts returns the raw serialization of the public key and the
+// relinearization key, the inverse of Profile.NewPublicKeyset.
+func (pks PublicKeyset) Parts() (pk, rlk []byte, err error) {
+	payload, err := pks.toPayload()
+	if err != nil {
+		return nil, nil, err
+	}
+
+	return payload.PK, payload.RLK, nil
+}
+
+// NewKeyset assembles and validates a full keyset from the raw serialization
+// of its secret key, public key and relinearization key.
+func (p Profile) NewKeyset(sk, pk, rlk []byte) (Keyset, error) {
+	var ks Keyset
+
+	err := ks.fromPayload(serializedKeyset{Profile: p, SK: sk, PK: pk, RLK: rlk})
+	if err != nil {
+		return Keyset{}, err
+	}
+
+	err = ks.Validate()
+	if err != nil {
+		return Keyset{}, err
+	}
+
+	return ks, nil
+}
+
+// Parts returns the raw serialization of the secret key, public key and
+// relinearization key, the inverse of Profile.NewKeyset. The result contains
+// the secret key: it is meant for tests and benchmarks that need the
+// library-level objects.
+func (ks Keyset) Parts() (sk, pk, rlk []byte, err error) {
+	payload, err := ks.toPayload()
+	if err != nil {
+		return nil, nil, nil, err
+	}
+
+	return payload.SK, payload.PK, payload.RLK, nil
 }

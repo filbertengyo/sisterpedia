@@ -1,0 +1,14 @@
+{
+  "timestamp": "2026-12-02T04:16:06Z",
+  "os": "linux",
+  "os_version": "Linux 6.6.87.2-microsoft-standard-WSL2",
+  "arch": "amd64",
+  "cpu": "AMD Ryzen 7 8845HS w/ Radeon 780M Graphics",
+  "logical_cores": 16,
+  "ram_bytes": 7931625472,
+  "go_version": "go1.26.4",
+  "lattigo": "github.com/tuneinsight/lattigo/v6 v6.2.0",
+  "git_commit": "d420196",
+  "git_dirty": true,
+  "gomaxprocs": 16
+}

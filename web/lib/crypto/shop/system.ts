@@ -8,12 +8,15 @@ export async function init(): Promise<void> {
 }
 
 export async function getConfig(): Promise<ShopConfig> {
+  const { version } = await rpc("init");
   const profiles = await rpc("profiles");
   return {
     profiles: profiles.map((p) => p.name),
     default_profile: DEFAULT_PROFILE,
     max_value: MAX_VALUE,
     tolerance: TOLERANCE,
+    profile_info: profiles,
+    bridge_version: version,
   };
 }
 
