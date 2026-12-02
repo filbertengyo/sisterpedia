@@ -65,7 +65,6 @@ func fromKeys(api *apiclient.Client, id string, ks ckks.Keyset) (*User, error) {
 	return &User{ID: id, Profile: ks.Profile().Name(), Keys: ks, Crypto: cc, API: api}, nil
 }
 
-
 // MaxValue is the largest absolute value the client encrypts. Beyond the
 // limit of the profile a CKKS value overflows silently at the lowest level
 // (docs/PARAMS.md), so the client refuses it, like the browser shop module.
@@ -358,7 +357,6 @@ func IsCode(err error, status int, code string) bool {
 
 	return errors.As(err, &e) && e.Status == status && e.Code == code
 }
-
 
 // EncryptMetadataB64 encrypts the transaction log (product ID, quantity and
 // discount code, an empty code meaning NONE) the same way Transact does.
