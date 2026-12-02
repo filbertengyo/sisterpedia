@@ -8,5 +8,8 @@ export default defineConfig({
   test: {
     include: ["lib/**/*.test.ts"],
     environment: "node",
+    // Several tests generate real CKKS keys inside the WASM bridge (seconds each).
+    testTimeout: 60_000,
+    hookTimeout: 60_000,
   },
 });

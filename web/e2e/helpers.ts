@@ -26,9 +26,9 @@ export function capture(context: BrowserContext): Captured[] {
 const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
 
 // Fields allowed in each request body (docs/API_CONTRACT.md); sensitive ones must be long Base64 strings.
-// `params` is public (Lattigo JSON parameters, Base64) and short, so only its encoding is checked.
+// `profile` is the public name of the CKKS profile; public_key and relin_key are public artifacts (long Base64).
 const CONTRACT: Record<string, { plain: string[]; cipher: string[]; publicB64?: string[] }> = {
-  "/accounts": { plain: ["user_id"], cipher: ["public_key", "relin_key", "enc_balance"], publicB64: ["params"] },
+  "/accounts": { plain: ["user_id", "profile"], cipher: ["public_key", "relin_key", "enc_balance"] },
   topup: { plain: [], cipher: ["enc_amount"] },
   transactions: { plain: ["product_id", "discount_code"], cipher: ["enc_quantity", "enc_metadata"] },
 };

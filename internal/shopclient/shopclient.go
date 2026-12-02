@@ -1,12 +1,13 @@
 // Package shopclient is the native (Go) counterpart of the browser shop
-// module (web/lib/crypto/shop.ts): it generates keys, encrypts inputs,
-// calls the REST API and decrypts results. It runs in a trusted process
-// separate from the server (end-to-end tests, benchmarks) and uses the same
-// pkg/ckks code that is compiled to WebAssembly for the browser.
+// module (web/lib/crypto/shop): it generates keys, encrypts inputs, calls the
+// REST API and decrypts results. It runs in a trusted process separate from
+// the server (end-to-end tests, benchmarks) and uses the same pkg/ckks and
+// pkg/contract code that is compiled to WebAssembly for the browser.
 package shopclient
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"math"
@@ -17,13 +18,9 @@ import (
 	"github.com/filbertengyo/sisterpedia/internal/apiclient"
 	"github.com/filbertengyo/sisterpedia/pkg/ckks"
 	"github.com/filbertengyo/sisterpedia/pkg/codec"
+	"github.com/filbertengyo/sisterpedia/pkg/contract"
 	"github.com/filbertengyo/sisterpedia/pkg/monoclock"
-	"github.com/tuneinsight/lattigo/v6/core/rlwe"
 )
-
-// MetadataTolerance is the maximum distance from an integer for a decrypted
-// metadata slot to be considered certain.
-const MetadataTolerance = 0.25
 
 // Timings records client-side crypto durations of the last operation.
 type Timings struct {
@@ -37,90 +34,117 @@ type Timings struct {
 type User struct {
 	ID      string
 	Profile string
-	Keys    ckks.KeySet
-	Crypto  *ckks.Client
+	Keys    ckks.Keyset
+	Crypto  ckks.ClientCrypto
 	API     *apiclient.Client
 	Catalog apiclient.Catalog
 	Last    Timings
 }
 
-// New generates a fresh key set for profile and returns an unactivated user.
-func New(api *apiclient.Client, reg *ckks.Registry, id, profile string) (*User, error) {
-	params, err := reg.Params(profile)
+// New generates a fresh keyset for profile and returns an unactivated user.
+func New(api *apiclient.Client, id, profile string) (*User, error) {
+	p, err := ckks.GetProfile(profile)
 	if err != nil {
 		return nil, err
 	}
-	ks := ckks.GenKeys(params)
-	return fromKeys(api, id, profile, ks), nil
-}
 
-func fromKeys(api *apiclient.Client, id, profile string, ks ckks.KeySet) *User {
-	return &User{ID: id, Profile: profile, Keys: ks, Crypto: ckks.NewClient(ks.Params, ks.SK, ks.PK), API: api}
-}
-
-// Key file names of the export bundle (Table 2.3 of the assignment).
-const (
-	FileParams = "params.json"
-	FileSK     = "secret.key"
-	FilePK     = "public.key"
-	FileRLK    = "relin.key"
-)
-
-// SaveKeys writes params.json, secret.key, public.key and relin.key to dir.
-func (u *User) SaveKeys(dir string) error {
-	s, err := u.Keys.Serialize()
+	ks, err := p.GenKeys()
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
+
+	return fromKeys(api, id, ks)
+}
+
+func fromKeys(api *apiclient.Client, id string, ks ckks.Keyset) (*User, error) {
+	cc, err := ks.NewClientCrypto()
+	if err != nil {
+		return nil, err
 	}
-	for name, data := range map[string][]byte{FileParams: s.Params, FileSK: s.SK, FilePK: s.PK, FileRLK: s.RLK} {
-		if err := os.WriteFile(filepath.Join(dir, name), data, 0o600); err != nil {
-			return err
+
+	return &User{ID: id, Profile: ks.Profile().Name(), Keys: ks, Crypto: cc, API: api}, nil
+}
+
+
+// MaxValue is the largest absolute value the client encrypts. Beyond the
+// limit of the profile a CKKS value overflows silently at the lowest level
+// (docs/PARAMS.md), so the client refuses it, like the browser shop module.
+const MaxValue = 500_000
+
+// ErrValueOutOfRange is returned when a value to encrypt is not finite or
+// exceeds MaxValue.
+var ErrValueOutOfRange = errors.New("value out of range")
+
+// CheckRange rejects values that are not finite or exceed MaxValue.
+func CheckRange(values ...float64) error {
+	for _, v := range values {
+		if math.IsNaN(v) || math.IsInf(v, 0) || math.Abs(v) > MaxValue {
+			return fmt.Errorf("%w: |value| must be finite and at most %d", ErrValueOutOfRange, MaxValue)
 		}
 	}
+
 	return nil
 }
 
-// LoadKeys reloads a user from a key directory written by SaveKeys
-// (no new key generation).
-func LoadKeys(api *apiclient.Client, reg *ckks.Registry, id, dir string) (*User, error) {
-	var s ckks.Serialized
-	for name, dst := range map[string]*[]byte{FileParams: &s.Params, FileSK: &s.SK, FilePK: &s.PK, FileRLK: &s.RLK} {
-		b, err := os.ReadFile(filepath.Join(dir, name)) // #nosec G304 -- test/bench key directory
-		if err != nil {
-			return nil, err
-		}
-		*dst = b
+// KeysetFile is the name of the key file written by SaveKeys.
+const KeysetFile = "keyset.json"
+
+// SaveKeys writes the keyset (it contains the secret key) to dir/keyset.json,
+// the same JSON the browser keeps in IndexedDB.
+func (u *User) SaveKeys(dir string) error {
+	raw, err := u.Keys.MarshalJSON()
+	if err != nil {
+		return err
 	}
-	profile, ks, err := ckks.LoadKeySet(reg, s)
+
+	err = os.MkdirAll(dir, 0o700)
+	if err != nil {
+		return err
+	}
+
+	return os.WriteFile(filepath.Join(dir, KeysetFile), raw, 0o600)
+}
+
+// LoadKeys reloads a user from a key directory written by SaveKeys
+// (no new key generation). The keys are validated, including that the
+// public key and relinearization key belong to the secret key.
+func LoadKeys(api *apiclient.Client, id, dir string) (*User, error) {
+	raw, err := os.ReadFile(filepath.Join(dir, KeysetFile)) // #nosec G304 -- test/bench key directory
 	if err != nil {
 		return nil, err
 	}
-	if err := ckks.ValidateKeys(ks.Params, ks.SK, ks.PK, ks.RLK); err != nil {
+
+	ks, err := codec.KeysetFromJSON(string(raw))
+	if err != nil {
 		return nil, err
 	}
-	return fromKeys(api, id, profile, ks), nil
+
+	return fromKeys(api, id, ks)
 }
 
 // ActivateRequest builds the Activate payload (no secret key in it).
 func (u *User) ActivateRequest() (apiclient.ActivateRequest, error) {
-	s, err := u.Keys.Serialize()
+	pk, rlk, err := u.Keys.ExportPublic().Parts()
 	if err != nil {
 		return apiclient.ActivateRequest{}, err
 	}
+
 	zero, err := u.Crypto.EncryptScalar(0)
 	if err != nil {
 		return apiclient.ActivateRequest{}, err
 	}
-	zb, err := ckks.MarshalB64(zero)
+
+	zb, err := codec.CiphertextToB64(zero)
 	if err != nil {
 		return apiclient.ActivateRequest{}, err
 	}
+
 	return apiclient.ActivateRequest{
-		UserID: u.ID, Params: codec.Encode(s.Params), PublicKey: codec.Encode(s.PK),
-		RelinKey: codec.Encode(s.RLK), EncBalance: zb,
+		UserID:     u.ID,
+		Profile:    u.Profile,
+		PublicKey:  base64.StdEncoding.EncodeToString(pk),
+		RelinKey:   base64.StdEncoding.EncodeToString(rlk),
+		EncBalance: zb,
 	}, nil
 }
 
@@ -131,13 +155,16 @@ func (u *User) Activate(ctx context.Context) (float64, error) {
 	if err != nil {
 		return 0, err
 	}
+
 	resp, err := u.API.Activate(ctx, req)
 	if err != nil {
 		return 0, err
 	}
+
 	if cat, err := u.API.Catalog(ctx); err == nil {
 		u.Catalog = cat
 	}
+
 	return u.DecryptB64(resp.EncBalance)
 }
 
@@ -147,44 +174,39 @@ func (u *User) LoadCatalog(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+
 	u.Catalog = cat
+
 	return nil
 }
 
 // EncryptB64 encrypts a vector and returns its Base64 serialization.
 func (u *User) EncryptB64(values ...float64) (string, error) {
+	if err := CheckRange(values...); err != nil {
+		return "", err
+	}
+
 	ct, err := u.Crypto.EncryptVector(values)
 	if err != nil {
 		return "", err
 	}
-	return ckks.MarshalB64(ct)
+
+	return codec.CiphertextToB64(ct)
 }
 
-// LoadB64 decodes and loads a Base64 ciphertext for this user's parameters.
-func (u *User) LoadB64(b64 string) (*rlwe.Ciphertext, error) {
-	b, err := codec.Decode(b64, 0)
-	if err != nil {
-		return nil, err
-	}
-	return ckks.LoadCiphertext(u.Keys.Params, b)
+// LoadB64 decodes and validates a Base64 ciphertext.
+func (u *User) LoadB64(b64 string) (ckks.Ciphertext, error) {
+	return codec.CiphertextFromB64(b64)
 }
 
 // DecryptB64 decrypts slot 0 of a Base64 ciphertext (raw value).
 func (u *User) DecryptB64(b64 string) (float64, error) {
-	v, err := u.DecryptVectorB64(b64, 1)
+	ct, err := u.LoadB64(b64)
 	if err != nil {
 		return 0, err
 	}
-	return v[0], nil
-}
 
-// DecryptVectorB64 decrypts the first n slots of a Base64 ciphertext.
-func (u *User) DecryptVectorB64(b64 string, n int) ([]float64, error) {
-	ct, err := u.LoadB64(b64)
-	if err != nil {
-		return nil, err
-	}
-	return u.Crypto.DecryptVector(ct, n)
+	return u.Crypto.DecryptScalar(ct)
 }
 
 // Balance calls CheckBalance and decrypts the result.
@@ -225,67 +247,55 @@ type TransactResult struct {
 	Balance       float64 // raw
 }
 
-func (u *User) numericIDs(productID, discount string) (float64, float64, error) {
-	if discount == "" {
-		discount = "NONE"
-	}
-	prod, disc := -1, -1
-	for _, p := range u.Catalog.Products {
-		if p.ProductID == productID {
-			prod = p.NumericID
-		}
-	}
-	for _, d := range u.Catalog.Discounts {
-		if d.Code == discount {
-			disc = d.NumericID
-		}
-	}
-	if prod < 0 || disc < 0 {
-		return 0, 0, fmt.Errorf("unknown product %q or discount %q in local catalog", productID, discount)
-	}
-	return float64(prod), float64(disc), nil
-}
-
 // Transact encrypts quantity and metadata, calls Transact and decrypts the
-// total and the new balance.
+// total and the new balance. The metadata is the encrypted transaction log
+// (pkg/contract) holding the product ID, quantity and discount code.
 func (u *User) Transact(ctx context.Context, productID string, quantity int, discount string) (TransactResult, error) {
-	if len(u.Catalog.Products) == 0 {
-		if err := u.LoadCatalog(ctx); err != nil {
-			return TransactResult{}, err
-		}
-	}
-	prod, disc, err := u.numericIDs(productID, discount)
-	if err != nil {
-		return TransactResult{}, err
-	}
 	start := monoclock.Now()
+
 	encQ, err := u.EncryptB64(float64(quantity))
 	if err != nil {
 		return TransactResult{}, err
 	}
-	encM, err := u.EncryptB64(prod, float64(quantity), disc)
+
+	meta, err := contract.EncryptTransactionLog(u.Crypto, contract.TransactionLog{
+		ProductNumber: productID, Quantity: quantity, DiscountNumber: discount,
+	})
 	if err != nil {
 		return TransactResult{}, err
 	}
+
+	encM, err := codec.CiphertextToB64(meta)
+	if err != nil {
+		return TransactResult{}, err
+	}
+
 	tEnc := monoclock.Since(start)
+
 	req := apiclient.TransactRequest{ProductID: productID, EncQuantity: encQ, EncMetadata: encM}
 	if discount != "" {
 		req.DiscountCode = &discount
 	}
+
 	resp, err := u.API.Transact(ctx, u.ID, req)
 	if err != nil {
 		return TransactResult{}, err
 	}
+
 	d := monoclock.Now()
+
 	total, err := u.DecryptB64(resp.EncTotal)
 	if err != nil {
 		return TransactResult{}, err
 	}
+
 	bal, err := u.DecryptB64(resp.EncBalance)
 	if err != nil {
 		return TransactResult{}, err
 	}
+
 	u.Last = Timings{Encrypt: tEnc, Decrypt: monoclock.Since(d), Total: monoclock.Since(start)}
+
 	return TransactResult{TransactionID: resp.TransactionID, Total: total, Balance: bal}, nil
 }
 
@@ -296,61 +306,69 @@ type HistoryEntry struct {
 	ProductID     string
 	Quantity      int
 	DiscountCode  string
-	MetadataRaw   []float64
 	Uncertain     bool
 	Total         float64 // raw
 }
 
-// History calls GetTransact and decrypts metadata and totals. Metadata slots
-// are rounded to the nearest integer and mapped back through the catalog;
-// Uncertain is set if a slot is more than MetadataTolerance from an integer.
+// History calls GetTransact and decrypts metadata and totals. Uncertain is set
+// when the decrypted metadata is noisier than contract.WarnNoiseTolerance.
+// An empty discount code means NONE.
 func (u *User) History(ctx context.Context) ([]HistoryEntry, error) {
-	if len(u.Catalog.Products) == 0 {
-		if err := u.LoadCatalog(ctx); err != nil {
-			return nil, err
-		}
-	}
 	resp, err := u.API.History(ctx, u.ID)
 	if err != nil {
 		return nil, err
 	}
+
 	out := make([]HistoryEntry, 0, len(resp.Transactions))
+
 	for _, t := range resp.Transactions {
-		meta, err := u.DecryptVectorB64(t.EncMetadata, 3)
+		metaCt, err := u.LoadB64(t.EncMetadata)
 		if err != nil {
 			return nil, err
 		}
+
+		log, err := contract.DecryptTransactionLog(u.Crypto, metaCt)
+		if err != nil {
+			return nil, err
+		}
+
 		total, err := u.DecryptB64(t.EncTotal)
 		if err != nil {
 			return nil, err
 		}
-		e := HistoryEntry{TransactionID: t.TransactionID, CreatedAt: t.CreatedAt, MetadataRaw: meta, Total: total}
-		r := make([]int, 3)
-		for i, v := range meta {
-			r[i] = int(math.Round(v))
-			if math.Abs(v-float64(r[i])) > MetadataTolerance {
-				e.Uncertain = true
-			}
+
+		code := log.DiscountNumber
+		if code == "" {
+			code = "NONE"
 		}
-		e.Quantity = r[1]
-		e.ProductID, e.DiscountCode = "?", "?"
-		for _, p := range u.Catalog.Products {
-			if p.NumericID == r[0] {
-				e.ProductID = p.ProductID
-			}
-		}
-		for _, d := range u.Catalog.Discounts {
-			if d.NumericID == r[2] {
-				e.DiscountCode = d.Code
-			}
-		}
-		out = append(out, e)
+
+		out = append(out, HistoryEntry{
+			TransactionID: t.TransactionID, CreatedAt: t.CreatedAt,
+			ProductID: log.ProductNumber, Quantity: log.Quantity, DiscountCode: code,
+			Uncertain: log.IsNoisy, Total: total,
+		})
 	}
+
 	return out, nil
 }
 
 // IsCode reports whether err is an API error with the given status and code.
 func IsCode(err error, status int, code string) bool {
 	var e *apiclient.Error
+
 	return errors.As(err, &e) && e.Status == status && e.Code == code
+}
+
+
+// EncryptMetadataB64 encrypts the transaction log (product ID, quantity and
+// discount code, an empty code meaning NONE) the same way Transact does.
+func (u *User) EncryptMetadataB64(productID string, quantity int, discount string) (string, error) {
+	meta, err := contract.EncryptTransactionLog(u.Crypto, contract.TransactionLog{
+		ProductNumber: productID, Quantity: quantity, DiscountNumber: discount,
+	})
+	if err != nil {
+		return "", err
+	}
+
+	return codec.CiphertextToB64(meta)
 }

@@ -2,6 +2,8 @@ package handlers_test
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"io"
 	"log"
 	"math"
@@ -19,17 +21,12 @@ import (
 	"github.com/filbertengyo/sisterpedia/internal/server/store"
 	"github.com/filbertengyo/sisterpedia/internal/shopclient"
 	"github.com/filbertengyo/sisterpedia/pkg/ckks"
-	"github.com/filbertengyo/sisterpedia/pkg/codec"
 )
 
 const origin = "http://localhost:3000"
 
-func newServer(t *testing.T) (*httptest.Server, *ckks.Registry) {
+func newServer(t *testing.T) *httptest.Server {
 	t.Helper()
-	reg, err := ckks.DefaultRegistry()
-	if err != nil {
-		t.Fatal(err)
-	}
 	st, err := store.Open(filepath.Join(t.TempDir(), "shop.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -39,20 +36,20 @@ func newServer(t *testing.T) (*httptest.Server, *ckks.Registry) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := service.New(reg, st, cat, 16<<20)
+	svc := service.New(ckks.Profiles(), st, cat, 16<<20)
 	h := handlers.New(svc, handlers.Options{AllowedOrigins: []string{origin}, MaxBodyBytes: 16 << 20, Logger: log.New(io.Discard, "", 0)})
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
-	return srv, reg
+	return srv
 }
 
 func near(a, b float64) bool { return math.Abs(a-b) <= 1e-2 }
 
 func TestFullFlow(t *testing.T) {
-	srv, reg := newServer(t)
+	srv := newServer(t)
 	ctx := context.Background()
 	api := apiclient.New(srv.URL)
-	u, err := shopclient.New(api, reg, "alice", "p1")
+	u, err := shopclient.New(api, "alice", "p1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,10 +88,10 @@ func post(t *testing.T, url, ctype, body string) (int, string) {
 }
 
 func TestRejectionsLeaveDataUnchanged(t *testing.T) {
-	srv, reg := newServer(t)
+	srv := newServer(t)
 	ctx := context.Background()
 	api := apiclient.New(srv.URL)
-	u, _ := shopclient.New(api, reg, "bob", "p1")
+	u, _ := shopclient.New(api, "bob", "p1")
 	if _, err := u.Activate(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +114,7 @@ func TestRejectionsLeaveDataUnchanged(t *testing.T) {
 		{"wrong content type", "/accounts/bob/topup", "text/plain", `{"enc_amount":"` + enc + `"}`, 400, "invalid_json"},
 		{"empty base64", "/accounts/bob/topup", "application/json", `{"enc_amount":""}`, 400, "invalid_payload"},
 		{"invalid base64", "/accounts/bob/topup", "application/json", `{"enc_amount":"@@@"}`, 400, "invalid_payload"},
-		{"unloadable binary", "/accounts/bob/topup", "application/json", `{"enc_amount":"` + codec.Encode([]byte("not a ciphertext")) + `"}`, 400, "invalid_payload"},
+		{"unloadable binary", "/accounts/bob/topup", "application/json", `{"enc_amount":"` + base64.StdEncoding.EncodeToString([]byte("not a ciphertext")) + `"}`, 400, "invalid_payload"},
 		{"unknown product", "/accounts/bob/transactions", "application/json", `{"product_id":"NOPE","enc_quantity":"` + enc + `","enc_metadata":"` + enc + `"}`, 404, "product_not_found"},
 		{"unknown discount", "/accounts/bob/transactions", "application/json", `{"product_id":"P001","discount_code":"NOPE","enc_quantity":"` + enc + `","enc_metadata":"` + enc + `"}`, 404, "discount_not_found"},
 		{"unknown account", "/accounts/nobody/topup", "application/json", `{"enc_amount":"` + enc + `"}`, 404, "account_not_found"},
@@ -139,36 +136,59 @@ func TestRejectionsLeaveDataUnchanged(t *testing.T) {
 	}
 }
 
-func TestActivateRejectsPrivateKeyAndForeignParams(t *testing.T) {
-	srv, reg := newServer(t)
+// rawPrivateKey returns the raw serialization of the user's secret key, as a
+// misbehaving client would put it into a public field.
+func rawPrivateKey(t *testing.T, u *shopclient.User) string {
+	t.Helper()
+	raw, err := u.Keys.MarshalJSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var parts struct {
+		SK []byte `json:"sk"`
+	}
+	if err := json.Unmarshal(raw, &parts); err != nil || len(parts.SK) == 0 {
+		t.Fatalf("cannot extract the secret key blob: %v", err)
+	}
+	return base64.StdEncoding.EncodeToString(parts.SK)
+}
+
+func TestActivateRejectsPrivateKeyAndForeignProfile(t *testing.T) {
+	srv := newServer(t)
 	ctx := context.Background()
 	api := apiclient.New(srv.URL)
-	u, _ := shopclient.New(api, reg, "carol", "p1")
+	u, _ := shopclient.New(api, "carol", "p1")
 	req, _ := u.ActivateRequest()
-	ser, _ := u.Keys.Serialize()
+	sk := rawPrivateKey(t, u)
 
 	withSK := req
-	withSK.PublicKey = codec.Encode(ser.SK)
+	withSK.PublicKey = sk
 	if _, err := api.Activate(ctx, withSK); !shopclient.IsCode(err, 400, "secret_key_rejected") {
 		t.Errorf("sk as public_key: %v", err)
 	}
 	withSK = req
-	withSK.RelinKey = codec.Encode(ser.SK)
+	withSK.RelinKey = sk
 	if _, err := api.Activate(ctx, withSK); !shopclient.IsCode(err, 400, "secret_key_rejected") {
 		t.Errorf("sk as relin_key: %v", err)
 	}
 	bad := req
-	bad.Params = codec.Encode([]byte(`{"LogN":12}`))
+	bad.Profile = "p9"
 	if _, err := api.Activate(ctx, bad); !shopclient.IsCode(err, 400, "context_mismatch") {
-		t.Errorf("foreign params: %v", err)
+		t.Errorf("foreign profile: %v", err)
 	}
-	// p2 keys with p1 params
-	u2, _ := shopclient.New(api, reg, "carol", "p2")
+	// p2 keys with the p1 profile
+	u2, _ := shopclient.New(api, "carol", "p2")
 	req2, _ := u2.ActivateRequest()
 	mixed := req
 	mixed.PublicKey = req2.PublicKey
 	if _, err := api.Activate(ctx, mixed); !shopclient.IsCode(err, 400, "invalid_payload") {
-		t.Errorf("p2 public key with p1 params: %v", err)
+		t.Errorf("p2 public key with the p1 profile: %v", err)
+	}
+	// ciphertext of another profile
+	mixed = req
+	mixed.EncBalance = req2.EncBalance
+	if _, err := api.Activate(ctx, mixed); !shopclient.IsCode(err, 400, "context_mismatch") {
+		t.Errorf("p2 balance with the p1 profile: %v", err)
 	}
 	if _, err := api.Balance(ctx, "carol"); !shopclient.IsCode(err, 404, "account_not_found") {
 		t.Errorf("rejected activation must not create the account: %v", err)
@@ -181,10 +201,10 @@ func TestActivateRejectsPrivateKeyAndForeignParams(t *testing.T) {
 }
 
 func TestConcurrentTopups(t *testing.T) {
-	srv, reg := newServer(t)
+	srv := newServer(t)
 	ctx := context.Background()
 	api := apiclient.New(srv.URL)
-	u, _ := shopclient.New(api, reg, "dave", "p1")
+	u, _ := shopclient.New(api, "dave", "p1")
 	if _, err := u.Activate(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +227,7 @@ func TestConcurrentTopups(t *testing.T) {
 }
 
 func TestCORS(t *testing.T) {
-	srv, _ := newServer(t)
+	srv := newServer(t)
 	for _, tc := range []struct {
 		origin string
 		allow  bool

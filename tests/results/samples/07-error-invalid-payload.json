@@ -5,14 +5,14 @@
     },
     "body_bytes": 61,
     "method": "POST",
-    "path": "/accounts/u08-p1-546200/topup"
+    "path": "/accounts/u08-p1-289580/topup"
   },
   "response": {
     "body": {
-      "detail": "enc_amount: binary object cannot be loaded: not a ciphertext for this parameter set (33 bytes)",
+      "detail": "enc_amount is not a valid object for this profile",
       "error": "invalid_payload"
     },
-    "body_bytes": 134,
+    "body_bytes": 89,
     "status": 400
   }
 }

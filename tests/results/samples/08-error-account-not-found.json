@@ -3,11 +3,11 @@
     "body": null,
     "body_bytes": 0,
     "method": "GET",
-    "path": "/accounts/u10-p1-546200/balance"
+    "path": "/accounts/u10-p1-289580/balance"
   },
   "response": {
     "body": {
-      "detail": "account \"u10-p1-546200\" is not activated",
+      "detail": "account \"u10-p1-289580\" is not activated",
       "error": "account_not_found"
     },
     "body_bytes": 84,

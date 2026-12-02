@@ -3,6 +3,8 @@
 package e2e
 
 import (
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -16,7 +18,9 @@ import (
 	"github.com/filbertengyo/sisterpedia/internal/shopclient"
 	"github.com/filbertengyo/sisterpedia/pkg/ckks"
 	"github.com/filbertengyo/sisterpedia/pkg/codec"
+	"github.com/filbertengyo/sisterpedia/internal/server/transact"
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
+	lckks "github.com/tuneinsight/lattigo/v6/schemes/ckks"
 )
 
 // U06: a bill above the balance is still subtracted; the client detects the
@@ -58,53 +62,44 @@ func TestU06InsufficientBalance(t *testing.T) {
 // bootstrapping, isolated evaluation (library level).
 func TestU07DepthLimit(t *testing.T) {
 	forProfiles(t, func(t *testing.T, profile string) {
-		params, _ := env.reg.Params(profile)
-		L := params.MaxLevel()
+		p, err := ckks.GetProfile(profile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		L := p.MaxLevel()
 		r := newRecord("U07", "Batas kedalaman perkalian", profile,
 			fmt.Sprintf("x = 1.5 dikalikan berulang dengan Enc(1.5) (ciphertext x ciphertext + relin + rescale) sebanyak %d kali; level maks %d", L+1, L),
 			fmt.Sprintf("Perkalian ke-1..%d berhasil dalam toleransi; perkalian ke-%d melewati kapasitas: pustaka menolak rescale atau hasil di luar toleransi", L, L+1))
-		ks := ckks.GenKeys(params)
-		cli := ckks.NewClient(params, ks.SK, ks.PK)
-		ev := ckks.NewEvaluator(params, ks.PK, ks.RLK)
-		ct, err := cli.EncryptScalar(1.5)
+		ks, err := p.GenKeys()
+		if err != nil {
+			t.Fatal(err)
+		}
+		cc, err := ks.NewClientCrypto()
+		if err != nil {
+			t.Fatal(err)
+		}
+		ev := cc.NewEvaluator()
+		ct, err := cc.EncryptScalar(1.5)
 		if err != nil {
 			t.Fatal(err)
 		}
 		want := rat("1.5")
-		r.step("Enc(1.5): level %d, skala 2^%.4f", ct.Level(), ct.Scale.Log2())
+		r.step("Enc(1.5): level %d, skala 2^%.4f", ct.Level(), ct.Log2Scale())
 		okSteps, rejected, outOfTol := 0, false, false
 		for step := 1; step <= L+1; step++ {
-			level := ct.Level()
-			m, err := ev.EncryptConst([]float64{1.5}, L, ev.PrimeScale(level))
+			m, err := cc.EncryptScalarAt(1.5, ct.Level())
 			if err != nil {
-				t.Fatal(err)
-			}
-			if m, err = ev.DropTo(m, level); err != nil {
 				t.Fatal(err)
 			}
 			want.Mul(want, rat("1.5"))
-			var tr ckks.Trace
-			next, err := ev.MulRelinRescale(ct, m, &tr)
-			for _, s := range tr.Steps {
-				r.step("perkalian #%d %s -> level %d, skala 2^%.4f", step, s.Op, s.Level, s.Log2Scale)
-			}
+			next, err := ev.MulFull(ct, m)
 			if err != nil {
 				rejected = true
 				r.step("perkalian #%d DITOLAK pustaka: %v", step, err)
-				// what remains without rescaling: decrypt the relinearized product
-				prod, perr := ev.Mul(ct, m)
-				if perr == nil {
-					lin, lerr := ev.Relinearize(prod)
-					if lerr == nil {
-						v, _ := cli.DecryptScalar(lin)
-						mm := r.measure(fmt.Sprintf("perkalian #%d tanpa rescale (level %d, skala 2^%.1f)", step, lin.Level(), lin.Scale.Log2()), want, v)
-						outOfTol = !mm.Within
-						r.step("tanpa rescale, skala 2^%.1f melebihi q0 (%d bit): dekripsi %.6g, acuan %s", lin.Scale.Log2(), params.LogQLvl(0), v, want.FloatString(6))
-					}
-				}
 				break
 			}
-			v, _ := cli.DecryptScalar(next)
+			r.step("perkalian #%d (mul + relin + rescale) -> level %d, skala 2^%.4f", step, next.Level(), next.Log2Scale())
+			v, _ := cc.DecryptScalar(next)
 			mm := r.measure(fmt.Sprintf("perkalian #%d (level %d)", step, next.Level()), new(big.Rat).Set(want), v)
 			if mm.Within {
 				okSteps++
@@ -161,12 +156,10 @@ func TestU08InvalidPayloads(t *testing.T) {
 		}
 		other := newUser(t, uid("u08o", profile), otherProfile)
 		foreign, _ := other.EncryptB64(1)
-		ev := ckks.NewEvaluator(u.Keys.Params, u.Keys.PK, u.Keys.RLK)
-		odd, _ := ev.EncryptConst([]float64{1}, u.Keys.Params.MaxLevel(), rlwe.NewScale(math.Exp2(30)))
-		oddB64, _ := ckks.MarshalB64(odd)
-		skBin, _ := u.Keys.SK.MarshalBinary()
-		goodBin, _ := codec.Decode(good, 0)
-		truncated := codec.Encode(goodBin[:len(goodBin)/2])
+		oddB64 := wrongScaleB64(t, u)
+		skEnvelope, _ := u.Keys.SK().MarshalBinary()
+		goodBin, _ := base64.StdEncoding.DecodeString(good)
+		truncated := base64.StdEncoding.EncodeToString(goodBin[:len(goodBin)/2])
 
 		topup := "/accounts/" + id + "/topup"
 		tx := "/accounts/" + id + "/transactions"
@@ -181,11 +174,11 @@ func TestU08InvalidPayloads(t *testing.T) {
 			{"a4 field wajib hilang", tx, `{"product_id":"P001","enc_quantity":"` + good + `"}`, 400, "invalid_json"},
 			{"b1 Base64 tidak valid", topup, `{"enc_amount":"@@@@####"}`, 400, "invalid_payload"},
 			{"b2 Base64 kosong", topup, `{"enc_amount":""}`, 400, "invalid_payload"},
-			{"c1 biner acak", topup, `{"enc_amount":"` + codec.Encode([]byte("bukan ciphertext CKKS sama sekali")) + `"}`, 400, "invalid_payload"},
+			{"c1 biner acak", topup, `{"enc_amount":"` + base64.StdEncoding.EncodeToString([]byte("bukan ciphertext CKKS sama sekali")) + `"}`, 400, "invalid_payload"},
 			{"c2 ciphertext terpotong", topup, `{"enc_amount":"` + truncated + `"}`, 400, "invalid_payload"},
-			{"c3 ciphertext profil " + otherProfile, topup, `{"enc_amount":"` + foreign + `"}`, 400, "invalid_payload"},
+			{"c3 ciphertext profil " + otherProfile, topup, `{"enc_amount":"` + foreign + `"}`, 400, "context_mismatch"},
 			{"c4 skala 2^30 (konteks salah)", topup, `{"enc_amount":"` + oddB64 + `"}`, 400, "context_mismatch"},
-			{"c5 secret key sebagai ciphertext", topup, `{"enc_amount":"` + codec.Encode(skBin) + `"}`, 400, "secret_key_rejected"},
+			{"c5 secret key sebagai ciphertext", topup, `{"enc_amount":"` + base64.StdEncoding.EncodeToString(skEnvelope) + `"}`, 400, "secret_key_rejected"},
 		}
 		allOK := true
 		for i, c := range cases {
@@ -214,9 +207,9 @@ func TestU08InvalidPayloads(t *testing.T) {
 			t.Fatal(err)
 		}
 		enc, _ := v.EncryptB64(500)
-		bin, _ := codec.Decode(enc, 0)
-		bin[len(bin)-100] ^= 0x01
-		resp, err := env.api.Topup(ctx(), id2, codec.Encode(bin))
+		bin, _ := base64.StdEncoding.DecodeString(enc)
+		bin[len(bin)-103] ^= 0x01
+		resp, err := env.api.Topup(ctx(), id2, base64.StdEncoding.EncodeToString(bin))
 		accepted := err == nil
 		var tampered float64
 		if accepted {
@@ -245,31 +238,62 @@ func countOK(steps []string) int {
 
 // U09: relinearization key of another key pair in an isolated evaluation,
 // plus the same mistake made through the server.
+// billWith evaluates the bill of P001 x2 COMBO (reference 22000) on the
+// public keyset (pk, rlk) and decrypts the total with cli.
+func billWith(p ckks.Profile, cli ckks.ClientCrypto, pk, rlk []byte) (float64, error) {
+	pks, err := p.NewPublicKeyset(pk, rlk)
+	if err != nil {
+		return 0, err
+	}
+	sc, err := pks.NewServerCrypto()
+	if err != nil {
+		return 0, err
+	}
+	cq, err := cli.EncryptScalar(2)
+	if err != nil {
+		return 0, err
+	}
+	zero, err := cli.EncryptScalar(0)
+	if err != nil {
+		return 0, err
+	}
+	res, err := transact.Transact(sc, sc.NewEvaluator(), zero, cq, transact.BillTerms{Price: 12500, Factor: 0.9, Fixed: 500})
+	if err != nil {
+		return 0, err
+	}
+	return cli.DecryptScalar(res.Total)
+}
+
 func TestU09ForeignRelinKey(t *testing.T) {
 	forProfiles(t, func(t *testing.T, profile string) {
 		r := newRecord("U09", "Kunci evaluasi berbeda", profile,
 			"Evaluasi tagihan P001 x2 COMBO (acuan 22000) dengan pk akun A tetapi rlk dari pasangan kunci B",
 			"Pustaka tidak dapat mendeteksi rlk yang salah; hasil dekripsi dengan sk A tidak sesuai acuan (dicatat nilainya)")
-		params, _ := env.reg.Params(profile)
-		a := ckks.GenKeys(params)
-		b := ckks.GenKeys(params)
-		cli := ckks.NewClient(params, a.SK, a.PK)
-		evWrong := ckks.NewEvaluator(params, a.PK, b.RLK)
-		evRight := ckks.NewEvaluator(params, a.PK, a.RLK)
-		terms := ckks.BillTerms{Price: []float64{12500}, Factor: []float64{0.9}, Fixed: []float64{500}}
-		cq, _ := cli.EncryptScalar(2)
-		right, err := evRight.Bill(cq, terms, nil)
+		p, err := ckks.GetProfile(profile)
 		if err != nil {
 			t.Fatal(err)
 		}
-		vRight, _ := cli.DecryptScalar(right)
-		r.measure("kontrol: rlk A", rat("22000"), vRight)
-		wrong, err := evWrong.Bill(cq, terms, nil)
-		libErr := err != nil
-		var vWrong float64
-		if err == nil {
-			vWrong, _ = cli.DecryptScalar(wrong)
+		a, err := p.GenKeys()
+		if err != nil {
+			t.Fatal(err)
 		}
+		b, err := p.GenKeys()
+		if err != nil {
+			t.Fatal(err)
+		}
+		cli, err := a.NewClientCrypto()
+		if err != nil {
+			t.Fatal(err)
+		}
+		pkA, rlkA, _ := a.ExportPublic().Parts()
+		_, rlkB, _ := b.ExportPublic().Parts()
+		vRight, err := billWith(p, cli, pkA, rlkA)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.measure("kontrol: rlk A", rat("22000"), vRight)
+		vWrong, err := billWith(p, cli, pkA, rlkB)
+		libErr := err != nil
 		e := errOf(rat("22000"), vWrong)
 		r.step("Evaluasi terisolasi dengan rlk B: galat pustaka=%v; hasil dekripsi sk A = %.6g (e_abs %s)", libErr, vWrong, fmtE(e.Abs))
 
@@ -295,7 +319,7 @@ func TestU09ForeignRelinKey(t *testing.T) {
 			r.step("Topup tetap benar (tanpa relinearization); transaksi P001 x2 COMBO -> total didekripsi %.6g", serverTotal)
 		}
 		es := errOf(rat("22000"), serverTotal)
-		r.note("Lattigo tidak memverifikasi bahwa rlk berasal dari sk yang sama; hanya pemeriksaan di klien (ValidateKeys sebelum aktivasi/impor) yang dapat mencegahnya.")
+		r.note("Lattigo tidak memverifikasi bahwa rlk berasal dari sk yang sama; hanya pemeriksaan di klien (validasi keyset sebelum aktivasi/impor) yang dapat mencegahnya.")
 		r.Actual = fmt.Sprintf("terisolasi: %.6g (e_abs %s); via server: aktivasi diterima=%v, total %.6g (e_abs %s)", vWrong, fmtE(e.Abs), actErr == nil, serverTotal, fmtE(es.Abs))
 		r.Pass = r.allWithin() && (libErr || e.Abs > 1) && (actErr != nil || es.Abs > 1)
 		if !r.Pass {
@@ -355,17 +379,27 @@ func TestU10UnknownAccount(t *testing.T) {
 // (max_value = 500000) for every value.
 func TestU11ValueBound(t *testing.T) {
 	forProfiles(t, func(t *testing.T, profile string) {
-		params, _ := env.reg.Params(profile)
-		limit := ckks.MaxValue(params)
-		slots := params.MaxSlots()
+		p, err := ckks.GetProfile(profile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// |x| * 2^scale < q0/2 at the lowest level
+		limit := math.Exp2(float64(p.LogQ()[0] - 1 - p.LogDefaultScale()))
+		slots := p.Slots()
 		r := newRecord("U11", "Batas nilai (overflow)", profile,
-			fmt.Sprintf("batas aman |x| <= q0/(2*skala) = %.0f (semua pola slot); penjaga klien 500000; nilai diturunkan ke level 0 lalu didekripsi", limit),
+			fmt.Sprintf("batas aman |x| <= q0/(2*skala) = %.0f (semua pola slot); penjaga klien %d; nilai diturunkan ke level 0 lalu didekripsi", limit, shopclient.MaxValue),
 			"Penjaga klien menolak > batas; di bawah batas hasil benar; di atas batas (vektor penuh 600000, skalar 1e10) hasil salah TANPA pesan galat")
-		ks := ckks.GenKeys(params)
-		cli := ckks.NewClient(params, ks.SK, ks.PK)
-		ev := ckks.NewEvaluator(params, ks.PK, ks.RLK)
-		_, guardErr := cli.EncryptScalar(600000)
-		r.step("Penjaga klien EncryptScalar(600000): %v", guardErr)
+		ks, err := p.GenKeys()
+		if err != nil {
+			t.Fatal(err)
+		}
+		cc, err := ks.NewClientCrypto()
+		if err != nil {
+			t.Fatal(err)
+		}
+		ev := cc.NewEvaluator()
+		guardErr := shopclient.CheckRange(600000)
+		r.step("Penjaga klien CheckRange(600000): %v", guardErr)
 
 		fill := func(x float64, n int) []float64 {
 			v := make([]float64, n)
@@ -385,22 +419,31 @@ func TestU11ValueBound(t *testing.T) {
 			{fmt.Sprintf("vektor penuh 600000 (%d slot)", slots), fill(600000, slots), false},
 			{"skalar 1e10 (slot 0)", []float64{1e10}, false},
 		}
-		pass := errors.Is(guardErr, ckks.ErrValueOutOfRange)
+		pass := errors.Is(guardErr, shopclient.ErrValueOutOfRange)
 		for _, c := range cases {
-			ct, err := cli.EncryptUnchecked(c.values)
+			// the guard is bypassed on purpose: encrypt directly with the crypto layer
+			ct, err := cc.EncryptVector(c.values)
 			if err != nil {
 				t.Fatal(err)
 			}
-			low, _ := ev.DropTo(ct, 0)
-			v, _ := cli.DecryptScalar(low)
+			// subtracting an Enc(0) at level 0 aligns (drops) ct to level 0
+			zero, err := cc.EncryptScalarAt(0, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			low, err := ev.SubFull(ct, zero)
+			if err != nil {
+				t.Fatal(err)
+			}
+			v, _ := cc.DecryptScalar(low)
 			e := errOf(ratF(c.values[0]), v)
 			within := e.Abs <= ToleranceMoney || (c.values[0] >= 1e9 && e.Rel < 1e-9)
 			r.Measures = append(r.Measures, Measure{Label: c.label + " pada level 0", Expected: fmt.Sprintf("%.2f", c.values[0]), Actual: v, EAbs: e.Abs, ERel: e.RelString(), Within: within})
-			r.step("%s, level 0 -> slot 0 didekripsi %.6g (%s)", c.label, v, map[bool]string{true: "benar", false: "SALAH, tanpa galat"}[within])
+			r.step("%s, level %d -> slot 0 didekripsi %.6g (%s)", c.label, low.Level(), v, map[bool]string{true: "benar", false: "SALAH, tanpa galat"}[within])
 			pass = pass && within == c.wantRight
 		}
-		r.note("Overflow terjadi pada koefisien polinomial: |koefisien| >= q0/2 membungkus modulo q0 tanpa pesan galat. Untuk vektor penuh koefisien ke-0 = x*skala, sehingga batas %.0f berlaku umum; nilai di satu slot tersebar ke banyak koefisien (~x*skala*2/N) sehingga baru overflow jauh di atas batas. Klien memakai batas konservatif 500000 untuk saldo, nominal, dan subtotal.", limit)
-		r.Actual = fmt.Sprintf("penjaga menolak: %v; vektor penuh 600000 -> %.6g; skalar 1e10 -> %.6g", errors.Is(guardErr, ckks.ErrValueOutOfRange), r.Measures[3].Actual, r.Measures[4].Actual)
+		r.note("Overflow terjadi pada koefisien polinomial: |koefisien| >= q0/2 membungkus modulo q0 tanpa pesan galat. Untuk vektor penuh koefisien ke-0 = x*skala, sehingga batas %.0f berlaku umum; nilai di satu slot tersebar ke banyak koefisien (~x*skala*2/N) sehingga baru overflow jauh di atas batas. Klien memakai batas konservatif %d untuk saldo, nominal, dan subtotal.", limit, shopclient.MaxValue)
+		r.Actual = fmt.Sprintf("penjaga menolak: %v; vektor penuh 600000 -> %.6g; skalar 1e10 -> %.6g", errors.Is(guardErr, shopclient.ErrValueOutOfRange), r.Measures[3].Actual, r.Measures[4].Actual)
 		r.Pass = pass
 		if !r.Pass {
 			t.Errorf("U11 %s: %s", profile, r.Actual)
@@ -434,7 +477,7 @@ func TestU12Concurrency(t *testing.T) {
 		}
 		for i := 0; i < txs; i++ {
 			q, _ := u.EncryptB64(1)
-			m, _ := u.EncryptB64(5, 1, 0)
+			m, _ := u.EncryptMetadataB64("P005", 1, "")
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
@@ -460,4 +503,55 @@ func TestU12Concurrency(t *testing.T) {
 			t.Errorf("U12 %s: %s", profile, r.Actual)
 		}
 	})
+}
+
+// wrongScaleB64 returns a well-formed ciphertext of u's profile encrypted
+// under u's public key but at scale 2^30 instead of the default 2^40: the
+// server must refuse it (context_mismatch).
+func wrongScaleB64(t *testing.T, u *shopclient.User) string {
+	t.Helper()
+	p := u.Keys.Profile()
+	params, err := lckks.NewParametersFromLiteral(lckks.ParametersLiteral{
+		LogN: p.LogN(), LogQ: p.LogQ(), LogP: p.LogP(), LogDefaultScale: p.LogDefaultScale(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pkBin, _, err := u.Keys.ExportPublic().Parts()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pk rlwe.PublicKey
+	if err := pk.UnmarshalBinary(pkBin); err != nil {
+		t.Fatal(err)
+	}
+	pt := lckks.NewPlaintext(params, params.MaxLevel())
+	pt.Scale = rlwe.NewScale(math.Exp2(30))
+	if err := lckks.NewEncoder(params).Encode([]float64{1}, pt); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := lckks.NewEncryptor(params, &pk).EncryptNew(pt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rawBin, err := raw.MarshalBinary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := json.Marshal(struct {
+		Profile    ckks.Profile `json:"profile"`
+		Ciphertext []byte       `json:"ciphertext"`
+	}{p, rawBin})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ct ckks.Ciphertext
+	if err := ct.UnmarshalJSON(doc); err != nil {
+		t.Fatal(err)
+	}
+	b64, err := codec.CiphertextToB64(ct)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b64
 }

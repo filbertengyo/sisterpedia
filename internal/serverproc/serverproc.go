@@ -106,7 +106,6 @@ func New(repo, bin, dataDir string, extraEnv ...string) (*Server, error) {
 		"SERVER_ADDR="+addr,
 		"DB_PATH="+s.DBPath,
 		"CATALOG_PATH="+filepath.Join(repo, "data", "catalog.json"),
-		"CKKS_PROFILES_FILE="+filepath.Join(repo, "config", "profiles.yaml"),
 		"ALLOWED_PROFILES=p1,p2",
 		"ALLOWED_ORIGIN=http://localhost:3000",
 	)

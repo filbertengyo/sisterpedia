@@ -1,18 +1,18 @@
 {
   "request": {
     "body": {
-      "enc_amount": "AXsiUGxhaW50ZXh0TWV0YURhdGEiOnsiU2NhbGUiOnsiVmFsdWUiOiIxLjA5OTUxMTYyNzc3NjAwMDAw... [Base64 dipotong: 524756 karakter, 393566 byte biner]"
+      "enc_amount": "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1Byb2ZpbGUB/4IAAQpDaXBoZXJ0ZXh0AQoA... [Base64 dipotong: 524888 karakter, 393664 byte biner]"
     },
-    "body_bytes": 524773,
+    "body_bytes": 524905,
     "method": "POST",
-    "path": "/accounts/u04-p1-546200/topup"
+    "path": "/accounts/u04-p1-289580/topup"
   },
   "response": {
     "body": {
-      "enc_balance": "AXsiUGxhaW50ZXh0TWV0YURhdGEiOnsiU2NhbGUiOnsiVmFsdWUiOiIxLjA5OTUxMTYyNzc3NjAwMDAw... [Base64 dipotong: 524756 karakter, 393566 byte biner]",
-      "user_id": "u04-p1-546200"
+      "enc_balance": "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1Byb2ZpbGUB/4IAAQpDaXBoZXJ0ZXh0AQoA... [Base64 dipotong: 524888 karakter, 393664 byte biner]",
+      "user_id": "u04-p1-289580"
     },
-    "body_bytes": 524801,
+    "body_bytes": 524933,
     "status": 200
   }
 }

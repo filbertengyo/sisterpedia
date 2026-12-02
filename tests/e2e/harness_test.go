@@ -25,7 +25,7 @@ import (
 	"github.com/filbertengyo/sisterpedia/internal/apiclient"
 	"github.com/filbertengyo/sisterpedia/internal/serverproc"
 	"github.com/filbertengyo/sisterpedia/internal/shopclient"
-	"github.com/filbertengyo/sisterpedia/pkg/ckks"
+	"github.com/filbertengyo/sisterpedia/pkg/contract"
 )
 
 // ToleranceMoney is the accepted absolute error |y - y_hat| for money values
@@ -40,13 +40,12 @@ const ToleranceMoney = 1e-2
 
 // ToleranceMetadata is the maximum distance from an integer for decrypted
 // metadata slots (product id, quantity, discount id) before rounding.
-const ToleranceMetadata = shopclient.MetadataTolerance
+const ToleranceMetadata = contract.WarnNoiseTolerance
 
 var env struct {
 	repo     string
 	server   *serverproc.Server
 	api      *apiclient.Client
-	reg      *ckks.Registry
 	profiles []string
 	results  string
 	started  time.Time
@@ -70,10 +69,6 @@ func run(m *testing.M) int {
 	env.profiles = []string{"p1", "p2"}
 	if v := os.Getenv("E2E_PROFILES"); v != "" {
 		env.profiles = strings.Split(v, ",")
-	}
-	if env.reg, err = ckks.DefaultRegistry(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
 	}
 	tmp, err := os.MkdirTemp("", "sisterpedia-e2e-")
 	if err != nil {
@@ -131,7 +126,7 @@ func ctx() context.Context { return context.Background() }
 // newUser creates a fresh client-side user with its own key pair.
 func newUser(t *testing.T, id, profile string) *shopclient.User {
 	t.Helper()
-	u, err := shopclient.New(env.api, env.reg, id, profile)
+	u, err := shopclient.New(env.api, id, profile)
 	if err != nil {
 		t.Fatal(err)
 	}

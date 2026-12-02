@@ -14,6 +14,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -33,6 +34,7 @@ import (
 	"github.com/filbertengyo/sisterpedia/pkg/codec"
 	"github.com/filbertengyo/sisterpedia/pkg/monoclock"
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
+	lckks "github.com/tuneinsight/lattigo/v6/schemes/ckks"
 )
 
 type options struct {
@@ -78,11 +80,10 @@ func main() {
 		return
 	}
 
-	reg, err := ckks.DefaultRegistry()
-	if err != nil {
-		log.Fatal(err)
+	o.profiles = nil
+	for _, p := range ckks.Profiles() {
+		o.profiles = append(o.profiles, p.Name())
 	}
-	o.profiles = reg.Names()
 	if *profile != "all" {
 		o.profiles = strings.Split(*profile, ",")
 	}
@@ -111,7 +112,7 @@ func main() {
 	}
 
 	for _, p := range o.profiles {
-		if err := runProfile(reg, p, o, raw, api); err != nil {
+		if err := runProfile(p, o, raw, api); err != nil {
 			log.Fatalf("%s: %v", p, err)
 		}
 	}
@@ -163,24 +164,24 @@ func repeat(o options, f func(run int) error) error {
 	return nil
 }
 
-func runProfile(reg *ckks.Registry, profile string, o options, raw string, api *apiclient.Client) error {
-	prof, err := reg.Profile(profile)
+func runProfile(profile string, o options, raw string, api *apiclient.Client) error {
+	prof, err := ckks.GetProfile(profile)
 	if err != nil {
 		return err
 	}
-	params, _ := reg.Params(profile)
 	log.Printf("[%s] keygen", profile)
 
-	// 1. key generation (client), separate from the services
+	// 1. key generation (client), separate from the services. These are the
+	// same Lattigo calls Profile.GenKeys makes, timed one by one.
 	kg := &bench.Recorder{Profile: profile, Metric: "keygen"}
 	if err := repeat(o, func(run int) error {
-		_, t, err := ckks.GenKeysTimed(prof)
+		t, err := timedKeygen(prof)
 		if run > 0 {
-			kg.Add("params", run, t.Params)
-			kg.Add("sk", run, t.SecretKey)
-			kg.Add("pk", run, t.PublicKey)
-			kg.Add("rlk", run, t.RelinKey)
-			kg.Add("total", run, t.Total())
+			kg.Add("params", run, t.params)
+			kg.Add("sk", run, t.sk)
+			kg.Add("pk", run, t.pk)
+			kg.Add("rlk", run, t.rlk)
+			kg.Add("total", run, t.params+t.sk+t.pk+t.rlk)
 		}
 		return err
 	}); err != nil {
@@ -190,36 +191,62 @@ func runProfile(reg *ckks.Registry, profile string, o options, raw string, api *
 		return err
 	}
 
-	ks := ckks.GenKeys(params)
-	cli := ckks.NewClient(params, ks.SK, ks.PK)
-	ev := ckks.NewEvaluator(params, ks.PK, ks.RLK)
+	ks, err := prof.GenKeys()
+	if err != nil {
+		return err
+	}
+	cc, err := ks.NewClientCrypto()
+	if err != nil {
+		return err
+	}
+	sc, err := ks.ExportPublic().NewServerCrypto()
+	if err != nil {
+		return err
+	}
+	ev := sc.NewEvaluator()
+	lib, err := newLibCrypto(prof, ks)
+	if err != nil {
+		return err
+	}
 	terms := transact.Terms(product, discount)
 
 	// realistic inputs: balance after one transaction (level L-2), its total
-	bal0, _ := cli.EncryptScalar(0)
-	amt, _ := cli.EncryptScalar(topupAmount)
-	bal1, err := ev.Topup(bal0, amt, nil)
+	bal0, err := cc.EncryptScalar(0)
 	if err != nil {
 		return err
 	}
-	cq, _ := cli.EncryptScalar(quantity)
-	res, err := transact.Transact(ev, bal1, cq, terms, nil)
+	amt, err := cc.EncryptScalar(topupAmount)
 	if err != nil {
 		return err
 	}
-	cmeta, _ := cli.EncryptVector(metadata)
+	bal1, err := transact.Topup(ev, bal0, amt)
+	if err != nil {
+		return err
+	}
+	cq, err := cc.EncryptScalar(quantity)
+	if err != nil {
+		return err
+	}
+	res, err := transact.Transact(sc, ev, bal1, cq, terms)
+	if err != nil {
+		return err
+	}
+	cmeta, err := cc.EncryptVector(metadata)
+	if err != nil {
+		return err
+	}
 
 	// 2. client crypto, no network
 	log.Printf("[%s] client crypto", profile)
 	cr := &bench.Recorder{Profile: profile, Metric: "client"}
 	enc := func(name string, values []float64, run int) error {
 		t0 := monoclock.Now()
-		pt, err := cli.Encode(values)
+		pt, err := lib.encode(values)
 		if err != nil {
 			return err
 		}
 		t1 := monoclock.Now()
-		if _, err := cli.EncryptPlaintext(pt); err != nil {
+		if _, err := lib.encrypt(pt); err != nil {
 			return err
 		}
 		t2 := monoclock.Now()
@@ -230,14 +257,15 @@ func runProfile(reg *ckks.Registry, profile string, o options, raw string, api *
 		}
 		return nil
 	}
-	dec := func(name string, ct *rlwe.Ciphertext, n, run int) error {
-		t0 := monoclock.Now()
-		pt, err := cli.DecryptPlaintext(ct)
+	dec := func(name string, ct ckks.Ciphertext, n, run int) error {
+		raw, err := lib.rawCiphertext(ct)
 		if err != nil {
 			return err
 		}
+		t0 := monoclock.Now()
+		pt := lib.decrypt(raw)
 		t1 := monoclock.Now()
-		if _, err := cli.Decode(pt, n); err != nil {
+		if _, err := lib.decode(pt, n); err != nil {
 			return err
 		}
 		t2 := monoclock.Now()
@@ -272,30 +300,75 @@ func runProfile(reg *ckks.Registry, profile string, o options, raw string, api *
 		return err
 	}
 
-	// 3. server evaluation, same code path as the server, no network/DB
+	// 3. server evaluation, same operations as the server, no network/DB.
+	// Every Mul* call includes relinearization and rescaling, and every
+	// Add*/Sub* call includes the level alignment, exactly as in the server.
 	log.Printf("[%s] server evaluation", profile)
 	sv := &bench.Recorder{Profile: profile, Metric: "server"}
 	if err := repeat(o, func(run int) error {
-		var trT ckks.Trace
 		start := monoclock.Now()
-		if _, err := transact.Topup(ev, res.Balance, amt, &trT); err != nil {
+		if _, err := transact.Topup(ev, res.Balance, amt); err != nil {
 			return err
 		}
 		totalT := monoclock.Since(start)
-		var trX ckks.Trace
+
+		step := func(name string) func() {
+			t0 := monoclock.Now()
+			return func() {
+				if run > 0 {
+					sv.Add(name, run, monoclock.Since(t0))
+				}
+			}
+		}
+		done := step("encrypt_price")
+		cp, err := sc.EncryptScalarForMul(terms.Price, cq.Level())
+		if err != nil {
+			return err
+		}
+		done()
+		done = step("mul_1")
+		u, err := ev.MulFull(cq, cp)
+		if err != nil {
+			return err
+		}
+		done()
+		done = step("encrypt_discount")
+		cd, err := sc.EncryptScalarForMul(terms.Factor, u.Level())
+		if err != nil {
+			return err
+		}
+		done()
+		done = step("mul_2")
+		v, err := ev.MulFull(u, cd)
+		if err != nil {
+			return err
+		}
+		done()
+		done = step("encrypt_fixed")
+		ck, err := sc.EncryptScalarAt(terms.Fixed, v.Level())
+		if err != nil {
+			return err
+		}
+		done()
+		done = step("sub_fixed")
+		t, err := ev.SubFull(v, ck)
+		if err != nil {
+			return err
+		}
+		done()
+		done = step("sub_balance")
+		if _, err := ev.SubFull(res.Balance, t); err != nil {
+			return err
+		}
+		done()
+
 		start = monoclock.Now()
-		if _, err := transact.Transact(ev, res.Balance, cq, terms, &trX); err != nil {
+		if _, err := transact.Transact(sc, ev, res.Balance, cq, terms); err != nil {
 			return err
 		}
 		totalX := monoclock.Since(start)
 		if run > 0 {
-			for _, s := range trT.Steps {
-				sv.Add("topup."+s.Op, run, s.Duration)
-			}
 			sv.Add("topup.total", run, totalT)
-			for _, s := range trX.Steps {
-				sv.Add(s.Op, run, s.Duration)
-			}
 			sv.Add("transact.total", run, totalX)
 		}
 		return nil
@@ -307,7 +380,7 @@ func runProfile(reg *ckks.Registry, profile string, o options, raw string, api *
 	}
 
 	// 4. sizes of serialized artifacts
-	if err := sizes(raw, profile, ks, cli, res, cmeta, amt, cq); err != nil {
+	if err := sizes(raw, profile, ks, cc, res, cmeta, amt, cq); err != nil {
 		return err
 	}
 
@@ -319,38 +392,145 @@ func runProfile(reg *ckks.Registry, profile string, o options, raw string, api *
 	// 5. end-to-end over HTTP + SQLite
 	if api != nil {
 		log.Printf("[%s] end-to-end", profile)
-		if err := e2e(reg, api, profile, o, raw); err != nil {
+		if err := e2e(api, profile, o, raw); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func b64Size(b []byte) int { return codec.EncodedLen(len(b)) }
+// keygenTimes are the durations of the four key generation stages.
+type keygenTimes struct{ params, sk, pk, rlk time.Duration }
 
-func sizes(raw, profile string, ks ckks.KeySet, cli *ckks.Client, res transact.Result, cmeta, amt, cq *rlwe.Ciphertext) error {
-	ser, err := ks.Serialize()
+// timedKeygen performs the same Lattigo calls as ckks.Profile.GenKeys and
+// times each stage.
+func timedKeygen(p ckks.Profile) (keygenTimes, error) {
+	var t keygenTimes
+
+	t0 := monoclock.Now()
+	params, err := newParams(p)
+	if err != nil {
+		return t, err
+	}
+	t1 := monoclock.Now()
+	kgen := lckks.NewKeyGenerator(params)
+	sk := kgen.GenSecretKeyNew()
+	t2 := monoclock.Now()
+	pk := kgen.GenPublicKeyNew(sk)
+	t3 := monoclock.Now()
+	_ = kgen.GenRelinearizationKeyNew(sk)
+	t4 := monoclock.Now()
+
+	t.params, t.sk, t.pk, t.rlk = monoclock.Between(t0, t1), monoclock.Between(t1, t2), monoclock.Between(t2, t3), monoclock.Between(t3, t4)
+	_ = pk
+
+	return t, nil
+}
+
+func newParams(p ckks.Profile) (lckks.Parameters, error) {
+	return lckks.NewParametersFromLiteral(lckks.ParametersLiteral{
+		LogN: p.LogN(), LogQ: p.LogQ(), LogP: p.LogP(), LogDefaultScale: p.LogDefaultScale(),
+	})
+}
+
+// libCrypto exposes the encode / encrypt / decrypt / decode stages that
+// ckks.ClientCrypto performs in one call, so they can be timed separately.
+type libCrypto struct {
+	params    lckks.Parameters
+	encoder   *lckks.Encoder
+	encryptor *rlwe.Encryptor
+	decryptor *rlwe.Decryptor
+}
+
+func newLibCrypto(p ckks.Profile, ks ckks.Keyset) (*libCrypto, error) {
+	params, err := newParams(p)
+	if err != nil {
+		return nil, err
+	}
+	skBin, pkBin, _, err := ks.Parts()
+	if err != nil {
+		return nil, err
+	}
+	var sk rlwe.SecretKey
+	if err := sk.UnmarshalBinary(skBin); err != nil {
+		return nil, err
+	}
+	var pk rlwe.PublicKey
+	if err := pk.UnmarshalBinary(pkBin); err != nil {
+		return nil, err
+	}
+	return &libCrypto{
+		params: params, encoder: lckks.NewEncoder(params),
+		encryptor: lckks.NewEncryptor(params, &pk), decryptor: lckks.NewDecryptor(params, &sk),
+	}, nil
+}
+
+func (l *libCrypto) encode(values []float64) (*rlwe.Plaintext, error) {
+	pt := lckks.NewPlaintext(l.params, l.params.MaxLevel())
+	return pt, l.encoder.Encode(values, pt)
+}
+
+func (l *libCrypto) encrypt(pt *rlwe.Plaintext) (*rlwe.Ciphertext, error) {
+	return l.encryptor.EncryptNew(pt)
+}
+
+func (l *libCrypto) decrypt(ct *rlwe.Ciphertext) *rlwe.Plaintext { return l.decryptor.DecryptNew(ct) }
+
+func (l *libCrypto) decode(pt *rlwe.Plaintext, n int) ([]float64, error) {
+	out := make([]float64, n)
+	return out, l.encoder.Decode(pt, out)
+}
+
+// rawCiphertext extracts the library ciphertext from the envelope.
+func (l *libCrypto) rawCiphertext(ct ckks.Ciphertext) (*rlwe.Ciphertext, error) {
+	doc, err := ct.MarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	var env struct {
+		Ciphertext []byte `json:"ciphertext"`
+	}
+	if err := json.Unmarshal(doc, &env); err != nil {
+		return nil, err
+	}
+	out := new(rlwe.Ciphertext)
+	return out, out.UnmarshalBinary(env.Ciphertext)
+}
+
+func b64Size(n int) int { return base64.StdEncoding.EncodedLen(n) }
+
+func sizes(raw, profile string, ks ckks.Keyset, cc ckks.ClientCrypto, res transact.Result, cmeta, amt, cq ckks.Ciphertext) error {
+	skBin, pkBin, rlkBin, err := ks.Parts()
 	if err != nil {
 		return err
 	}
 	rows := []bench.SizeRow{
-		{Profile: profile, Artifact: "params", Binary: len(ser.Params), Base64: b64Size(ser.Params)},
-		{Profile: profile, Artifact: "secret_key", Binary: len(ser.SK), Base64: b64Size(ser.SK)},
-		{Profile: profile, Artifact: "public_key", Binary: len(ser.PK), Base64: b64Size(ser.PK)},
-		{Profile: profile, Artifact: "relin_key", Binary: len(ser.RLK), Base64: b64Size(ser.RLK)},
+		{Profile: profile, Artifact: "profile (name)", Binary: len(profile), Base64: b64Size(len(profile))},
+		{Profile: profile, Artifact: "secret_key", Binary: len(skBin), Base64: b64Size(len(skBin))},
+		{Profile: profile, Artifact: "public_key", Binary: len(pkBin), Base64: b64Size(len(pkBin))},
+		{Profile: profile, Artifact: "relin_key", Binary: len(rlkBin), Base64: b64Size(len(rlkBin))},
 	}
-	add := func(name string, ct *rlwe.Ciphertext) error {
-		b, err := ct.MarshalBinary()
+	fresh, err := cc.EncryptScalar(0)
+	if err != nil {
+		return err
+	}
+	b64s := map[string]string{}
+	add := func(name string, ct ckks.Ciphertext) error {
+		bin, err := ct.MarshalBinary()
 		if err != nil {
 			return err
 		}
-		rows = append(rows, bench.SizeRow{Profile: profile, Artifact: name, Binary: len(b), Base64: b64Size(b)})
+		s, err := codec.CiphertextToB64(ct)
+		if err != nil {
+			return err
+		}
+		b64s[name] = s
+		rows = append(rows, bench.SizeRow{Profile: profile, Artifact: name, Binary: len(bin), Base64: len(s)})
 		return nil
 	}
-	fresh, _ := cli.EncryptScalar(0)
 	for _, x := range []struct {
 		n  string
-		ct *rlwe.Ciphertext
+		ct ckks.Ciphertext
 	}{
 		{"ct_balance_fresh", fresh}, {"ct_topup_amount", amt}, {"ct_quantity", cq}, {"ct_metadata", cmeta},
 		{"ct_total", res.Total}, {"ct_balance_after_transact", res.Balance},
@@ -360,17 +540,14 @@ func sizes(raw, profile string, ks ckks.KeySet, cli *ckks.Client, res transact.R
 		}
 	}
 	// request payloads as sent (JSON)
-	zero, _ := ckks.MarshalB64(fresh)
-	act, _ := json.Marshal(apiclient.ActivateRequest{UserID: "bench-user", Params: codec.Encode(ser.Params), PublicKey: codec.Encode(ser.PK), RelinKey: codec.Encode(ser.RLK), EncBalance: zero})
-	amtB64, _ := ckks.MarshalB64(amt)
-	top, _ := json.Marshal(map[string]string{"enc_amount": amtB64})
-	metaB64, _ := ckks.MarshalB64(cmeta)
+	act, _ := json.Marshal(apiclient.ActivateRequest{
+		UserID: "bench-user", Profile: profile, PublicKey: base64.StdEncoding.EncodeToString(pkBin),
+		RelinKey: base64.StdEncoding.EncodeToString(rlkBin), EncBalance: b64s["ct_balance_fresh"],
+	})
+	top, _ := json.Marshal(map[string]string{"enc_amount": b64s["ct_topup_amount"]})
 	code := "COMBO"
-	cqB64, _ := ckks.MarshalB64(cq)
-	tx, _ := json.Marshal(apiclient.TransactRequest{ProductID: "P001", DiscountCode: &code, EncQuantity: cqB64, EncMetadata: metaB64})
-	totB64, _ := ckks.MarshalB64(res.Total)
-	balB64, _ := ckks.MarshalB64(res.Balance)
-	txResp, _ := json.Marshal(map[string]string{"transaction_id": "01JXXXXXXXXXXXXXXXXXXXXXXX", "enc_total": totB64, "enc_balance": balB64})
+	tx, _ := json.Marshal(apiclient.TransactRequest{ProductID: "P001", DiscountCode: &code, EncQuantity: b64s["ct_quantity"], EncMetadata: b64s["ct_metadata"]})
+	txResp, _ := json.Marshal(map[string]string{"transaction_id": "01JXXXXXXXXXXXXXXXXXXXXXXX", "enc_total": b64s["ct_total"], "enc_balance": b64s["ct_balance_after_transact"]})
 	for _, x := range []struct {
 		n string
 		b []byte
@@ -398,42 +575,42 @@ func wasmSizes(raw string) error {
 	})
 }
 
+// fixture is read by bench/wasm/bench.mjs: a keyset in the bridge's
+// loadKeyset format plus ciphertexts to decrypt.
 type fixture struct {
-	Profile    string `json:"profile"`
-	Note       string `json:"note"`
-	Params     string `json:"params"`
-	SecretKey  string `json:"secret_key"`
-	PublicKey  string `json:"public_key"`
-	CtBalance  string `json:"ct_balance"`
-	CtTotal    string `json:"ct_total"`
-	CtMetadata string `json:"ct_metadata"`
+	Profile    string          `json:"profile"`
+	Note       string          `json:"note"`
+	Keyset     json.RawMessage `json:"keyset"`
+	CtBalance  string          `json:"ct_balance"`
+	CtTotal    string          `json:"ct_total"`
+	CtMetadata string          `json:"ct_metadata"`
 }
 
-func writeFixtures(dir, profile string, ks ckks.KeySet, res transact.Result, cmeta *rlwe.Ciphertext) error {
+func writeFixtures(dir, profile string, ks ckks.Keyset, res transact.Result, cmeta ckks.Ciphertext) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	ser, err := ks.Serialize()
+	keyset, err := ks.MarshalJSON()
 	if err != nil {
 		return err
 	}
-	f := fixture{Profile: profile, Note: "TEST ONLY benchmark keys, generated for this run", Params: codec.Encode(ser.Params), SecretKey: codec.Encode(ser.SK), PublicKey: codec.Encode(ser.PK)}
-	if f.CtBalance, err = ckks.MarshalB64(res.Balance); err != nil {
+	f := fixture{Profile: profile, Note: "TEST ONLY benchmark keys, generated for this run", Keyset: keyset}
+	if f.CtBalance, err = codec.CiphertextToB64(res.Balance); err != nil {
 		return err
 	}
-	if f.CtTotal, err = ckks.MarshalB64(res.Total); err != nil {
+	if f.CtTotal, err = codec.CiphertextToB64(res.Total); err != nil {
 		return err
 	}
-	if f.CtMetadata, err = ckks.MarshalB64(cmeta); err != nil {
+	if f.CtMetadata, err = codec.CiphertextToB64(cmeta); err != nil {
 		return err
 	}
 	return bench.WriteJSON(filepath.Join(dir, profile+".json"), f)
 }
 
-func e2e(reg *ckks.Registry, api *apiclient.Client, profile string, o options, raw string) error {
+func e2e(api *apiclient.Client, profile string, o options, raw string) error {
 	ctx := context.Background()
 	id := fmt.Sprintf("bench-%s-%d", profile, time.Now().UnixNano()%1_000_000)
-	u, err := shopclient.New(api, reg, id, profile)
+	u, err := shopclient.New(api, id, profile)
 	if err != nil {
 		return err
 	}

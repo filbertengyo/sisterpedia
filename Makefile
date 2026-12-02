@@ -1,5 +1,5 @@
 # Build, test and benchmark targets. Windows equivalents: scripts/*.ps1.
-.PHONY: build test lint wasm run-server web-dev up down test-e2e test-web test-ui test-all bench bench-report
+.PHONY: build test test-wasm lint wasm run-server web-dev up down test-e2e test-web test-ui test-all bench bench-report
 
 GO ?= go
 # The race detector needs cgo (a C compiler). Enable it only when gcc is present;
@@ -11,6 +11,9 @@ build:
 
 test:
 	$(GO) test $(RACE) -cover ./...
+
+test-wasm:
+	GOOS=js GOARCH=wasm go test -exec "$$(go env GOROOT)/lib/wasm/go_js_wasm_exec" ./cmd/wasm
 
 lint:
 	golangci-lint run ./...
@@ -48,7 +51,7 @@ test-ui: wasm
 	mkdir -p tests/results/screenshots && cp report/figures/gui/*.png tests/results/screenshots/
 
 # Everything, from a clean state.
-test-all: test test-e2e test-web test-ui
+test-all: test test-wasm test-e2e test-web test-ui
 	@echo "All tests passed. Results: tests/results/"
 
 # Table 2.7 metrics on both profiles (5 warm-up + 30 runs), native and WASM.

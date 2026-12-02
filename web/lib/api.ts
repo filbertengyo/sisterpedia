@@ -2,20 +2,19 @@
 // (lib/crypto/*); this module only picks the real shop or the mock and
 // offers a tiny public-data client (catalog, health) for the main thread.
 import { createMockShop } from "./mock";
-import { createWorkerShop } from "./crypto/client";
+import { createShop } from "./shop";
+import { API_BASE_URL } from "./crypto/shop/config";
 import type { Catalog, Shop } from "./types";
 
-export const SERVER_API = (process.env.NEXT_PUBLIC_SERVER_API ?? "http://localhost:8000").replace(/\/+$/, "");
+export const SERVER_API = API_BASE_URL;
 export const MOCK = process.env.NEXT_PUBLIC_MOCK === "1" || process.env.NEXT_PUBLIC_MOCK === "true";
-export const MAX_VALUE = Number(process.env.NEXT_PUBLIC_MAX_VALUE ?? "500000") || 500000;
-export const DEFAULT_PROFILE = process.env.NEXT_PUBLIC_DEFAULT_PROFILE ?? "p1";
 
 let shop: Shop | null = null;
 
 /** Returns the shop (created lazily, browser only). */
 export function getShop(): Shop {
   if (!shop) {
-    shop = MOCK ? createMockShop() : createWorkerShop({ serverApi: SERVER_API, maxValue: MAX_VALUE, defaultProfile: DEFAULT_PROFILE });
+    shop = MOCK ? createMockShop() : createShop({ serverApi: SERVER_API });
   }
   return shop;
 }

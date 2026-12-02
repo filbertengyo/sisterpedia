@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { unzipSync } from "fflate";
+import JSZip from "jszip";
 import { activate, assertOnlyCiphertext, capture, checkBalance, loadHistory, ready, shot, topup, transact } from "./helpers";
 
 // Scenario 1: the five services end to end (activate -> balance -> topup ->
@@ -92,14 +92,25 @@ test("two users, errors and negative balance", async ({ page, context }) => {
   await expect(page.getByTestId("panel-activate")).toContainText("ID pengguna harus 3-32 karakter");
   await shot(page, "09-error-invalid-id.png");
 
-  // double activation -> 409 account_exists
+  // double activation in the same browser: the keys of "bob" are already stored locally
+  await page.getByTestId("activate-user").fill("bob");
+  await page.getByTestId("activate-profile").selectOption("p1");
+  await page.getByTestId("activate-submit").click();
+  await expect(page.getByTestId("error-banner").last()).toHaveAttribute("data-code", "user_exists_locally");
+
+  // double activation from a browser that has no keys of "bob": the server answers 409 account_exists
+  await page.getByTestId("user-bob").click();
+  await page.getByTestId("tab-keys").click();
+  await page.getByTestId("keys-delete").click();
+  await page.getByTestId("delete-confirm").click();
+  await page.getByTestId("tab-activate").click();
   await page.getByTestId("activate-user").fill("bob");
   await page.getByTestId("activate-profile").selectOption("p1");
   await page.getByTestId("activate-submit").click();
   await expect(page.getByTestId("error-banner").last()).toHaveAttribute("data-code", "account_exists");
   await shot(page, "10-error-account-exists.png");
 
-  // overflow guard: topup that would exceed the safe CKKS range
+  // overflow guard: a topup that would take the balance beyond max_value is refused before encryption
   await page.getByTestId("user-carol").click();
   await page.getByTestId("tab-topup").click();
   await page.getByTestId("topup-amount").fill("300000");
@@ -130,9 +141,9 @@ test("key export, browser restart and import", async ({ page, context, browser }
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-confirm").click()]);
   const zipPath = testInfo.outputPath("dave-keys.zip");
   await download.saveAs(zipPath);
-  const files = unzipSync(new Uint8Array(fs.readFileSync(zipPath)));
-  expect(Object.keys(files).sort()).toEqual(["params.json", "public.key", "relin.key", "secret.key"]);
-  const skB64 = Buffer.from(files["secret.key"]).toString("base64");
+  const zip = await JSZip.loadAsync(fs.readFileSync(zipPath));
+  expect(Object.keys(zip.files).sort()).toEqual(["metadata.json", "public.key", "relin.key", "secret.key"]);
+  const skB64 = (await zip.file("secret.key")!.async("nodebuffer")).toString("base64");
   for (const r of reqs) expect(r.body?.includes(skB64.slice(0, 256)) ?? false).toBe(false);
   assertOnlyCiphertext(reqs);
 

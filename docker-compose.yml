@@ -16,7 +16,6 @@ services:
       SERVER_ADDR: ":8000"
       DB_PATH: /data/shop.db
       CATALOG_PATH: /app/data/catalog.json
-      CKKS_PROFILES_FILE: /app/config/profiles.yaml
       ALLOWED_PROFILES: ${ALLOWED_PROFILES:-p1,p2}
       ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:-http://localhost:3000}
       MAX_BODY_BYTES: ${MAX_BODY_BYTES:-16777216}

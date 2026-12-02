@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { recoverMetadata } from "./crypto/metadata";
 import { describeError, messageFor } from "./errors";
 import { ShopError } from "./types";
 import { checkBillBound, checkTopupBound, estimateBill, parseAmount, validateAmount, validateQuantity, validateUserId } from "./validate";
@@ -51,16 +50,6 @@ describe("overflow guards", () => {
   });
 });
 
-describe("metadata recovery", () => {
-  it("rounds approximate slots", () => {
-    const m = recoverMetadata([1.0000002, 1.9999998, 3.00001]);
-    expect(m).toMatchObject({ productNum: 1, quantity: 2, discountNum: 3, uncertain: false });
-  });
-  it("flags slots far from an integer", () => {
-    expect(recoverMetadata([1.4, 2, 3]).uncertain).toBe(true);
-    expect(recoverMetadata([Number.NaN, 2, 3]).uncertain).toBe(true);
-  });
-});
 
 describe("errors", () => {
   it("maps codes to Indonesian messages", () => {

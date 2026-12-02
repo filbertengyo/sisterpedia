@@ -1,5 +1,5 @@
 // Package store is the server's persistent storage (SQLite). It stores only
-// public artifacts (parameters, public key, relinearization key) and
+// public artifacts (profile name, public key, relinearization key) and
 // ciphertexts (balance, transaction metadata and totals), as binary BLOBs.
 package store
 
@@ -25,7 +25,6 @@ var (
 type Account struct {
 	UserID     string
 	Profile    string
-	Params     []byte
 	PublicKey  []byte
 	RelinKey   []byte
 	EncBalance []byte
@@ -54,7 +53,6 @@ CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS accounts (
 	user_id     TEXT PRIMARY KEY,
 	profile     TEXT NOT NULL,
-	params      BLOB NOT NULL,
 	public_key  BLOB NOT NULL,
 	relin_key   BLOB NOT NULL,
 	enc_balance BLOB NOT NULL,
@@ -132,9 +130,9 @@ func (s *Store) Exists(ctx context.Context, userID string) (bool, error) {
 func (s *Store) CreateAccount(ctx context.Context, a Account) error {
 	now := ts(a.CreatedAt)
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO accounts(user_id, profile, params, public_key, relin_key, enc_balance, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		a.UserID, a.Profile, a.Params, a.PublicKey, a.RelinKey, a.EncBalance, now, now)
+		`INSERT INTO accounts(user_id, profile, public_key, relin_key, enc_balance, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		a.UserID, a.Profile, a.PublicKey, a.RelinKey, a.EncBalance, now, now)
 	if err != nil && strings.Contains(strings.ToLower(err.Error()), "unique") {
 		return ErrExists
 	}
@@ -146,9 +144,9 @@ func (s *Store) GetAccount(ctx context.Context, userID string) (Account, error) 
 	var a Account
 	var created, updated string
 	err := s.db.QueryRowContext(ctx,
-		`SELECT user_id, profile, params, public_key, relin_key, enc_balance, created_at, updated_at
+		`SELECT user_id, profile, public_key, relin_key, enc_balance, created_at, updated_at
 		 FROM accounts WHERE user_id = ?`, userID).
-		Scan(&a.UserID, &a.Profile, &a.Params, &a.PublicKey, &a.RelinKey, &a.EncBalance, &created, &updated)
+		Scan(&a.UserID, &a.Profile, &a.PublicKey, &a.RelinKey, &a.EncBalance, &created, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Account{}, ErrNotFound
 	}

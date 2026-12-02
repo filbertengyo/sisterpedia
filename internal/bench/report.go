@@ -134,7 +134,7 @@ func (r *Report) Markdown(env *Environment, wasmEnv map[string]any) string {
 	b.WriteString("\n## Waktu\n")
 	r.table(&b, "keygen", "Pembangkitan kunci (klien, native Go)", "Dipisahkan dari operasi layanan. `params` = pembentukan parameter (`NewParametersFromLiteral`, termasuk tabel NTT); `total` = jumlah keempat tahap pada run yang sama.")
 	r.table(&b, "client", "Kriptografi klien (native Go, tanpa jaringan)", "`encode` dan `encrypt` diukur terpisah pada run yang sama; `encode+encrypt` = keduanya. Dekripsi `balance`/`total` pada level L-2 (hasil transaksi), `metadata` pada level L.")
-	r.table(&b, "server", "Evaluasi server (tanpa jaringan dan basis data)", "Jalur kode yang sama dengan server (`internal/server/transact`). `Add`=topup, `Sub`=pengurangan potongan dan saldo, `Mult`=perkalian ciphertext×ciphertext (tensor, derajat 2), `Relin`/`Rescale` terpisah. `encrypt_*` = enkripsi konstanta katalog dengan pk pengguna; `align_*` = penyelarasan level (DropLevel). `topup.total`/`transact.total` = seluruh evaluasi.")
+	r.table(&b, "server", "Evaluasi server (tanpa jaringan dan basis data)", "Operasi yang sama dengan server (`internal/server/transact`). `mul_*` = perkalian ciphertext×ciphertext **termasuk relinearization dan rescale** (satu panggilan evaluator, tidak dapat dipisah), `sub_*` = pengurangan **termasuk penyelarasan level/skala**, `encrypt_*` = enkripsi konstanta katalog dengan pk pengguna. `topup.total` = penjumlahan saldo + nominal (termasuk penyelarasan), `transact.total` = seluruh evaluasi tagihan dan pengurangan saldo.")
 	r.table(&b, "e2e", "End-to-end (enkripsi klien → HTTP → evaluasi + SQLite → dekripsi)", "Klien Go native terhadap biner server nyata (proses terpisah, SQLite) melalui HTTP lokal.")
 	r.table(&b, "keygen_wasm", "Pembangkitan kunci (WebAssembly, Node)", "Fungsi jembatan `genKeys` menggabungkan params+sk+pk+rlk dan serialisasi Base64 dalam satu panggilan; diukur gabungan.")
 	r.table(&b, "client_wasm", "Kriptografi klien (WebAssembly, Node)", "Fungsi jembatan menggabungkan decode Base64 kunci (di-cache), encode, enkripsi, dan serialisasi Base64 dalam satu panggilan.")
@@ -200,7 +200,7 @@ func (r *Report) Markdown(env *Environment, wasmEnv map[string]any) string {
 		for _, x := range [][3]string{
 			{"keygen", "total", "pembangkitan kunci total"}, {"keygen", "rlk", "relinearization key"},
 			{"client", "encode+encrypt amount", "encode+enkripsi"}, {"client", "decrypt+decode balance", "dekripsi saldo"},
-			{"server", "mul_1", "Mult"}, {"server", "relin_1", "Relin"}, {"server", "rescale_1", "Rescale"},
+			{"server", "mul_1", "Mult + relin + rescale (1)"}, {"server", "mul_2", "Mult + relin + rescale (2)"},
 			{"server", "transact.total", "evaluasi Transact"}, {"e2e", "transact", "end-to-end Transact"},
 		} {
 			a, okA := r.stat(p1, x[0], x[1])

@@ -46,7 +46,7 @@ export interface BalanceView {
 export interface ActivateResult extends BalanceView {
   status: "activated";
   profile: string;
-  artifact_bytes: { params: number; public_key: number; relin_key: number; secret_key_local: number };
+  artifact_bytes: { public_key: number; relin_key: number };
 }
 
 export type TransactWarning = "insufficient_balance";
@@ -70,7 +70,6 @@ export interface HistoryItem {
   product_id: string;
   quantity: number;
   discount_code: string;
-  metadata_raw: number[];
   total: number;
   total_raw: number;
   enc_total: CipherView;
@@ -126,7 +125,6 @@ export interface ShopConfig {
 export interface LocalUser {
   user_id: string;
   profile: string;
-  created_at: string;
 }
 
 export interface ImportResult {

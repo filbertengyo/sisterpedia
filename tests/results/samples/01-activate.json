@@ -1,23 +1,23 @@
 {
   "request": {
     "body": {
-      "enc_balance": "AXsiUGxhaW50ZXh0TWV0YURhdGEiOnsiU2NhbGUiOnsiVmFsdWUiOiIxLjA5OTUxMTYyNzc3NjAwMDAw... [Base64 dipotong: 524756 karakter, 393566 byte biner]",
-      "params": "eyJMb2dOIjoxMywiTG9nTnRoUm9vdCI6MTQsIlEiOlsxMTUyOTIxNTA0NjA2ODMwNTkzLDEwOTk1MTE0... [Base64 dipotong: 340 karakter, 255 byte biner]",
-      "public_key": "AgAAAAAAAAADAAAAAAAAAAAgAAAAAAAA/N5ArNmsBAN7ThZZnbI2CiJQPvCVy+ECjamQ0C+GbQJ9pLdy... [Base64 dipotong: 699192 karakter, 524392 byte biner]",
-      "relin_key": "AAAAAAAAAAADAAAAAAAAAAEAAAAAAAAAAgAAAAAAAAADAAAAAAAAAAAgAAAAAAAAnTAHnogisQZO2Ob4... [Base64 dipotong: 2097624 karakter, 1573216 byte biner]",
-      "user_id": "u01-p1-546200"
+      "enc_balance": "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1Byb2ZpbGUB/4IAAQpDaXBoZXJ0ZXh0AQoA... [Base64 dipotong: 524888 karakter, 393664 byte biner]",
+      "profile": "p1",
+      "public_key": "AgAAAAAAAAADAAAAAAAAAAAgAAAAAAAAv/RF2TTC0wtylCF4eC/xBqd6T1C0Y7ACZq5sFckeXwcI7NIg... [Base64 dipotong: 699192 karakter, 524392 byte biner]",
+      "relin_key": "AAAAAAAAAAADAAAAAAAAAAEAAAAAAAAAAgAAAAAAAAADAAAAAAAAAAAgAAAAAAAAqAGVaF9d8ASp6ed8... [Base64 dipotong: 2097624 karakter, 1573216 byte biner]",
+      "user_id": "u01-p1-289580"
     },
-    "body_bytes": 3321999,
+    "body_bytes": 3321794,
     "method": "POST",
     "path": "/accounts"
   },
   "response": {
     "body": {
-      "enc_balance": "AXsiUGxhaW50ZXh0TWV0YURhdGEiOnsiU2NhbGUiOnsiVmFsdWUiOiIxLjA5OTUxMTYyNzc3NjAwMDAw... [Base64 dipotong: 524756 karakter, 393566 byte biner]",
+      "enc_balance": "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1Byb2ZpbGUB/4IAAQpDaXBoZXJ0ZXh0AQoA... [Base64 dipotong: 524888 karakter, 393664 byte biner]",
       "status": "activated",
-      "user_id": "u01-p1-546200"
+      "user_id": "u01-p1-289580"
     },
-    "body_bytes": 524822,
+    "body_bytes": 524954,
     "status": 201
   }
 }

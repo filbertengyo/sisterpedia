@@ -13,7 +13,6 @@ type Config struct {
 	Addr            string   // SERVER_ADDR
 	DBPath          string   // DB_PATH
 	CatalogPath     string   // CATALOG_PATH
-	ProfilesFile    string   // CKKS_PROFILES_FILE (empty = embedded config/profiles.yaml)
 	AllowedProfiles []string // ALLOWED_PROFILES
 	AllowedOrigins  []string // ALLOWED_ORIGIN (comma separated)
 	MaxBodyBytes    int64    // MAX_BODY_BYTES
@@ -25,7 +24,6 @@ func FromEnv() (Config, error) {
 		Addr:            get("SERVER_ADDR", ":8000"),
 		DBPath:          get("DB_PATH", "server_data/shop.db"),
 		CatalogPath:     get("CATALOG_PATH", "data/catalog.json"),
-		ProfilesFile:    os.Getenv("CKKS_PROFILES_FILE"),
 		AllowedProfiles: list(get("ALLOWED_PROFILES", "p1,p2")),
 		AllowedOrigins:  list(get("ALLOWED_ORIGIN", "http://localhost:3000")),
 		MaxBodyBytes:    16 << 20,

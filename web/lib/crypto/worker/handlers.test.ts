@@ -1,0 +1,193 @@
+import "fake-indexeddb/auto";
+import { IDBFactory } from "fake-indexeddb";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type * as Handlers from "./handlers";
+import type * as Keystore from "./keystore";
+import { loadWasmBridge } from "./testing/wasm";
+
+const TOLERANCE = 1e-4;
+
+let handlers: typeof Handlers["handlers"];
+let keystore: typeof Keystore;
+
+// Simulates a fresh worker over the same IndexedDB
+async function restartWorker() {
+  vi.resetModules();
+  handlers = (await import("./handlers")).handlers;
+  keystore = await import("./keystore");
+}
+
+beforeAll(async () => {
+  await loadWasmBridge();
+}, 60_000);
+
+beforeEach(async () => {
+  globalThis.indexedDB = new IDBFactory();
+  await restartWorker();
+});
+
+describe("keys loaded back from the keystore", () => {
+  it("decrypts a ciphertext made before the restart", async () => {
+    await handlers.createKeys("alice", "p1");
+    const ct = await handlers.encryptScalar("alice", 12345.67);
+
+    await restartWorker();
+
+    expect(await handlers.decryptScalar("alice", ct)).toBeCloseTo(12345.67, 4);
+  });
+
+  it("encrypts and decrypts after the restart", async () => {
+    await handlers.createKeys("alice", "p1");
+    await restartWorker();
+
+    for (const x of [0, 1, -1, 1234.5, -500000, 500000]) {
+      const ct = await handlers.encryptScalar("alice", x);
+      expect(Math.abs((await handlers.decryptScalar("alice", ct)) - x)).toBeLessThan(TOLERANCE);
+    }
+  });
+
+  it("round-trips transaction metadata after the restart", async () => {
+    await handlers.createKeys("alice", "p1");
+    const ct = await handlers.encryptTransaction("alice", { pid: "P001", qty: 3, dsc: "COMBO" });
+
+    await restartWorker();
+
+    expect(await handlers.decryptTransaction("alice", ct)).toEqual({
+      productId: "P001",
+      quantity: 3,
+      discountId: "COMBO",
+      warning: null,
+    });
+  });
+
+  it("works for the p2 profile", async () => {
+    await handlers.createKeys("alice", "p2");
+    const ct = await handlers.encryptScalar("alice", 4321.5);
+
+    await restartWorker();
+
+    expect(await handlers.decryptScalar("alice", ct)).toBeCloseTo(4321.5, 4);
+  }, 30_000);
+
+  it("reads the keys from the store, not from memory", async () => {
+    await handlers.createKeys("alice", "p1");
+    const ct = await handlers.encryptScalar("alice", 1);
+
+    await restartWorker();
+    await keystore.deleteRecord("alice");
+
+    await expect(handlers.decryptScalar("alice", ct)).rejects.toMatchObject({ code: "keys_not_found" });
+  });
+
+  it("decrypts with keys imported from an exported bundle", async () => {
+    await handlers.createKeys("alice", "p1");
+    const ct = await handlers.encryptScalar("alice", 777.25);
+    const bundle = await handlers.exportKeys("alice");
+
+    globalThis.indexedDB = new IDBFactory(); // a different browser
+    await restartWorker();
+    await handlers.importKeys("bob", bundle);
+    await restartWorker();
+
+    expect(await handlers.decryptScalar("bob", ct)).toBeCloseTo(777.25, 4);
+  });
+
+  it("rejects stored keys that were tampered with", async () => {
+    await handlers.createKeys("alice", "p1");
+    await handlers.createKeys("bob", "p1");
+    const alice = (await keystore.getRecord("alice"))!;
+    const bob = (await keystore.getRecord("bob"))!;
+
+    globalThis.indexedDB = new IDBFactory();
+    await restartWorker();
+    await keystore.addRecord({ ...alice, user_id: "mixed", keyset: { ...alice.keyset, pk: bob.keyset.pk } });
+    await keystore.addRecord({ ...alice, user_id: "corrupt", keyset: { ...alice.keyset, sk: "AAAA" } });
+
+    await expect(handlers.encryptScalar("mixed", 1)).rejects.toMatchObject({ code: "keys_mismatch" });
+    await expect(handlers.encryptScalar("corrupt", 1)).rejects.toMatchObject({ code: "keys_corrupt" });
+  });
+});
+
+describe("user isolation", () => {
+  it("gives every user their own keys", async () => {
+    const alice = await handlers.createKeys("alice", "p1");
+    const bob = await handlers.createKeys("bob", "p1");
+
+    expect(bob.public_key).not.toBe(alice.public_key);
+    expect(bob.relin_key).not.toBe(alice.relin_key);
+    expect((await keystore.getRecord("bob"))!.keyset.sk).not.toBe((await keystore.getRecord("alice"))!.keyset.sk);
+  });
+
+  // CKKS does not detect a wrong key: decryption succeeds and yields noise.
+  it("does not decrypt another user's ciphertext", async () => {
+    await handlers.createKeys("alice", "p1");
+    await handlers.createKeys("bob", "p1");
+    const ct = await handlers.encryptScalar("alice", 12345.67);
+
+    expect(Math.abs((await handlers.decryptScalar("bob", ct)) - 12345.67)).toBeGreaterThan(1);
+
+    await restartWorker();
+    expect(Math.abs((await handlers.decryptScalar("bob", ct)) - 12345.67)).toBeGreaterThan(1);
+    expect(await handlers.decryptScalar("alice", ct)).toBeCloseTo(12345.67, 4);
+  });
+
+  it("does not read another user's transaction metadata", async () => {
+    await handlers.createKeys("alice", "p1");
+    await handlers.createKeys("bob", "p1");
+    const ct = await handlers.encryptTransaction("alice", { pid: "P001", qty: 3, dsc: "COMBO" });
+
+    await expect(handlers.decryptTransaction("bob", ct)).rejects.toMatchObject({ code: "invalid_payload" });
+  });
+
+  it("uses each user's own keys when operations interleave", async () => {
+    await handlers.createKeys("alice", "p1");
+    await handlers.createKeys("bob", "p1");
+    await handlers.createKeys("carol", "p2");
+    await restartWorker();
+
+    // Concurrent first use: each user's keys load from the store in parallel.
+    const users = ["alice", "bob", "carol"] as const;
+    const values = { alice: 111.5, bob: 222.25, carol: 333.75 };
+    const cts = await Promise.all(users.map((u) => handlers.encryptScalar(u, values[u])));
+    const plain = await Promise.all(users.map((u, i) => handlers.decryptScalar(u, cts[i])));
+
+    users.forEach((u, i) => expect(plain[i]).toBeCloseTo(values[u], 4));
+
+    // and nobody else's keys recover a user's value.
+    for (const [i, owner] of users.entries()) {
+      for (const other of users.filter((u) => u !== owner)) {
+        const leaked = await handlers.decryptScalar(other, cts[i]).then(
+          (v) => Math.abs(v - values[owner]) < 1,
+          () => false,
+        );
+        expect(leaked, `${other} decrypted ${owner}'s ciphertext`).toBe(false);
+      }
+    }
+  });
+
+  it("leaves other users working when one user's keys are deleted", async () => {
+    await handlers.createKeys("alice", "p1");
+    await handlers.createKeys("bob", "p1");
+    const ct = await handlers.encryptScalar("bob", 42);
+
+    await handlers.deleteKeys("alice");
+
+    await expect(handlers.encryptScalar("alice", 1)).rejects.toMatchObject({ code: "keys_not_found" });
+    expect(await handlers.decryptScalar("bob", ct)).toBeCloseTo(42, 4);
+    expect((await handlers.listUsers()).map((u) => u.user_id)).toEqual(["bob"]);
+  });
+
+  it("does not let a user replace another user's keys", async () => {
+    await handlers.createKeys("alice", "p1");
+    const ct = await handlers.encryptScalar("alice", 9.5);
+
+    await handlers.createKeys("bob", "p1");
+    await expect(handlers.createKeys("alice", "p1")).rejects.toMatchObject({ code: "user_exists_locally" });
+    await expect(handlers.importKeys("alice", await handlers.exportKeys("bob"))).rejects.toMatchObject({
+      code: "user_exists_locally",
+    });
+
+    await restartWorker();
+    expect(await handlers.decryptScalar("alice", ct)).toBeCloseTo(9.5, 4);
+  });
+});

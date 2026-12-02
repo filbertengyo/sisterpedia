@@ -40,7 +40,8 @@ Setelah transaksi pertama saldo tetap di level L-2; topup dan pengurangan tidak 
 Artifact sizes (binary, p1 / p2): pk 512 / 1280 KiB, relin key 1536 / 5120 KiB, ciphertext 384 / 1024 KiB. Max abs error vs 22500: 8.5e-5 / 1.4e-4. WASM binary about 12 MB raw, 2.9 MB gzip.
 
 ## Yang harus dibuktikan di A1
-1. Profil terbentuk tanpa error keamanan di pustaka.
-2. Contoh acuan: harga 12500, q=2, d=0.1, k=500 -> tagihan 22000, saldo 100000 -> ~78000.
-3. Galat 20 transaksi berulang (menjadi dasar toleransi).
-4. Perilaku penyelarasan level/skala operand pada `Add`/`Sub` (eksplisit vs otomatis) dan batas nilai (overflow).
+[X] Profil terbentuk tanpa error keamanan di pustaka.
+[X] Contoh acuan: harga 12500, q=2, d=0.1, k=500 -> tagihan 22000, saldo 100000 -> ~78000.
+[X] Galat 20 transaksi berulang (menjadi dasar toleransi).
+[X] Perilaku penyelarasan level/skala operand pada `Add`/`Sub` (eksplisit vs otomatis) dan batas nilai (overflow).
+Lihat di CKKS_NOTES.md

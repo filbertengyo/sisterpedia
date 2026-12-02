@@ -89,7 +89,6 @@ export function HistoryTable({ userId, catalog, run }: { userId: string; catalog
                 <CipherPreview label="Total" view={it.enc_total} />
                 <div>
                   <CipherPreview label="Metadata" view={it.enc_metadata} />
-                  <p className={s.valueRaw}>dekripsi mentah: [{it.metadata_raw.map((v) => formatRaw(v)).join(", ")}]</p>
                 </div>
               </div>
             ))}

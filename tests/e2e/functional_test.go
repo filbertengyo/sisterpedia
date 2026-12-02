@@ -123,7 +123,7 @@ func TestU02PersistenceRestart(t *testing.T) {
 			names = append(names, f.Name())
 		}
 		r.step("Aktivasi, topup 75000, transaksi P001 x2 COMBO; ekspor kunci ke berkas: %s", strings.Join(names, ", "))
-		pkBefore, _ := u.Keys.PK.MarshalBinary()
+		pkBefore, _ := u.Keys.PK().MarshalBinary()
 
 		oldPID := env.server.PID()
 		if err := env.server.Restart(); err != nil {
@@ -132,11 +132,11 @@ func TestU02PersistenceRestart(t *testing.T) {
 		r.step("Server dihentikan (PID %d) dan dijalankan ulang (PID %d) dengan basis data SQLite yang sama", oldPID, env.server.PID())
 		u = nil // the client "closes": all in-memory keys are dropped
 
-		u2, err := shopclient.LoadKeys(env.api, env.reg, id, dir)
+		u2, err := shopclient.LoadKeys(env.api, id, dir)
 		if err != nil {
 			t.Fatal(err)
 		}
-		pkAfter, _ := u2.Keys.PK.MarshalBinary()
+		pkAfter, _ := u2.Keys.PK().MarshalBinary()
 		same := string(pkBefore) == string(pkAfter)
 		r.step("Klien dijalankan ulang: kunci dimuat dari berkas (validasi pasangan kunci), tanpa keygen; public key identik: %v", same)
 		b, err := u2.Balance(ctx())
@@ -296,8 +296,7 @@ func TestU05TransactionsAndHistory(t *testing.T) {
 			if h[i].ProductID != x.ProductID || h[i].Quantity != x.Quantity || h[i].DiscountCode != x.DiscountCode || h[i].Uncertain {
 				okMeta = false
 			}
-			r.measure(fmt.Sprintf("riwayat #%d total (%s x%d %s, metadata mentah %.6f/%.6f/%.6f)", i+1, h[i].ProductID, h[i].Quantity, h[i].DiscountCode,
-				h[i].MetadataRaw[0], h[i].MetadataRaw[1], h[i].MetadataRaw[2]), totals[i], h[i].Total)
+			r.measure(fmt.Sprintf("riwayat #%d total (%s x%d %s)", i+1, h[i].ProductID, h[i].Quantity, h[i].DiscountCode), totals[i], h[i].Total)
 		}
 		r.step("GET /accounts/%s/transactions: %d entri, metadata dibulatkan ke bilangan bulat terdekat (toleransi %g)", id, len(h), ToleranceMetadata)
 		r.Actual = fmt.Sprintf("%d transaksi tercatat, metadata cocok: %v, max e_abs %s", len(h), okMeta, fmtE(maxAbs(r.Measures)))

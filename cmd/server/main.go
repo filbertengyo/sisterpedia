@@ -32,13 +32,14 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	all, err := ckks.LoadRegistry(cfg.ProfilesFile)
-	if err != nil {
-		return err
-	}
-	reg, err := all.Restrict(cfg.AllowedProfiles)
-	if err != nil {
-		return err
+	profiles := make([]ckks.Profile, 0, len(cfg.AllowedProfiles))
+	for _, name := range cfg.AllowedProfiles {
+		profile, err := ckks.GetProfile(name)
+		if err != nil {
+			return err
+		}
+
+		profiles = append(profiles, profile)
 	}
 	cat, err := catalog.Load(cfg.CatalogPath)
 	if err != nil {
@@ -50,7 +51,7 @@ func run() error {
 	}
 	defer func() { _ = st.Close() }()
 
-	svc := service.New(reg, st, cat, int(cfg.MaxBodyBytes))
+	svc := service.New(profiles, st, cat, int(cfg.MaxBodyBytes))
 	h := handlers.New(svc, handlers.Options{AllowedOrigins: cfg.AllowedOrigins, MaxBodyBytes: cfg.MaxBodyBytes})
 
 	srv := &http.Server{
@@ -66,7 +67,7 @@ func run() error {
 	defer stop()
 	errCh := make(chan error, 1)
 	go func() {
-		log.Printf("server listening on %s (profiles %v, library %s, db %s)", cfg.Addr, reg.Names(), ckks.LibraryVersion, cfg.DBPath)
+		log.Printf("server listening on %s (profiles %v, db %s)", cfg.Addr, cfg.AllowedProfiles, cfg.DBPath)
 		errCh <- srv.ListenAndServe()
 	}()
 	select {

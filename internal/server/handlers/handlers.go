@@ -193,7 +193,7 @@ func (a *api) catalog(w http.ResponseWriter, _ *http.Request) {
 
 type activateReq struct {
 	UserID     *string `json:"user_id"`
-	Params     *string `json:"params"`
+	Profile    *string `json:"profile"`
 	PublicKey  *string `json:"public_key"`
 	RelinKey   *string `json:"relin_key"`
 	EncBalance *string `json:"enc_balance"`
@@ -206,9 +206,9 @@ func (a *api) activate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := required(map[string]*string{
-		"user_id": req.UserID, "params": req.Params, "public_key": req.PublicKey,
+		"user_id": req.UserID, "profile": req.Profile, "public_key": req.PublicKey,
 		"relin_key": req.RelinKey, "enc_balance": req.EncBalance,
-	}, "user_id", "params", "public_key", "relin_key", "enc_balance"); err != nil {
+	}, "user_id", "profile", "public_key", "relin_key", "enc_balance"); err != nil {
 		a.badRequest(w, err)
 		return
 	}
@@ -218,7 +218,7 @@ func (a *api) activate(w http.ResponseWriter, r *http.Request) {
 	}
 	setUser(r, *req.UserID)
 	bal, err := a.svc.Activate(r.Context(), service.ActivateInput{
-		UserID: *req.UserID, Params: *req.Params, PublicKey: *req.PublicKey, RelinKey: *req.RelinKey, EncBalance: *req.EncBalance,
+		UserID: *req.UserID, Profile: *req.Profile, PublicKey: *req.PublicKey, RelinKey: *req.RelinKey, EncBalance: *req.EncBalance,
 	})
 	if err != nil {
 		a.fail(w, err)
@@ -258,12 +258,12 @@ func (a *api) topup(w http.ResponseWriter, r *http.Request) {
 		a.badRequest(w, err)
 		return
 	}
-	bal, tr, err := a.svc.Topup(r.Context(), id, *req.EncAmount)
+	bal, evalTime, err := a.svc.Topup(r.Context(), id, *req.EncAmount)
 	if err != nil {
 		a.fail(w, err)
 		return
 	}
-	w.Header().Set("Server-Timing", fmt.Sprintf("eval;dur=%.3f", float64(tr.Total())/float64(time.Millisecond)))
+	w.Header().Set("Server-Timing", fmt.Sprintf("eval;dur=%.3f", float64(evalTime)/float64(time.Millisecond)))
 	writeJSON(w, http.StatusOK, map[string]string{"user_id": id, "enc_balance": bal})
 }
 
@@ -302,7 +302,7 @@ func (a *api) transact(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, err)
 		return
 	}
-	w.Header().Set("Server-Timing", fmt.Sprintf("eval;dur=%.3f", float64(out.Trace.Total())/float64(time.Millisecond)))
+	w.Header().Set("Server-Timing", fmt.Sprintf("eval;dur=%.3f", float64(out.EvalTime)/float64(time.Millisecond)))
 	writeJSON(w, http.StatusCreated, map[string]string{
 		"transaction_id": out.TransactionID, "enc_total": out.EncTotal, "enc_balance": out.EncBalance,
 	})

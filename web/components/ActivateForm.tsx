@@ -74,14 +74,10 @@ export function ActivateForm({ profiles, defaultProfile, run, onActivated }: { p
             <DecryptedValue label="Saldo awal" value={result.balance} raw={result.balance_raw} testId="activate-balance" />
           </div>
           <dl className={s.kv}>
-            <dt>Parameter (params.json)</dt>
-            <dd>{formatBytes(result.artifact_bytes.params)}</dd>
             <dt>Public key (dikirim)</dt>
             <dd>{formatBytes(result.artifact_bytes.public_key)}</dd>
             <dt>Relinearization key (dikirim)</dt>
             <dd>{formatBytes(result.artifact_bytes.relin_key)}</dd>
-            <dt>Secret key (hanya lokal)</dt>
-            <dd>{formatBytes(result.artifact_bytes.secret_key_local)}</dd>
           </dl>
         </>
       )}

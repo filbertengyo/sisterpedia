@@ -17,7 +17,7 @@ func TestAccountAndAtomicTransaction(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Now()
-	a := Account{UserID: "alice", Profile: "p1", Params: []byte("p"), PublicKey: []byte("pk"), RelinKey: []byte("rk"), EncBalance: []byte("b0"), CreatedAt: now}
+	a := Account{UserID: "alice", Profile: "p1", PublicKey: []byte("pk"), RelinKey: []byte("rk"), EncBalance: []byte("b0"), CreatedAt: now}
 	if err := s.CreateAccount(ctx, a); err != nil {
 		t.Fatal(err)
 	}

@@ -107,7 +107,7 @@ export function createMockShop(): Shop {
       if (!v.ok) throw new ShopError("invalid_input", v.message);
       await delay(400);
       if (server.has(userId)) throw new ShopError("account_exists", `account ${userId} exists`, 409);
-      local.set(userId, { user_id: userId, profile, created_at: new Date().toISOString() });
+      local.set(userId, { user_id: userId, profile });
       const a: MockAccount = { profile, balance: 0, history: [] };
       server.set(userId, a);
       const big = profile === "p1";
@@ -115,7 +115,7 @@ export function createMockShop(): Shop {
         ...bv(userId, a, "/accounts", "POST"),
         status: "activated",
         profile,
-        artifact_bytes: { params: 520, public_key: big ? 524_350 : 1_310_830, relin_key: big ? 1_573_150 : 5_243_170, secret_key_local: big ? 262_210 : 655_440 },
+        artifact_bytes: { public_key: big ? 524_350 : 1_310_830, relin_key: big ? 1_573_150 : 5_243_170 },
       };
     },
     async getBalance(userId) {
@@ -171,8 +171,6 @@ export function createMockShop(): Shop {
       await delay();
       const maxL = a.profile === "p1" ? 2 : 3;
       const items: HistoryItem[] = a.history.map((h) => {
-        const p = catalog.products.find((x) => x.product_id === h.product_id)!;
-        const d = catalog.discounts.find((x) => x.code === h.discount_code)!;
         const raw = h.total + noise();
         return {
           transaction_id: h.id,
@@ -180,7 +178,6 @@ export function createMockShop(): Shop {
           product_id: h.product_id,
           quantity: h.quantity,
           discount_code: h.discount_code,
-          metadata_raw: [p.numeric_id + noise(), h.quantity + noise(), d.numeric_id + noise()],
           total: round2(raw),
           total_raw: raw,
           enc_total: ct(a.profile, maxL - 2),
@@ -197,7 +194,7 @@ export function createMockShop(): Shop {
     async importKeys(userId): Promise<ImportResult> {
       if (local.has(userId)) throw new ShopError("user_exists_locally", userId);
       const profile = server.get(userId)?.profile ?? "p1";
-      local.set(userId, { user_id: userId, profile, created_at: new Date().toISOString() });
+      local.set(userId, { user_id: userId, profile });
       return { status: "imported", user_id: userId, profile };
     },
     async deleteLocalKeys(userId) {

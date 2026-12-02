@@ -35,7 +35,7 @@ void go.run(instance);
 const bridge = globalThis.sisterpedia;
 
 function call(name, ...a) {
-  const r = JSON.parse(bridge[name](...a));
+  const r = bridge[name](...a);
   if (!r.ok) throw new Error(`${name}: ${r.error.code} ${r.error.message}`);
   return r.value;
 }
@@ -72,24 +72,23 @@ for (const profile of profiles) {
     console.warn(`no fixtures at ${fixturePath}; run go run ./cmd/bench first (decrypt metrics skipped)`);
   }
   const fx = existsSync(fixturePath) ? JSON.parse(await readFile(fixturePath, "utf8")) : null;
-  const keys = fx ?? call("genKeys", profile);
-  const params = fx ? fx.params : keys.params;
-  const pk = fx ? fx.public_key : keys.public_key;
-  const sk = fx ? fx.secret_key : keys.secret_key;
+  // genKeys keeps the keyset inside the bridge and returns a reference; the
+  // fixture keyset (written by cmd/bench) is loaded once, outside the timings.
+  const ref = fx ? call("loadKeyset", fx.keyset) : call("genKeys", profile);
 
   console.log(`[${profile}] WASM client crypto`);
   const cr = [];
   repeat((run) => {
     const ops = [
-      ["encryptScalar amount", () => call("encryptScalar", params, pk, 100000)],
-      ["encryptScalar quantity", () => call("encryptScalar", params, pk, 2)],
-      ["encryptVector metadata", () => call("encryptVector", params, pk, [1, 2, 3])],
+      ["encryptScalar amount", () => call("encryptScalar", ref, 100000)],
+      ["encryptScalar quantity", () => call("encryptScalar", ref, 2)],
+      ["encryptVector metadata", () => call("encryptVector", ref, [1, 2, 3])],
     ];
     if (fx) {
       ops.push(
-        ["decryptScalar balance", () => call("decryptScalar", params, sk, fx.ct_balance)],
-        ["decryptScalar total", () => call("decryptScalar", params, sk, fx.ct_total)],
-        ["decryptVector metadata", () => call("decryptVector", params, sk, fx.ct_metadata, 3)],
+        ["decryptScalar balance", () => call("decryptScalar", ref, fx.ct_balance)],
+        ["decryptScalar total", () => call("decryptScalar", ref, fx.ct_total)],
+        ["decryptVector metadata", () => call("decryptVector", ref, fx.ct_metadata, 3)],
       );
     }
     for (const [op, f] of ops) {
