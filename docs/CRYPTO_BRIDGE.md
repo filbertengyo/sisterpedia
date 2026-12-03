@@ -150,10 +150,35 @@ Behavior:
 - Browser data loss (clearing site data) loses the secret key: the GUI must warn and offer export.
 
 ## 4. Security notes specific to the browser
-- XSS is the main threat to the secret key: strict **Content-Security-Policy** (no inline scripts, no third-party scripts), `Cross-Origin-Opener-Policy`/`X-Content-Type-Options`, dependencies pinned.
+- XSS is the main threat to the secret key: strict **Content-Security-Policy** (no inline scripts, no third-party scripts, see 4.1), `Cross-Origin-Opener-Policy`/`X-Content-Type-Options`, dependencies pinned.
 - The secret key is never sent over the network; the server must still reject any payload that contains one.
 - WASM binary is served same-origin (`/crypto.wasm`, `/wasm_exec.js`), versioned with the build; `wasm_exec.js` must come from the same Go version that built the WASM.
 - Heavy operations (keygen, relin key, p2) run in the worker so the UI does not freeze.
+
+### 4.1 Content-Security-Policy
+Set per request by `web/proxy.ts` (policy built in `web/lib/csp.ts`), in production builds only (`next dev` sends none: it needs `eval` and hot reload). Every response gets a fresh nonce: pages, `_next/static` chunks (so the crypto worker runs under the same policy), `/crypto.wasm` and `/wasm_exec.js`.
+
+```
+default-src 'self'; script-src 'self' 'nonce-<per response>' 'wasm-unsafe-eval'; script-src-attr 'none';
+worker-src 'self'; connect-src 'self' <server origin>; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline';
+font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+```
+
+| Directive | Why |
+|---|---|
+| `script-src 'self' 'nonce-…'` | Same-origin scripts, plus inline scripts carrying the response's nonce. No `'unsafe-inline'`: an injected inline script is blocked. |
+| no `'strict-dynamic'`, no other hosts | Third-party scripts are blocked, even when a trusted script tries to load one. |
+| `'wasm-unsafe-eval'` | Needed to compile the WASM bridge. It allows compiling any module the page's code hands to `WebAssembly`; CSP cannot pin which one. |
+| `script-src-attr 'none'` | Inline event handlers (`onclick="…"`) are blocked. |
+| `worker-src 'self'` | The crypto worker is a same-origin script; no `blob:` workers. |
+| `connect-src 'self' <server origin>` | `fetch` only reaches this origin and the REST server, so injected code cannot send data elsewhere (and cannot fetch a foreign `.wasm`). The server origin comes from `NEXT_PUBLIC_SERVER_API` **at build time**: an image built for one server address blocks any other. |
+| `style-src 'unsafe-inline'` | React `style={…}` attributes. Scripts only are nonce-protected. |
+
+How the nonce reaches the scripts: the proxy also puts the policy on the **request**; Next.js reads the nonce from it while rendering and adds `nonce="…"` to every `<script>` it emits (its inline bootstrap and hydration scripts, and the chunk tags). This only works for pages rendered per request, so:
+- `web/app/layout.tsx` calls `await connection()`: every page is rendered on the server **per request** (still server-side rendering, hydrated on the client), not prerendered at build time.
+- `cacheComponents` / `partialPrefetching` must stay off (not set in `web/next.config.ts`): prerendered shells cannot carry a per-request nonce.
+
+`web/next.config.ts` still sets the static headers (`X-Content-Type-Options`, `Referrer-Policy`, `Cross-Origin-Opener-Policy`, `X-Frame-Options`), in dev too. `web/e2e/csp.spec.ts` checks the header, that every served `<script>` carries the nonce, that injected inline scripts, inline handlers and third-party scripts are blocked in a real browser, and that the app runs without any CSP violation.
 
 ## 5. Measured feasibility (spike, Lattigo v6.2.0, median of 5, WASM run under Node)
 | | p1 native | p1 WASM | p2 native | p2 WASM |
