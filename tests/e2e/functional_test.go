@@ -101,6 +101,9 @@ func TestU01ActivationZeroBalance(t *testing.T) {
 // U02: keys exported to files, server process restarted, keys re-imported
 // (no new key generation): balance and history still decrypt.
 func TestU02PersistenceRestart(t *testing.T) {
+	if env.server == nil {
+		t.Skip("needs to restart the server process; not possible with E2E_SERVER_URL")
+	}
 	forProfiles(t, func(t *testing.T, profile string) {
 		id := uid("u02", profile)
 		r := newRecord("U02", "Persistensi kunci dan sesi", profile,

@@ -9,7 +9,10 @@
 //
 //	go test -tags e2e -count=1 -v ./tests/e2e/
 //
-// Env: E2E_PROFILES (default "p1,p2"), E2E_RESULTS_DIR (default tests/results).
+// Env: E2E_PROFILES (default "p1,p2"), E2E_RESULTS_DIR (default tests/results),
+// E2E_SERVER_URL (use an already running server, e.g. deploy/compose.test.yml,
+// instead of starting one; tests that restart the server are skipped and the
+// server log must be checked by the caller).
 package e2e
 
 import (
@@ -70,27 +73,17 @@ func run(m *testing.M) int {
 	if v := os.Getenv("E2E_PROFILES"); v != "" {
 		env.profiles = strings.Split(v, ",")
 	}
-	tmp, err := os.MkdirTemp("", "sisterpedia-e2e-")
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
+	url := os.Getenv("E2E_SERVER_URL")
+	if url == "" {
+		stop, err := startServer()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		defer stop()
+		url = env.server.URL
 	}
-	defer func() { _ = os.RemoveAll(tmp) }()
-	bin, err := serverproc.Build(env.repo, tmp)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	if env.server, err = serverproc.New(env.repo, bin, tmp); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	if err := env.server.Start(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	defer func() { _ = env.server.Stop() }()
-	env.api = apiclient.New(env.server.URL)
+	env.api = apiclient.New(url)
 	env.api.OnExchange = samples.capture
 
 	code := m.Run()
@@ -101,13 +94,40 @@ func run(m *testing.M) int {
 			code = 1
 		}
 	}
-	if err := checkServerLogs(env.server.Logs()); err != nil {
-		fmt.Fprintln(os.Stderr, "server log check:", err)
-		if code == 0 {
-			code = 1
+	if env.server != nil {
+		if err := checkServerLogs(env.server.Logs()); err != nil {
+			fmt.Fprintln(os.Stderr, "server log check:", err)
+			if code == 0 {
+				code = 1
+			}
 		}
 	}
 	return code
+}
+
+// startServer builds cmd/server and runs it with a temporary database; the
+// returned function stops it and removes the database.
+func startServer() (func(), error) {
+	tmp, err := os.MkdirTemp("", "sisterpedia-e2e-")
+	if err != nil {
+		return nil, err
+	}
+	cleanup := func() { _ = os.RemoveAll(tmp) }
+	bin, err := serverproc.Build(env.repo, tmp)
+	if err == nil {
+		env.server, err = serverproc.New(env.repo, bin, tmp)
+	}
+	if err == nil {
+		err = env.server.Start()
+	}
+	if err != nil {
+		cleanup()
+		return nil, err
+	}
+	return func() {
+		_ = env.server.Stop()
+		cleanup()
+	}, nil
 }
 
 // checkServerLogs verifies that the server log never contains bodies: no
