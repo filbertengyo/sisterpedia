@@ -1,5 +1,9 @@
 # Sisterpedia - FHE (CKKS) Online Shop
 
+[![CI](https://github.com/filbertengyo/sisterpedia/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/filbertengyo/sisterpedia/actions/workflows/ci.yml)
+[![Docker](https://github.com/filbertengyo/sisterpedia/actions/workflows/docker.yml/badge.svg?branch=main)](https://github.com/filbertengyo/sisterpedia/actions/workflows/docker.yml)
+[![Security](https://github.com/filbertengyo/sisterpedia/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/filbertengyo/sisterpedia/actions/workflows/security.yml)
+
 Final project for IF4020 Cryptography (2026/2027): a simple online shop where balances, top-ups, quantities and bills stay **encrypted** end to end. The server computes the bill and updates the balance directly on ciphertexts using the CKKS homomorphic encryption scheme; decryption only ever happens in the user's browser.
 
 Five services: **Activate**, **CheckBalance**, **Topup**, **Transact**, **GetTransact**.
@@ -27,7 +31,16 @@ FHE library: [Lattigo](https://github.com/tuneinsight/lattigo) v6 (Go, CKKS, bui
 ```bash
 cp .env.example .env        # optional, defaults work
 docker compose up --build   # GUI http://localhost:3000, server :8000
+docker compose down         # stop; accounts are kept in the server_data volume
+docker compose down -v      # stop and reset all server data
 ```
+
+A reset does not remove the keys stored in the browser; delete them from the GUI or clear the site data.
+
+### Releases
+Pushing a tag `v*` runs `.github/workflows/release.yml`: tests, then a GitHub Release with the server
+binaries (linux and windows, amd64) and any PDF in `report/`. A tag containing `-` (e.g. `v1.0.0-rc1`)
+is marked as a pre-release.
 
 Local development (Linux/WSL for Go):
 ```bash
