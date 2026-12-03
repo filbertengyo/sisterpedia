@@ -83,6 +83,7 @@ checked by `make test`, so a wrong `// Output:` fails CI. The site is deployed b
 - [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) - server REST API
 - [`docs/CRYPTO_BRIDGE.md`](docs/CRYPTO_BRIDGE.md) - browser crypto bridge (WASM), shop module and keystore
 - [`docs/PARAMS.md`](docs/PARAMS.md) - CKKS parameter profiles
+- [`docs/EVAL_FLOW.md`](docs/EVAL_FLOW.md) - level and scale of every step of the homomorphic evaluation
 - [`docs/CONTRIBUTING.md`](docs/CONTRIBUTING.md) - workflow and conventions
 
 ## Security rules (non-negotiable)
