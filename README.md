@@ -70,6 +70,13 @@ make apidocs-dev  # API reference site on http://localhost:4321
 | [Go packages](https://filbertengyo.github.io/sisterpedia/go-packages/) | `ckks`, `codec`, `contract`, `monoclock`, `util`; every exported function with a runnable example | doc comments and `Example` tests in `pkg/` |
 | [Quickstart](https://filbertengyo.github.io/sisterpedia/guides/quickstart/) | one Go program: activate, top up, buy, read the history | `apidocs/src/content/docs/` |
 
+Tools used:
+- [OpenAPI 3](https://spec.openapis.org/oas/latest.html) - `docs/openapi.yaml` is the hand-written description of the REST API
+- [Astro Starlight](https://starlight.astro.build/) - static documentation site in `apidocs/`
+- [starlight-openapi](https://github.com/HiDeoo/starlight-openapi) - renders the REST reference from `docs/openapi.yaml`
+- [doc2go](https://github.com/abhinav/doc2go) - generates the Go package reference from the source of `pkg/`
+- GitHub Pages - public hosting, no login needed
+
 Run it locally (needs Go and Node 24):
 ```bash
 make apidocs-dev   # http://localhost:4321, reloads on edits to docs/openapi.yaml and the guides
