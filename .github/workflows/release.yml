@@ -1,0 +1,46 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Test, build and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: go test -race ./...
+      - name: Build server packages
+        run: |
+          mkdir -p dist
+          for os in linux windows; do
+            dir="sisterpedia-server_${GITHUB_REF_NAME}_${os}_amd64"
+            ext=""
+            [ "$os" = windows ] && ext=".exe"
+            CGO_ENABLED=0 GOOS="$os" GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o "dist/$dir/server$ext" ./cmd/server
+            # the server reads the catalog from data/ in its working directory
+            cp -r data README.md "dist/$dir/"
+            (cd dist && zip -qr "$dir.zip" "$dir")
+          done
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          reports=(report/*.pdf)
+          [ ${#reports[@]} -gt 0 ] || echo "::warning::no PDF in report/, releasing without the report"
+          flags=()
+          case "$GITHUB_REF_NAME" in *-*) flags+=(--prerelease) ;; esac
+          gh release create "$GITHUB_REF_NAME" dist/*.zip "${reports[@]}" \
+            --verify-tag --generate-notes --title "$GITHUB_REF_NAME" "${flags[@]}"
