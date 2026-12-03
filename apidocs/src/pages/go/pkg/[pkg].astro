@@ -1,0 +1,34 @@
+---
+import { Code } from '@astrojs/starlight/components'
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro'
+import { type GoPackage, loadGoPackages } from '../../../lib/godoc'
+
+export function getStaticPaths() {
+  return loadGoPackages().map((pkg) => ({ params: { pkg: pkg.name }, props: pkg }))
+}
+
+const { name, description, parts, headings } = Astro.props as GoPackage
+---
+
+<StarlightPage
+  frontmatter={{ title: `package ${name}`, description, editUrl: false }}
+  headings={headings}
+>
+  {
+    parts.map((part) =>
+      part.kind === 'html' ? <Fragment set:html={part.html} /> : <Code code={part.code} lang={part.lang} />,
+    )
+  }
+</StarlightPage>
+
+<style is:global>
+  /* doc2go wraps each example in <details class="example"><summary>Example</summary>. */
+  .sl-markdown-content details.example {
+    margin-block: 0.75rem;
+  }
+  .sl-markdown-content details.example > summary {
+    cursor: pointer;
+    color: var(--sl-color-text-accent);
+    font-size: var(--sl-text-sm);
+  }
+</style>

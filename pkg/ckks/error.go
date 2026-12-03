@@ -2,6 +2,8 @@ package ckks
 
 import "github.com/filbertengyo/sisterpedia/pkg/util"
 
+// Errors returned by this package. Test for them with errors.Is: most
+// functions wrap one of these with more detail.
 var (
 	ErrInvalidProfile      = util.NewError("invalid profile")
 	ErrInvalidSecretKey    = util.NewError("invalid secret key")

@@ -5,16 +5,34 @@ import (
 	"slices"
 )
 
+// TransactionLog is one purchase record in plaintext, as packed into a single
+// ciphertext by EncryptTransactionLog. The string fields are short
+// identifiers; each 6 bytes take one slot.
 type TransactionLog struct {
-	Id             string
-	ProductNumber  string
-	Quantity       int
+	// Id is the transaction ID, e.g. a ULID.
+	Id string
+	// ProductNumber identifies the product, e.g. "P001".
+	ProductNumber string
+	// Quantity is the number of items bought.
+	Quantity int
+	// DiscountNumber identifies the discount, e.g. "COMBO" or "NONE".
 	DiscountNumber string
-	IsNoisy        bool
+	// IsNoisy is set by DecryptTransactionLog when some decrypted slot was more
+	// than WarnNoiseTolerance away from an integer. The values are still the
+	// rounded best guess. It is ignored by EncryptTransactionLog.
+	IsNoisy bool
 }
 
+// TransactionLogMagicNumber0 is stored in slot 0 of every encrypted
+// transaction log so DecryptTransactionLog can recognize the format.
 const TransactionLogMagicNumber0 int = 515710 // SISTL0
 
+// EncryptTransactionLog packs log into one vector and encrypts it with
+// encryptor, any value with an EncryptVector([]float64) (CT, error) method
+// (such as ckks.ServerCrypto or ckks.ClientCrypto). The vector layout is:
+// magic number, total length, then each string as its length followed by its
+// packed chunks, with the quantity between product and discount. It returns
+// the ciphertext, or the encryptor's error.
 func EncryptTransactionLog[CT any](encryptor encryptor[CT], log TransactionLog) (CT, error) {
 	logId := encodeString(log.Id)
 	productNumber := encodeString(log.ProductNumber)
@@ -37,9 +55,21 @@ func EncryptTransactionLog[CT any](encryptor encryptor[CT], log TransactionLog) 
 	return encryptor.EncryptVector(vector)
 }
 
+// WarnNoiseTolerance is the largest distance from an integer that a decrypted
+// slot may have before TransactionLog.IsNoisy is set.
 const WarnNoiseTolerance float64 = 0.25
+
+// MaxNoiseTolerance is the largest distance from an integer that a decrypted
+// slot may have before DecryptTransactionLog gives up with ErrTooNoisy.
 const MaxNoiseTolerance float64 = 0.4
 
+// DecryptTransactionLog reverses EncryptTransactionLog. decryptor is any value
+// with a DecryptVector(CT, int) ([]float64, error) method (such as
+// ckks.ClientCrypto) and ciphertext is its output. It returns the log, with
+// IsNoisy set if the values were close to unreadable. It fails with
+// ErrMagicNumberMismatch if the ciphertext is not a transaction log,
+// ErrUnexpectedEndOfVector if a length field points past the end, ErrTooNoisy
+// if a slot is beyond MaxNoiseTolerance, or the decryptor's own error.
 func DecryptTransactionLog[CT any](decryptor decryptor[CT], ciphertext CT) (TransactionLog, error) {
 	seedValues, err := decryptor.DecryptVector(ciphertext, 2)
 	if err != nil {

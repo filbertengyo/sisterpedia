@@ -8,12 +8,16 @@ import (
 	"github.com/tuneinsight/lattigo/v6/schemes/ckks"
 )
 
+// ServerCrypto encrypts with a PublicKeyset and builds Evaluators. It cannot
+// decrypt. Create one with PublicKeyset.NewServerCrypto.
 type ServerCrypto struct {
 	pks       PublicKeyset
 	encoder   ckks.Encoder
 	encryptor rlwe.Encryptor
 }
 
+// NewServerCrypto returns a ServerCrypto that encrypts under pks. The error
+// is always nil.
 func (pks PublicKeyset) NewServerCrypto() (ServerCrypto, error) {
 	encoder := *ckks.NewEncoder(pks.Profile().params)
 	encryptor := *ckks.NewEncryptor(pks.Profile().params, &pks.pk.value)
@@ -25,24 +29,34 @@ func (pks PublicKeyset) NewServerCrypto() (ServerCrypto, error) {
 	}, nil
 }
 
+// PublicKeyset returns the keys this ServerCrypto encrypts with.
 func (sc ServerCrypto) PublicKeyset() PublicKeyset {
 	return sc.pks
 }
 
+// EncryptScalar encrypts value into slot 0 of a fresh ciphertext at the
+// profile's top level. Errors wrap ErrEncryption.
 func (sc ServerCrypto) EncryptScalar(value float64) (Ciphertext, error) {
 	level := sc.PublicKeyset().Profile().params.MaxLevel()
 	return sc.EncryptScalarAt(value, level)
 }
 
+// EncryptVector encrypts values (at most Profile.Slots() of them) into a fresh
+// ciphertext at the profile's top level. Unused slots hold 0. Too many values
+// returns ErrInvalidArgument; other errors wrap ErrEncryption.
 func (sc ServerCrypto) EncryptVector(values []float64) (Ciphertext, error) {
 	level := sc.PublicKeyset().Profile().params.MaxLevel()
 	return sc.EncryptVectorAt(values, level)
 }
 
+// EncryptScalarAt is EncryptScalar at the given level
+// (0 <= level <= MaxLevel(), otherwise ErrInvalidArgument).
 func (sc ServerCrypto) EncryptScalarAt(value float64, level int) (Ciphertext, error) {
 	return sc.EncryptVectorAt([]float64{value}, level)
 }
 
+// EncryptVectorAt is EncryptVector at the given level
+// (0 <= level <= MaxLevel(), otherwise ErrInvalidArgument).
 func (sc ServerCrypto) EncryptVectorAt(values []float64, level int) (Ciphertext, error) {
 	params := sc.PublicKeyset().Profile().params
 	if len(values) > params.MaxSlots() {
@@ -70,6 +84,8 @@ func (sc ServerCrypto) EncryptVectorAt(values []float64, level int) (Ciphertext,
 	}, nil
 }
 
+// Verify reports whether ciphertext was made with this ServerCrypto's profile.
+// It returns nil, or an error wrapping ErrInvalidCiphertext.
 func (sc ServerCrypto) Verify(ciphertext Ciphertext) error {
 	if ciphertext.Profile().Name() != sc.PublicKeyset().Profile().Name() {
 		return util.NewEmbeddedError("ciphertext profile does not match keyset profile", ErrInvalidCiphertext)

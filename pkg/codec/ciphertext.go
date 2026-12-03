@@ -7,6 +7,9 @@ import (
 	"github.com/filbertengyo/sisterpedia/pkg/ckks"
 )
 
+// CiphertextToB64 encodes a ciphertext as standard Base64 (RFC 4648, padded) of
+// ckks.Ciphertext.MarshalBinary. Decode it with CiphertextFromB64. Errors are those of
+// MarshalBinary.
 func CiphertextToB64(ciphertext ckks.Ciphertext) (string, error) {
 	data, err := ciphertext.MarshalBinary()
 	if err != nil {
@@ -17,6 +20,9 @@ func CiphertextToB64(ciphertext ckks.Ciphertext) (string, error) {
 	return b64, nil
 }
 
+// CiphertextFromB64 decodes the output of CiphertextToB64. The result is unmarshaled and checked with Validate.
+// Any failure, including invalid Base64 or a panic inside the library,
+// returns an error wrapping ErrInvalidPayload.
 func CiphertextFromB64(b64 string) (ciphertext ckks.Ciphertext, err error) {
 	defer func() {
 		if r := recover(); r != nil {
@@ -43,11 +49,15 @@ func CiphertextFromB64(b64 string) (ciphertext ckks.Ciphertext, err error) {
 	return ciphertext, nil
 }
 
+// CiphertextToJSON encodes a ciphertext as the JSON text of ckks.Ciphertext.MarshalJSON.
+// Decode it with CiphertextFromJSON.
 func CiphertextToJSON(ciphertext ckks.Ciphertext) (string, error) {
 	raw, err := ciphertext.MarshalJSON()
 	return string(raw), err
 }
 
+// CiphertextFromJSON decodes the output of CiphertextToJSON. The result is unmarshaled and checked with Validate.
+// Any failure returns an error wrapping ErrInvalidPayload.
 func CiphertextFromJSON(json string) (ciphertext ckks.Ciphertext, err error) {
 	defer func() {
 		if r := recover(); r != nil {

@@ -12,6 +12,11 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// Profile is a named set of CKKS parameters loaded from config/profiles.yaml
+// (currently "p1" and "p2"). Every key and ciphertext is bound to the profile
+// it was made with, and objects of different profiles cannot be mixed.
+//
+// Obtain one with GetProfile or Profiles; the zero value is not usable.
 type Profile struct {
 	name            string
 	logN            int
@@ -21,38 +26,54 @@ type Profile struct {
 	params          ckks.Parameters
 }
 
+// Name returns the profile's name, e.g. "p1".
 func (p Profile) Name() string {
 	return p.name
 }
 
+// LogN returns log2 of the ring degree N (13 for p1, 14 for p2).
 func (p Profile) LogN() int {
 	return p.logN
 }
 
+// LogQ returns the bit sizes of the ciphertext moduli q0..qL, one per level.
+// The returned slice is a copy.
 func (p Profile) LogQ() []int {
 	return slices.Clone(p.logQ)
 }
 
+// LogP returns the bit sizes of the auxiliary key-switching moduli.
+// The returned slice is a copy.
 func (p Profile) LogP() []int {
 	return slices.Clone(p.logP)
 }
 
+// LogDefaultScale returns log2 of the scale fresh ciphertexts are encoded with
+// (40, i.e. 2^40, for both built-in profiles).
 func (p Profile) LogDefaultScale() int {
 	return p.logDefaultScale
 }
 
+// MaxLevel returns the level of a fresh ciphertext, which is also the number
+// of multiplications (each followed by a rescale) it can go through.
 func (p Profile) MaxLevel() int {
 	return p.params.MaxLevel()
 }
 
+// Slots returns the number of values one ciphertext can hold (N/2).
 func (p Profile) Slots() int {
 	return p.params.MaxSlots()
 }
 
+// MarshalBinary implements encoding.BinaryMarshaler. The output is the
+// profile's name as bytes; it never fails.
 func (p Profile) MarshalBinary() ([]byte, error) {
 	return []byte(p.Name()), nil
 }
 
+// UnmarshalBinary implements encoding.BinaryUnmarshaler. data is a profile
+// name as produced by MarshalBinary. It returns an error wrapping
+// ErrInvalidProfile if no profile has that name.
 func (p *Profile) UnmarshalBinary(data []byte) error {
 	name := string(data)
 	profile, err := GetProfile(name)
@@ -70,10 +91,14 @@ func (p *Profile) UnmarshalBinary(data []byte) error {
 	return nil
 }
 
+// MarshalJSON implements json.Marshaler. The output is the profile's name as
+// a JSON string, e.g. "p1".
 func (p Profile) MarshalJSON() ([]byte, error) {
 	return json.Marshal(p.Name())
 }
 
+// UnmarshalJSON implements json.Unmarshaler. data must be a JSON string
+// naming a known profile; otherwise the error wraps ErrInvalidProfile.
 func (p *Profile) UnmarshalJSON(data []byte) error {
 	var name string
 	err := json.Unmarshal(data, &name)
@@ -140,6 +165,8 @@ func init() {
 	}
 }
 
+// GetProfile returns the profile called name (e.g. "p1"). It returns an
+// error wrapping ErrInvalidProfile if no such profile is configured.
 func GetProfile(name string) (Profile, error) {
 	profile, ok := profiles[name]
 
@@ -151,6 +178,7 @@ func GetProfile(name string) (Profile, error) {
 	return profile, nil
 }
 
+// Profiles returns every configured profile, sorted by name.
 func Profiles() []Profile {
 	result := make([]Profile, 0, len(profiles))
 	for _, profile := range profiles {

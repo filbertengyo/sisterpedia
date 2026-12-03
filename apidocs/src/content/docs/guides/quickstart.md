@@ -1,0 +1,178 @@
+---
+title: Quickstart
+description: Activate an account, top up, buy and read the history from Go.
+---
+
+This program runs the whole protocol against a local server using the public
+Go packages. Everything sensitive is encrypted on the client; the server only
+ever sees ciphertexts.
+
+## 1. Start the server
+
+```sh
+make run-server        # listens on :8000, stores data in server_data/
+```
+
+## 2. Run the client
+
+Save the program below inside the repository (for example as
+`cmd/quickstart/main.go`) and run it with `go run ./cmd/quickstart`.
+
+```go title="cmd/quickstart/main.go"
+package main
+
+import (
+	"bytes"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"log"
+	"math"
+	"net/http"
+
+	"github.com/filbertengyo/sisterpedia/pkg/ckks"
+	"github.com/filbertengyo/sisterpedia/pkg/codec"
+)
+
+const server = "http://localhost:8000"
+
+// call sends body (if any) as JSON and decodes the JSON response into out.
+func call(method, path string, body, out any) {
+	var buf bytes.Buffer
+	if body != nil {
+		if err := json.NewEncoder(&buf).Encode(body); err != nil {
+			log.Fatal(err)
+		}
+	}
+	req, _ := http.NewRequest(method, server+path, &buf)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		var e struct{ Error, Detail string }
+		_ = json.NewDecoder(resp.Body).Decode(&e)
+		log.Fatalf("%s %s: %d %s: %s", method, path, resp.StatusCode, e.Error, e.Detail)
+	}
+	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// enc encrypts values and returns the Base64 form used by enc_* fields.
+func enc(client ckks.ClientCrypto, values ...float64) string {
+	ct, err := client.EncryptVector(values)
+	if err != nil {
+		log.Fatal(err)
+	}
+	b64, err := codec.CiphertextToB64(ct)
+	if err != nil {
+		log.Fatal(err)
+	}
+	return b64
+}
+
+// dec decrypts the first n slots of an enc_* field.
+func dec(client ckks.ClientCrypto, b64 string, n int) []float64 {
+	ct, err := codec.CiphertextFromB64(b64)
+	if err != nil {
+		log.Fatal(err)
+	}
+	values, err := client.DecryptVector(ct, n)
+	if err != nil {
+		log.Fatal(err)
+	}
+	return values
+}
+
+func main() {
+	// 1. Generate keys. The Keyset (secret key included) stays here.
+	profile, _ := ckks.GetProfile("p1")
+	keys, _ := profile.GenKeys()
+	client, _ := keys.NewClientCrypto()
+
+	// 2. Activate the account with the public keys and Enc(0).
+	pk, rlk, _ := keys.ExportPublic().Parts()
+	var activated struct{ Status string }
+	call("POST", "/accounts", map[string]string{
+		"user_id":     "vanessa",
+		"profile":     profile.Name(),
+		"public_key":  base64.StdEncoding.EncodeToString(pk),
+		"relin_key":   base64.StdEncoding.EncodeToString(rlk),
+		"enc_balance": enc(client, 0),
+	}, &activated)
+	fmt.Println("activate:", activated.Status)
+
+	// 3. Top up 50 000.
+	var balance struct {
+		EncBalance string `json:"enc_balance"`
+	}
+	call("POST", "/accounts/vanessa/topup", map[string]string{"enc_amount": enc(client, 50000)}, &balance)
+	fmt.Printf("balance after top-up: %.2f\n", dec(client, balance.EncBalance, 1)[0])
+
+	// 4. Buy 2 x P001 (numeric_id 1) with COMBO (numeric_id 3).
+	var purchase struct {
+		TransactionID string `json:"transaction_id"`
+		EncTotal      string `json:"enc_total"`
+		EncBalance    string `json:"enc_balance"`
+	}
+	call("POST", "/accounts/vanessa/transactions", map[string]string{
+		"product_id":    "P001",
+		"discount_code": "COMBO",
+		"enc_quantity":  enc(client, 2),
+		"enc_metadata":  enc(client, 1, 2, 3),
+	}, &purchase)
+	fmt.Printf("total: %.2f, balance: %.2f\n",
+		dec(client, purchase.EncTotal, 1)[0], dec(client, purchase.EncBalance, 1)[0])
+
+	// 5. Read the history back.
+	var history struct {
+		Transactions []struct {
+			EncMetadata string `json:"enc_metadata"`
+			CreatedAt   string `json:"created_at"`
+		} `json:"transactions"`
+	}
+	call("GET", "/accounts/vanessa/transactions", nil, &history)
+	for _, t := range history.Transactions {
+		m := dec(client, t.EncMetadata, 3)
+		fmt.Printf("product %v, quantity %v, discount %v\n",
+			math.Round(m[0]), math.Round(m[1]), math.Round(m[2]))
+	}
+}
+```
+
+Expected output:
+
+```text
+activate: activated
+balance after top-up: 50000.00
+total: 22000.00, balance: 28000.00
+product 1, quantity 2, discount 3
+```
+
+The total is `12500 × 2 × (1 − 0.1) − 500 = 22000`: product `P001` costs
+12 500, and `COMBO` takes 10 % off and then 500. Running it a second time fails
+with `409 account_exists`. Use another `user_id` or delete `server_data/`.
+
+## What happened
+
+| Step | Endpoint | Sent encrypted | Returned encrypted |
+|---|---|---|---|
+| Activate | [`POST /accounts`](../../api/operations/activate/) | starting balance | balance |
+| Top up | [`POST /accounts/{user_id}/topup`](../../api/operations/topup/) | amount | new balance |
+| Buy | [`POST /accounts/{user_id}/transactions`](../../api/operations/transact/) | quantity, metadata | bill, new balance |
+| History | [`GET /accounts/{user_id}/transactions`](../../api/operations/listtransactions/) | – | metadata and bill per entry |
+
+The product ID and discount code are sent in plaintext because the server
+needs them to look up prices. Everything else is encrypted.
+
+## Helpers used
+
+- [`ckks.Profile.GenKeys`](../../go/pkg/ckks/#Profile.GenKeys) creates the key set.
+- [`ckks.PublicKeyset.Parts`](../../go/pkg/ckks/#PublicKeyset.Parts) gives the raw `public_key` and `relin_key`.
+- [`ckks.ServerCrypto.EncryptVector`](../../go/pkg/ckks/#ServerCrypto.EncryptVector) and
+  [`codec.CiphertextToB64`](../../go/pkg/codec/#CiphertextToB64) produce `enc_*` values.
+- [`codec.CiphertextFromB64`](../../go/pkg/codec/#CiphertextFromB64) and
+  [`ckks.ClientCrypto.DecryptVector`](../../go/pkg/ckks/#ClientCrypto.DecryptVector) read them back.

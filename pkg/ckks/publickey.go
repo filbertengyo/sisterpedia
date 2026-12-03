@@ -9,6 +9,7 @@ import (
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
 )
 
+// PublicKey is the CKKS encryption key of one profile.
 type PublicKey struct {
 	profile Profile
 	value   rlwe.PublicKey
@@ -19,10 +20,13 @@ type serializedPublicKey struct {
 	PublicKey []byte  `json:"publicKey"`
 }
 
+// Profile returns the profile the key belongs to.
 func (pk PublicKey) Profile() Profile {
 	return pk.profile
 }
 
+// Validate checks that the key is well formed for its profile. It returns nil
+// or an error wrapping ErrInvalidPublicKey.
 func (pk PublicKey) Validate() error {
 	params := pk.Profile().params
 	key := pk.value
@@ -41,6 +45,8 @@ func (pk PublicKey) Validate() error {
 	return nil
 }
 
+// MarshalBinary implements encoding.BinaryMarshaler. The output is a gob
+// envelope holding the profile name and the key. Errors wrap ErrSerialization.
 func (pk PublicKey) MarshalBinary() ([]byte, error) {
 	publicKey, err := pk.value.MarshalBinary()
 	if err != nil {
@@ -63,6 +69,8 @@ func (pk PublicKey) MarshalBinary() ([]byte, error) {
 	return buffer.Bytes(), nil
 }
 
+// UnmarshalBinary implements encoding.BinaryUnmarshaler for the output of
+// MarshalBinary. Malformed input returns an error wrapping ErrInvalidPublicKey.
 func (pk *PublicKey) UnmarshalBinary(data []byte) error {
 	buffer := bytes.NewBuffer(data)
 	decoder := gob.NewDecoder(buffer)
@@ -82,6 +90,8 @@ func (pk *PublicKey) UnmarshalBinary(data []byte) error {
 	return nil
 }
 
+// MarshalJSON implements json.Marshaler. The output is
+// {"profile": name, "publicKey": base64}. Errors wrap ErrSerialization.
 func (pk PublicKey) MarshalJSON() ([]byte, error) {
 	publicKey, err := pk.value.MarshalBinary()
 	if err != nil {
@@ -101,6 +111,8 @@ func (pk PublicKey) MarshalJSON() ([]byte, error) {
 	return data, nil
 }
 
+// UnmarshalJSON implements json.Unmarshaler for the output of MarshalJSON.
+// Malformed input returns an error wrapping ErrInvalidPublicKey.
 func (pk *PublicKey) UnmarshalJSON(data []byte) error {
 	var payload serializedPublicKey
 	err := json.Unmarshal(data, &payload)

@@ -1,5 +1,5 @@
 # Build, test and benchmark targets. Windows equivalents: scripts/*.ps1.
-.PHONY: build test test-wasm lint wasm run-server web-dev up down test-e2e test-web test-ui test-all bench bench-report
+.PHONY: build test test-wasm lint wasm run-server web-dev up down test-e2e test-web test-ui test-all bench bench-report apidocs apidocs-dev
 
 GO ?= go
 # The race detector needs cgo (a C compiler). Enable it only when gcc is present;
@@ -62,3 +62,11 @@ bench: wasm
 
 bench-report:
 	$(GO) run ./cmd/bench -report
+
+# API documentation site (apidocs/): REST reference from docs/openapi.yaml, Go
+# reference for ./pkg/... (doc2go) and guides. Output: apidocs/dist.
+apidocs:
+	cd apidocs && npm ci && npm run build
+
+apidocs-dev:
+	cd apidocs && npm install && npm run dev

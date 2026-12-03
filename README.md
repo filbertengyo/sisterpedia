@@ -55,9 +55,14 @@ make web-dev  # builds the wasm bundle, then next dev
 | `deploy/` | Dockerfiles |
 | `tests/`, `bench/` | end-to-end tests, benchmarks, results |
 | `docs/` | API contracts, parameters, conventions |
+| `apidocs/` | hosted documentation site (Astro Starlight): REST and Go reference, guides |
 | `report/` | report figures |
 
 ## Documentation
+Hosted reference (GitHub Pages, built by `.github/workflows/apidocs.yml`; locally `make apidocs-dev`):
+the REST API from [`docs/openapi.yaml`](docs/openapi.yaml) and the Go packages in `pkg/`, every
+endpoint and exported function with an example.
+
 - [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) - server REST API
 - [`docs/CRYPTO_BRIDGE.md`](docs/CRYPTO_BRIDGE.md) - browser crypto bridge (WASM), shop module and keystore
 - [`docs/PARAMS.md`](docs/PARAMS.md) - CKKS parameter profiles

@@ -7,11 +7,23 @@ import (
 	"github.com/tuneinsight/lattigo/v6/schemes/ckks"
 )
 
+// Evaluator computes on ciphertexts without decrypting them. Every method
+// returns a new ciphertext and leaves its inputs unchanged. Inputs must be of
+// the evaluator's profile, otherwise the error wraps ErrInvalidCiphertext.
+//
+// The Full variants take two ciphertexts, the Partial variants a ciphertext and
+// a plain vector applied slot by slot, and the Single variants a ciphertext and
+// a plain constant applied to slot 0 only (the same as a Partial call with a
+// one-element vector). Multiplications rescale their result,
+// which costs one level; at level 0 they fail with ErrExhausted.
+//
+// Create one with ServerCrypto.NewEvaluator.
 type Evaluator struct {
 	sc        ServerCrypto
 	evaluator ckks.Evaluator
 }
 
+// NewEvaluator returns an Evaluator that uses sc's relinearization key.
 func (sc ServerCrypto) NewEvaluator() Evaluator {
 	params := sc.PublicKeyset().Profile().params
 	evks := rlwe.NewMemEvaluationKeySet(&sc.pks.rlk.value)
@@ -23,10 +35,13 @@ func (sc ServerCrypto) NewEvaluator() Evaluator {
 	}
 }
 
+// ServerCrypto returns the ServerCrypto this Evaluator was made from.
 func (e Evaluator) ServerCrypto() ServerCrypto {
 	return e.sc
 }
 
+// AddFull returns Enc(a + b). If the levels differ, the higher input is first
+// brought down to the lower one, which is also the result's level.
 func (e Evaluator) AddFull(a Ciphertext, b Ciphertext) (Ciphertext, error) {
 	c1, c2, err := e.fullTransform(a, b)
 	if err != nil {
@@ -41,6 +56,9 @@ func (e Evaluator) AddFull(a Ciphertext, b Ciphertext) (Ciphertext, error) {
 	return e.encode(*ciphertext), nil
 }
 
+// AddPartial returns Enc(a[i] + b[i]) for each slot i. b may be shorter than
+// the slot count (missing entries count as 0) but not longer
+// (ErrInvalidArgument). The level is unchanged.
 func (e Evaluator) AddPartial(a Ciphertext, b []float64) (Ciphertext, error) {
 	c, _, err := e.partialTransform(a, b)
 	if err != nil {
@@ -55,6 +73,8 @@ func (e Evaluator) AddPartial(a Ciphertext, b []float64) (Ciphertext, error) {
 	return e.encode(*ciphertext), nil
 }
 
+// AddSingle returns a with the constant b added to slot 0; the other slots are
+// unchanged. The level is unchanged.
 func (e Evaluator) AddSingle(a Ciphertext, b float64) (Ciphertext, error) {
 	c, _, err := e.singleTransform(a, b)
 	if err != nil {
@@ -69,6 +89,7 @@ func (e Evaluator) AddSingle(a Ciphertext, b float64) (Ciphertext, error) {
 	return e.encode(*ciphertext), nil
 }
 
+// SubFull returns Enc(a - b). Levels are aligned as in AddFull.
 func (e Evaluator) SubFull(a Ciphertext, b Ciphertext) (Ciphertext, error) {
 	c1, c2, err := e.fullTransform(a, b)
 	if err != nil {
@@ -83,6 +104,8 @@ func (e Evaluator) SubFull(a Ciphertext, b Ciphertext) (Ciphertext, error) {
 	return e.encode(*ciphertext), nil
 }
 
+// SubPartial returns Enc(a[i] - b[i]) for each slot i. Length rules are as in
+// AddPartial. The level is unchanged.
 func (e Evaluator) SubPartial(a Ciphertext, b []float64) (Ciphertext, error) {
 	c, _, err := e.partialTransform(a, b)
 	if err != nil {
@@ -97,6 +120,8 @@ func (e Evaluator) SubPartial(a Ciphertext, b []float64) (Ciphertext, error) {
 	return e.encode(*ciphertext), nil
 }
 
+// SubSingle returns a with the constant b subtracted from slot 0; the other
+// slots are unchanged. The level is unchanged.
 func (e Evaluator) SubSingle(a Ciphertext, b float64) (Ciphertext, error) {
 	c, _, err := e.singleTransform(a, b)
 	if err != nil {
@@ -111,6 +136,8 @@ func (e Evaluator) SubSingle(a Ciphertext, b float64) (Ciphertext, error) {
 	return e.encode(*ciphertext), nil
 }
 
+// MulFull returns Enc(a * b), relinearized and rescaled. Levels are aligned as
+// in AddFull, and the result is one level lower than that.
 func (e Evaluator) MulFull(a Ciphertext, b Ciphertext) (Ciphertext, error) {
 	c1, c2, err := e.fullTransform(a, b)
 	if err != nil {
@@ -130,6 +157,8 @@ func (e Evaluator) MulFull(a Ciphertext, b Ciphertext) (Ciphertext, error) {
 	return e.encode(*ciphertext), nil
 }
 
+// MulPartial returns Enc(a[i] * b[i]) for each slot i, rescaled (one level
+// lower than a). Length rules are as in AddPartial.
 func (e Evaluator) MulPartial(a Ciphertext, b []float64) (Ciphertext, error) {
 	c, _, err := e.partialTransform(a, b)
 	if err != nil {
@@ -149,6 +178,9 @@ func (e Evaluator) MulPartial(a Ciphertext, b []float64) (Ciphertext, error) {
 	return e.encode(*ciphertext), nil
 }
 
+// MulSingle returns a with slot 0 multiplied by the constant b, rescaled (one
+// level lower than a). The other slots are multiplied by 0. Use MulPartial to
+// scale several slots.
 func (e Evaluator) MulSingle(a Ciphertext, b float64) (Ciphertext, error) {
 	c, _, err := e.singleTransform(a, b)
 	if err != nil {

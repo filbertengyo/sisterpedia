@@ -1,0 +1,22 @@
+{
+  "name": "sisterpedia-apidocs",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare-content": "node scripts/prepare.mjs",
+    "dev": "npm run prepare-content && astro dev",
+    "build": "npm run prepare-content && astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/markdown-satteri": "0.4.10",
+    "@astrojs/starlight": "0.43.2",
+    "astro": "7.4.14",
+    "sharp": "0.35.6",
+    "starlight-openapi": "0.27.1"
+  },
+  "overrides": {
+    "form-data": "4.0.6"
+  }
+}

@@ -1,0 +1,19 @@
+/*
+ * Light-mode fix for starlight-openapi's nested blocks.
+ */
+
+:root[data-theme='light'] main .sl-openapi-section-panel {
+  background-color: var(--sl-color-gray-7);
+  border-color: var(--sl-color-gray-6);
+}
+
+:root[data-theme='light'] main .sl-openapi-content-picker-select select,
+:root[data-theme='light'] main .sl-openapi-content-picker-select-value {
+  background-color: var(--sl-color-bg);
+  border-color: var(--sl-color-gray-5);
+}
+
+:root[data-theme='light'] main .sl-openapi-example div.expressive-code .frame pre {
+  background-color: var(--sl-color-bg);
+  border-color: var(--sl-color-gray-5);
+}
