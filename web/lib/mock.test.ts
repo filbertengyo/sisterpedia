@@ -33,4 +33,31 @@ describe("mock shop", () => {
     expect(t.negative).toBe(true);
     expect(t.warnings).toContain("insufficient_balance");
   });
+
+  it("supports audit mode per user, with the same engine as the real shop", async () => {
+    const shop = createMockShop();
+    await shop.audit.activate("alice", { balance: 0 });
+    await shop.activate("alice", "p1");
+    await shop.topup("alice", 100000);
+    await shop.transact("alice", "P001", 2, "COMBO");
+    await shop.getBalance("alice");
+    await shop.getHistory("alice");
+    const r = (await shop.audit.report("alice"))!;
+    expect(r.balance).toBe("78000");
+    expect(r.failures).toBe(0);
+    expect(r.checks.length).toBeGreaterThan(5);
+
+    await shop.activate("bob", "p1");
+    await shop.topup("bob", 500);
+    await shop.transact("bob", "P005", 1, "NONE");
+    const started = await shop.audit.activate("bob");
+    expect(started).toMatchObject({ origin: "decrypted", balance: "-4500" });
+    await shop.getHistory("bob");
+    expect((await shop.audit.report("bob"))!.failures).toBe(0);
+
+    await shop.audit.deactivate("alice");
+    expect(await shop.audit.report("alice")).toBeNull();
+    await shop.deleteLocalKeys("bob");
+    expect(await shop.audit.isActive("bob")).toBe(false);
+  }, 20_000);
 });
