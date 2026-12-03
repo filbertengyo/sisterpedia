@@ -38,6 +38,7 @@ make test-e2e   # U01-U12 + transaction chains against the real server (writes t
 make test-web   # vitest, including the real WASM bridge
 make run-server
 make web-dev  # builds the wasm bundle, then next dev
+make apidocs-dev  # API reference site on http://localhost:4321
 ```
 
 ## Repository layout
@@ -59,10 +60,26 @@ make web-dev  # builds the wasm bundle, then next dev
 | `report/` | report figures |
 
 ## Documentation
-Hosted reference (GitHub Pages, built by `.github/workflows/apidocs.yml`; locally `make apidocs-dev`):
-the REST API from [`docs/openapi.yaml`](docs/openapi.yaml) and the Go packages in `pkg/`, every
-endpoint and exported function with an example.
 
+### API reference
+**https://filbertengyo.github.io/sisterpedia/** (GitHub Pages; built from `main`)
+
+| Section | Contents | Source |
+|---|---|---|
+| [REST API](https://filbertengyo.github.io/sisterpedia/api/) | every endpoint: fields, request and response examples, error codes | [`docs/openapi.yaml`](docs/openapi.yaml) |
+| [Go packages](https://filbertengyo.github.io/sisterpedia/go-packages/) | `ckks`, `codec`, `contract`, `monoclock`, `util`; every exported function with a runnable example | doc comments and `Example` tests in `pkg/` |
+| [Quickstart](https://filbertengyo.github.io/sisterpedia/guides/quickstart/) | one Go program: activate, top up, buy, read the history | `apidocs/src/content/docs/` |
+
+Run it locally (needs Go and Node 24):
+```bash
+make apidocs-dev   # http://localhost:4321, reloads on edits to docs/openapi.yaml and the guides
+make apidocs       # static build in apidocs/dist
+```
+Changes to Go doc comments or examples show up after restarting the dev server. The examples are
+checked by `make test`, so a wrong `// Output:` fails CI. The site is deployed by
+`.github/workflows/apidocs.yml` on every push to `main` that touches `docs/`, `pkg/`, `config/` or `apidocs/`.
+
+### Design documents
 - [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) - server REST API
 - [`docs/CRYPTO_BRIDGE.md`](docs/CRYPTO_BRIDGE.md) - browser crypto bridge (WASM), shop module and keystore
 - [`docs/PARAMS.md`](docs/PARAMS.md) - CKKS parameter profiles
