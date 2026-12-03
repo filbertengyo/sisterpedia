@@ -201,5 +201,13 @@ export function createShop(options: ShopOptions): Shop {
       if (b64 === undefined) throw new core.ShopError("invalid_input", "ciphertext is no longer available");
       return b64;
     },
+
+    // The core shop reports every operation to the audit, whichever layer calls it.
+    audit: {
+      activate: (userId, options) => core.audit.activate(userId, options),
+      deactivate: (userId) => core.audit.deactivate(userId),
+      isActive: (userId) => core.audit.isActive(userId),
+      report: (userId) => core.audit.report(userId),
+    },
   };
 }

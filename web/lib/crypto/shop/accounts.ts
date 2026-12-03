@@ -1,5 +1,6 @@
 import { ShopError, assertUserId } from "../protocol";
 import { rpc } from "./rpc";
+import { emitOperation } from "./operations";
 import { server, userPath } from "./server";
 import type { ActivateResult, BalanceView } from "./types";
 import { assertAmount } from "./validate";
@@ -26,10 +27,13 @@ export async function activate(userId: string, profile: string): Promise<Activat
     throw err;
   }
 
+  const view = await balanceView(userId, encBalance);
+  await emitOperation({ op: "activate", userId, profile: artifacts.profile, balanceRaw: view.balance_raw });
+
   return {
     status: "activated",
     profile: artifacts.profile,
-    ...(await balanceView(userId, encBalance)),
+    ...view,
     artifact_bytes: {
       public_key: b64Bytes(artifacts.public_key),
       relin_key: b64Bytes(artifacts.relin_key),
@@ -40,7 +44,9 @@ export async function activate(userId: string, profile: string): Promise<Activat
 export async function getBalance(userId: string): Promise<BalanceView> {
   assertUserId(userId);
   const res = await server<{ user_id: string; enc_balance: string }>(userPath(userId, "/balance"));
-  return balanceView(userId, res.enc_balance);
+  const view = await balanceView(userId, res.enc_balance);
+  await emitOperation({ op: "balance", userId, balanceRaw: view.balance_raw });
+  return view;
 }
 
 export async function topup(userId: string, amount: number): Promise<BalanceView> {
@@ -52,5 +58,7 @@ export async function topup(userId: string, amount: number): Promise<BalanceView
   const res = await server<{ user_id: string; enc_balance: string }>(userPath(userId, "/topup"), {
     enc_amount: encAmount,
   });
-  return balanceView(userId, res.enc_balance);
+  const view = await balanceView(userId, res.enc_balance);
+  await emitOperation({ op: "topup", userId, amount, balanceRaw: view.balance_raw });
+  return view;
 }

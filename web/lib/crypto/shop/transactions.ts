@@ -1,6 +1,7 @@
 import { ShopError, assertUserId } from "../protocol";
 import { getCatalog } from "./catalog";
 import { MAX_VALUE } from "./config";
+import { emitOperation } from "./operations";
 import { rpc } from "./rpc";
 import { server, userPath } from "./server";
 import type { HistoryItem, TransactInput, TransactResult } from "./types";
@@ -26,7 +27,8 @@ export async function transact(input: TransactInput): Promise<TransactResult> {
   const catalog = await getCatalog();
   const product = catalog.products.find((p) => p.product_id === productId);
   if (!product) throw new ShopError("product_not_found", `unknown product ${productId}`);
-  if (discountCode !== undefined && !catalog.discounts.some((d) => d.code === discountCode)) {
+  const discount = catalog.discounts.find((d) => d.code === (discountCode ?? "NONE"));
+  if (discountCode !== undefined && !discount) {
     throw new ShopError("discount_not_found", `unknown discount ${discountCode}`);
   }
   if (product.base_price * quantity > MAX_VALUE) {
@@ -52,6 +54,18 @@ export async function transact(input: TransactInput): Promise<TransactResult> {
 
   const totalRaw = await rpc("decryptScalar", userId, res.enc_total);
   const balance = await balanceView(userId, res.enc_balance);
+  await emitOperation({
+    op: "transact",
+    userId,
+    transactionId: res.transaction_id,
+    productId,
+    quantity,
+    basePrice: product.base_price,
+    // No code means NONE on the server.
+    discount: discount ?? { code: "NONE", percent: 0, fixed: 0 },
+    totalRaw,
+    balanceRaw: balance.balance_raw,
+  });
 
   return {
     ...balance,
@@ -103,5 +117,17 @@ export async function getHistory(userId: string): Promise<HistoryItem[]> {
     });
   }
 
+  await emitOperation({
+    op: "history",
+    userId,
+    items: items.map((it) => ({
+      transactionId: it.transaction_id,
+      createdAt: it.created_at,
+      productId: it.product_id,
+      quantity: it.quantity,
+      discountCode: it.discount_code,
+      totalRaw: it.total_raw,
+    })),
+  });
   return items;
 }

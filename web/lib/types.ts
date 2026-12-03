@@ -1,6 +1,10 @@
 // Types shared by the GUI, the shop module (worker) and the mock.
 // See docs/CRYPTO_BRIDGE.md section 2.
 
+import type { AuditReport } from "./crypto/shop/audit/engine";
+
+export type { AuditCheck, AuditReport, LedgerTransaction } from "./crypto/shop/audit/engine";
+
 /** Display form of a ciphertext: Base64 preview, binary size and a handle to copy it in full. */
 export interface CipherView {
   preview: string; // first 60 Base64 characters + "..." (starts with the library metadata header)
@@ -148,6 +152,18 @@ export interface Shop {
   importKeys(userId: string, file: Blob): Promise<ImportResult>;
   deleteLocalKeys(userId: string): Promise<void>;
   getCiphertext(ref: string): Promise<string>;
+  audit: ShopAudit;
+}
+
+/**
+ * Audit mode keeps an exact, noise-free reference of a user's balance and bills
+ * in this browser and checks every decrypted value against it.
+ */
+export interface ShopAudit {
+  activate(userId: string, options?: { balance?: number }): Promise<AuditReport>;
+  deactivate(userId: string): Promise<void>;
+  isActive(userId: string): Promise<boolean>;
+  report(userId: string): Promise<AuditReport | null>;
 }
 
 export const SHOP_ERROR_CODES = [

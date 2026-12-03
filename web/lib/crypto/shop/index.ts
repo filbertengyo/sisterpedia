@@ -8,3 +8,6 @@ export { transact, getHistory } from "./transactions";
 export { exportKeys, importKeys, deleteLocalKeys } from "./keys";
 export { onExchange, type Exchange } from "./server";
 export { onRpc, type RpcCall } from "./rpc";
+export { onOperation, type Operation } from "./operations";
+export * as audit from "./audit";
+export type { AuditCheck, AuditReport, Ledger, LedgerTransaction } from "./audit";

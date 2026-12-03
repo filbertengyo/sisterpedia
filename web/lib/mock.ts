@@ -1,6 +1,8 @@
 // Mock shop (NEXT_PUBLIC_MOCK=1): same interface as the real shop module but
 // with fake ciphertext previews and in-memory state, so the GUI can be
 // developed and demoed without the server or the WASM bundle. No crypto.
+import { apply as auditApply, newLedger, toReport, type Ledger } from "./crypto/shop/audit/engine";
+import type { Operation } from "./crypto/shop/operations";
 import { round2 } from "./format";
 import {
   ShopError,
@@ -62,6 +64,12 @@ export function createMockShop(): Shop {
   const local = new Map<string, LocalUser>();
   const server = new Map<string, MockAccount>();
   const cts = new Map<string, string>();
+  // audit ledgers, in memory; same engine as the real shop
+  const ledgers = new Map<string, Ledger>();
+  const audited = (operation: Operation) => {
+    const ledger = ledgers.get(operation.userId);
+    if (ledger) auditApply(ledger, operation);
+  };
   let seq = 0;
 
   const delay = (ms = 120) => new Promise((r) => setTimeout(r, ms));
@@ -111,8 +119,10 @@ export function createMockShop(): Shop {
       const a: MockAccount = { profile, balance: 0, history: [] };
       server.set(userId, a);
       const big = profile === "p1";
+      const b = bv(userId, a, "/accounts", "POST");
+      audited({ op: "activate", userId, profile, balanceRaw: b.balance_raw });
       return {
-        ...bv(userId, a, "/accounts", "POST"),
+        ...b,
         status: "activated",
         profile,
         artifact_bytes: { public_key: big ? 524_350 : 1_310_830, relin_key: big ? 1_573_150 : 5_243_170 },
@@ -121,7 +131,9 @@ export function createMockShop(): Shop {
     async getBalance(userId) {
       const a = need(userId);
       await delay();
-      return bv(userId, a, `/accounts/${userId}/balance`);
+      const b = bv(userId, a, `/accounts/${userId}/balance`);
+      audited({ op: "balance", userId, balanceRaw: b.balance_raw });
+      return b;
     },
     async topup(userId, amount) {
       const a = need(userId);
@@ -131,7 +143,9 @@ export function createMockShop(): Shop {
       if (!g.ok) throw new ShopError("value_out_of_range", g.message);
       await delay();
       a.balance += amount;
-      return bv(userId, a, `/accounts/${userId}/topup`, "POST");
+      const b = bv(userId, a, `/accounts/${userId}/topup`, "POST");
+      audited({ op: "topup", userId, amount, balanceRaw: b.balance_raw });
+      return b;
     },
     async transact(userId, productId, quantity, discountCode): Promise<TransactResult> {
       const a = need(userId);
@@ -152,6 +166,17 @@ export function createMockShop(): Shop {
       const b = bv(userId, a, `/accounts/${userId}/transactions`, "POST");
       const maxL = a.profile === "p1" ? 2 : 3;
       const raw = total + noise();
+      audited({
+        op: "transact",
+        userId,
+        transactionId: id,
+        productId,
+        quantity,
+        basePrice: p.base_price,
+        discount: { code: d.code, percent: d.percent, fixed: d.fixed },
+        totalRaw: raw,
+        balanceRaw: b.balance_raw,
+      });
       return {
         ...b,
         transaction_id: id,
@@ -185,6 +210,18 @@ export function createMockShop(): Shop {
           warning: null,
         };
       });
+      audited({
+        op: "history",
+        userId,
+        items: items.map((it) => ({
+          transactionId: it.transaction_id,
+          createdAt: it.created_at,
+          productId: it.product_id,
+          quantity: it.quantity,
+          discountCode: it.discount_code,
+          totalRaw: it.total_raw,
+        })),
+      });
       return { user_id: userId, items, meta: meta(`/accounts/${userId}/transactions`) };
     },
     async exportKeys(userId) {
@@ -199,11 +236,38 @@ export function createMockShop(): Shop {
     },
     async deleteLocalKeys(userId) {
       local.delete(userId);
+      ledgers.delete(userId);
     },
     async getCiphertext(ref) {
       const v = cts.get(ref);
       if (!v) throw new ShopError("invalid_input", "ciphertext no longer cached");
       return v;
+    },
+    audit: {
+      async activate(userId, options = {}) {
+        const v = validateUserId(userId);
+        if (!v.ok) throw new ShopError("invalid_input", v.message);
+        if (ledgers.has(userId)) throw new ShopError("invalid_input", `audit mode is already on for ${userId}; deactivate it first`);
+        let ledger: Ledger;
+        if (options.balance !== undefined) {
+          ledger = newLedger(userId, { balance: options.balance });
+        } else {
+          const a = need(userId);
+          ledger = newLedger(userId, { raw: a.balance + noise(), baseline: a.history.map((h) => h.id) });
+        }
+        ledgers.set(userId, ledger);
+        return toReport(ledger);
+      },
+      async deactivate(userId) {
+        ledgers.delete(userId);
+      },
+      async isActive(userId) {
+        return ledgers.has(userId);
+      },
+      async report(userId) {
+        const ledger = ledgers.get(userId);
+        return ledger ? toReport(structuredClone(ledger)) : null;
+      },
     },
   };
 }
