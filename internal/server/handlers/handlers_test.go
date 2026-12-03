@@ -27,7 +27,13 @@ const origin = "http://localhost:3000"
 
 func newServer(t *testing.T) *httptest.Server {
 	t.Helper()
-	st, err := store.Open(filepath.Join(t.TempDir(), "shop.db"))
+	return newServerAt(t, filepath.Join(t.TempDir(), "shop.db"))
+}
+
+// newServerAt starts the API on the database at dbPath.
+func newServerAt(t *testing.T, dbPath string) *httptest.Server {
+	t.Helper()
+	st, err := store.Open(dbPath)
 	if err != nil {
 		t.Fatal(err)
 	}
