@@ -12,6 +12,9 @@ import (
 	"github.com/tuneinsight/lattigo/v6/schemes/ckks"
 )
 
+// PublicKeyset is the public half of a Keyset: the public key and the
+// relinearization key. It is what a client gives the server, which can then
+// encrypt values and evaluate on ciphertexts but never decrypt them.
 type PublicKeyset struct {
 	profile Profile
 	pk      PublicKey
@@ -24,18 +27,24 @@ type serializedPublicKeyset struct {
 	RLK     []byte  `json:"rlk"`
 }
 
+// Profile returns the profile the keys belong to.
 func (pks PublicKeyset) Profile() Profile {
 	return pks.profile
 }
 
+// PK returns the public (encryption) key.
 func (pks PublicKeyset) PK() PublicKey {
 	return pks.pk
 }
 
+// RLK returns the relinearization key used by ciphertext multiplication.
 func (pks PublicKeyset) RLK() RelinKey {
 	return pks.rlk
 }
 
+// Validate checks that both keys are well formed for the profile. It returns
+// nil, or an error wrapping ErrInvalidPublicKeyset together with the failing
+// key's error.
 func (pks PublicKeyset) Validate() error {
 	pkErr := pks.PK().Validate()
 	rlkErr := pks.RLK().Validate()
@@ -48,6 +57,9 @@ func (pks PublicKeyset) Validate() error {
 	return nil
 }
 
+// MarshalBinary implements encoding.BinaryMarshaler. The output is a gob
+// envelope holding the profile name and both keys; read it back with
+// UnmarshalBinary. Errors wrap ErrSerialization.
 func (pks PublicKeyset) MarshalBinary() ([]byte, error) {
 	payload, err := pks.toPayload()
 	if err != nil {
@@ -65,6 +77,9 @@ func (pks PublicKeyset) MarshalBinary() ([]byte, error) {
 	return buffer.Bytes(), nil
 }
 
+// UnmarshalBinary implements encoding.BinaryUnmarshaler for the output of
+// MarshalBinary. Malformed input returns an error wrapping
+// ErrInvalidPublicKeyset.
 func (pks *PublicKeyset) UnmarshalBinary(data []byte) error {
 	buffer := bytes.NewBuffer(data)
 	decoder := gob.NewDecoder(buffer)
@@ -83,6 +98,8 @@ func (pks *PublicKeyset) UnmarshalBinary(data []byte) error {
 	return nil
 }
 
+// MarshalJSON implements json.Marshaler. The output is
+// {"profile": name, "pk": base64, "rlk": base64}. Errors wrap ErrSerialization.
 func (pks PublicKeyset) MarshalJSON() ([]byte, error) {
 	payload, err := pks.toPayload()
 	if err != nil {
@@ -97,6 +114,8 @@ func (pks PublicKeyset) MarshalJSON() ([]byte, error) {
 	return data, nil
 }
 
+// UnmarshalJSON implements json.Unmarshaler for the output of MarshalJSON.
+// Malformed input returns an error wrapping ErrInvalidPublicKeyset.
 func (pks *PublicKeyset) UnmarshalJSON(data []byte) error {
 	var payload serializedPublicKeyset
 	err := json.Unmarshal(data, &payload)
@@ -150,6 +169,11 @@ func (pks *PublicKeyset) fromPayload(payload serializedPublicKeyset) error {
 	return nil
 }
 
+// Keyset is a full CKKS key set: secret key, public key and relinearization
+// key, all of one profile. It belongs to the client and must never be sent to
+// the server; send ExportPublic instead.
+//
+// Create one with Profile.GenKeys or Profile.NewKeyset.
 type Keyset struct {
 	profile Profile
 	sk      SecretKey
@@ -164,18 +188,22 @@ type serializedKeyset struct {
 	RLK     []byte  `json:"rlk"`
 }
 
+// Profile returns the profile the keys belong to.
 func (ks Keyset) Profile() Profile {
 	return ks.profile
 }
 
+// SK returns the secret (decryption) key.
 func (ks Keyset) SK() SecretKey {
 	return ks.sk
 }
 
+// PK returns the public (encryption) key.
 func (ks Keyset) PK() PublicKey {
 	return ks.pk
 }
 
+// RLK returns the relinearization key.
 func (ks Keyset) RLK() RelinKey {
 	return ks.rlk
 }
@@ -184,6 +212,9 @@ const skvalmaxerr = 0.001
 
 var skvalprobe = []float64{1, 1, 1, 1}
 
+// Validate checks that each key is well formed and that the three keys belong
+// together, by encrypting, squaring and decrypting a probe value. It returns
+// nil, or an error wrapping ErrInvalidKeyset.
 func (ks Keyset) Validate() error {
 	skErr := ks.SK().Validate()
 	pkErr := ks.PK().Validate()
@@ -232,6 +263,9 @@ func (ks Keyset) Validate() error {
 	return nil
 }
 
+// MarshalBinary implements encoding.BinaryMarshaler. The output is a gob
+// envelope holding the profile name and all three keys, secret key included.
+// Errors wrap ErrSerialization.
 func (ks Keyset) MarshalBinary() ([]byte, error) {
 	payload, err := ks.toPayload()
 	if err != nil {
@@ -249,6 +283,8 @@ func (ks Keyset) MarshalBinary() ([]byte, error) {
 	return buffer.Bytes(), nil
 }
 
+// UnmarshalBinary implements encoding.BinaryUnmarshaler for the output of
+// MarshalBinary. Malformed input returns an error wrapping ErrInvalidKeyset.
 func (ks *Keyset) UnmarshalBinary(data []byte) error {
 	buffer := bytes.NewBuffer(data)
 	decoder := gob.NewDecoder(buffer)
@@ -267,6 +303,9 @@ func (ks *Keyset) UnmarshalBinary(data []byte) error {
 	return nil
 }
 
+// MarshalJSON implements json.Marshaler. The output is
+// {"profile": name, "sk": base64, "pk": base64, "rlk": base64}, secret key
+// included. Errors wrap ErrSerialization.
 func (ks Keyset) MarshalJSON() ([]byte, error) {
 	payload, err := ks.toPayload()
 	if err != nil {
@@ -281,6 +320,8 @@ func (ks Keyset) MarshalJSON() ([]byte, error) {
 	return data, nil
 }
 
+// UnmarshalJSON implements json.Unmarshaler for the output of MarshalJSON.
+// Malformed input returns an error wrapping ErrInvalidKeyset.
 func (ks *Keyset) UnmarshalJSON(data []byte) error {
 	var payload serializedKeyset
 	err := json.Unmarshal(data, &payload)
@@ -347,6 +388,8 @@ func (ks *Keyset) fromPayload(payload serializedKeyset) error {
 	return nil
 }
 
+// ExportPublic returns the public key and relinearization key without the
+// secret key: the part that is safe to send to the server.
 func (ks Keyset) ExportPublic() PublicKeyset {
 	return PublicKeyset{
 		profile: ks.Profile(),
@@ -355,10 +398,13 @@ func (ks Keyset) ExportPublic() PublicKeyset {
 	}
 }
 
+// ExportSecret returns the secret key. It is the same as SK.
 func (k Keyset) ExportSecret() SecretKey {
 	return k.SK()
 }
 
+// GenKeys generates a fresh random Keyset for the profile. The error is
+// always nil; it is kept for API stability.
 func (profile Profile) GenKeys() (Keyset, error) {
 	kgen := ckks.NewKeyGenerator(profile.params)
 	sk := kgen.GenSecretKeyNew()

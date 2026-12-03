@@ -1,0 +1,694 @@
+openapi: 3.1.0
+info:
+  title: Sisterpedia Shop API
+  version: "1.0.0"
+  summary: Encrypted balance and purchase service (CKKS homomorphic encryption).
+  description: |
+    The server keeps each account's balance and purchase history **encrypted**.
+    Clients encrypt every sensitive value (balance, top-up amount, quantity,
+    purchase metadata) with their own CKKS keys before sending it. The server
+    computes on the ciphertexts and returns ciphertexts. It never sees a
+    plaintext and never holds a secret key.
+
+    **Encodings**
+    - Every binary field is standard Base64 (RFC 4648, with padding).
+    - `public_key` and `relin_key` are the raw Lattigo serializations, as
+      returned by Go's `ckks.PublicKeyset.Parts`.
+    - Every `enc_*` field is a ciphertext envelope as produced by Go's
+      `codec.CiphertextToB64` (profile name + library serialization).
+      Ciphertexts are large: about 513 KiB of Base64 each on profile `p1` and 1.3 MiB on `p2`.
+
+    **Rules for every request**
+    - Bodies are `application/json` and must hold exactly one JSON object.
+      Unknown fields are rejected (`400 invalid_json`).
+    - Body size is limited by `MAX_BODY_BYTES` (default 16 MiB) → `413 payload_too_large`.
+    - A rejected request changes nothing. A balance update and its history
+      entry are stored atomically.
+    - Times are RFC 3339 in UTC.
+    - CORS: only the origin in `ALLOWED_ORIGIN` is allowed, with methods
+      `GET, POST, OPTIONS` and the `Content-Type` header.
+
+    **Ciphertext requirements** (otherwise `400 context_mismatch`)
+    - Made with the account's profile.
+    - Exactly the profile's default scale (2^40), which every freshly
+      encrypted value has.
+    - `enc_quantity` must also be fresh (at the profile's top level).
+
+    **Authentication:** none. Anyone who knows a `user_id` can call its
+    endpoints; confidentiality comes from the encryption, not from access
+    control.
+security: []
+servers:
+  - url: http://localhost:8000
+    description: Local development server
+
+tags:
+  - name: Accounts
+    description: Activate an account and read or top up its encrypted balance.
+  - name: Transactions
+    description: Make encrypted purchases and read the encrypted history.
+  - name: Service
+    description: Public catalog and health check.
+
+paths:
+  /healthz:
+    get:
+      tags: [Service]
+      operationId: health
+      summary: Health check
+      description: Returns `200` while the server is up. Used by Docker health checks.
+      responses:
+        "200":
+          description: The server is up.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, service]
+                properties:
+                  status:
+                    type: string
+                    const: ok
+                    description: Always `ok`.
+                  service:
+                    type: string
+                    description: Which service answered; always `server`.
+              example:
+                status: ok
+                service: server
+      x-codeSamples:
+        - lang: sh
+          source: curl http://localhost:8000/healthz
+
+  /catalog:
+    get:
+      tags: [Service]
+      operationId: getCatalog
+      summary: Get the product and discount catalog
+      description: |
+        Returns the plaintext (non-sensitive) catalog. Clients need it to show
+        prices and to map `product_id` and discount `code` to the numeric IDs
+        they pack into `enc_metadata`.
+      responses:
+        "200":
+          description: The catalog.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Catalog"
+              example:
+                products:
+                  - { product_id: P001, numeric_id: 1, name: Chocolate Cake, base_price: 12500 }
+                  - { product_id: P002, numeric_id: 2, name: Cheese Cake, base_price: 15000 }
+                  - { product_id: P003, numeric_id: 3, name: Strawberry Cake, base_price: 17500 }
+                  - { product_id: P004, numeric_id: 4, name: White Bread, base_price: 9000 }
+                  - { product_id: P005, numeric_id: 5, name: Bottled Tea, base_price: 5000 }
+                discounts:
+                  - { code: NONE, numeric_id: 0, percent: 0, fixed: 0 }
+                  - { code: DISC10, numeric_id: 1, percent: 0.1, fixed: 0 }
+                  - { code: FLAT500, numeric_id: 2, percent: 0, fixed: 500 }
+                  - { code: COMBO, numeric_id: 3, percent: 0.1, fixed: 500 }
+      x-codeSamples:
+        - lang: sh
+          source: curl http://localhost:8000/catalog
+
+  /accounts:
+    post:
+      tags: [Accounts]
+      operationId: activate
+      summary: Activate an account
+      description: |
+        Registers a user with their **public** keys and an encrypted starting
+        balance (normally `Enc(0)`). The secret key stays on the client; a
+        payload that contains one is rejected with `secret_key_rejected`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [user_id, profile, public_key, relin_key, enc_balance]
+              properties:
+                user_id:
+                  $ref: "#/components/schemas/UserID"
+                profile:
+                  type: string
+                  description: CKKS profile the keys were made with. Must be one of `ALLOWED_PROFILES` (default `p1`, `p2`).
+                  examples: [p1]
+                public_key:
+                  type: string
+                  contentEncoding: base64
+                  description: Raw public key (Lattigo serialization) for `profile`. About 683 KiB of Base64 on `p1`.
+                relin_key:
+                  type: string
+                  contentEncoding: base64
+                  description: Raw relinearization key for `profile`. About 2 MiB of Base64 on `p1` and 6.7 MiB on `p2` (the whole request is about 9.7 MiB on `p2`).
+                enc_balance:
+                  $ref: "#/components/schemas/EncValue"
+                  description: Starting balance, normally `Enc(0)`.
+            example:
+              user_id: vanessa
+              profile: p1
+              public_key: "AgAAAAAAAAADAAAAAAAAAAAgAAAAAAAA4g5y64XxHAtE7e0/…"
+              relin_key: "AAAAAAAAAAADAAAAAAAAAAEAAAAAAAAAAgAAAAAAAAADAAAA…"
+              enc_balance: "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1By…"
+      responses:
+        "201":
+          description: Account created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, user_id, enc_balance]
+                properties:
+                  status:
+                    type: string
+                    const: activated
+                    description: Always `activated`.
+                  user_id:
+                    $ref: "#/components/schemas/UserID"
+                  enc_balance:
+                    $ref: "#/components/schemas/EncValue"
+                    description: The stored starting balance.
+              example:
+                status: activated
+                user_id: vanessa
+                enc_balance: "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1By…"
+        "400":
+          $ref: "#/components/responses/ActivateBadRequest"
+        "409":
+          description: The `user_id` is already activated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: account_exists
+                detail: account "vanessa" is already activated
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "500":
+          $ref: "#/components/responses/Internal"
+      x-codeSamples:
+        - lang: sh
+          label: curl
+          source: |
+            curl -X POST http://localhost:8000/accounts \
+              -H 'Content-Type: application/json' \
+              --data @activate.json
+        - lang: go
+          label: Go (building the body)
+          source: |
+            profile, _ := ckks.GetProfile("p1")
+            keys, _ := profile.GenKeys() // keep keys on the client
+            client, _ := keys.NewClientCrypto()
+
+            pk, rlk, _ := keys.ExportPublic().Parts()
+            zero, _ := client.EncryptScalar(0)
+            encBalance, _ := codec.CiphertextToB64(zero)
+
+            body, _ := json.Marshal(map[string]string{
+                "user_id":     "vanessa",
+                "profile":     profile.Name(),
+                "public_key":  base64.StdEncoding.EncodeToString(pk),
+                "relin_key":   base64.StdEncoding.EncodeToString(rlk),
+                "enc_balance": encBalance,
+            })
+
+  /accounts/{user_id}/balance:
+    get:
+      tags: [Accounts]
+      operationId: getBalance
+      summary: Get the encrypted balance
+      description: Returns the current balance as a ciphertext. Only the account owner can decrypt it.
+      parameters:
+        - $ref: "#/components/parameters/UserID"
+      responses:
+        "200":
+          description: Current balance.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BalanceResponse"
+              example:
+                user_id: vanessa
+                enc_balance: "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1By…"
+        "400":
+          $ref: "#/components/responses/BadUserID"
+        "404":
+          $ref: "#/components/responses/AccountNotFound"
+        "500":
+          $ref: "#/components/responses/Internal"
+      x-codeSamples:
+        - lang: sh
+          source: curl http://localhost:8000/accounts/vanessa/balance
+        - lang: go
+          label: Go (reading the result)
+          source: |
+            // resp.EncBalance is the "enc_balance" field of the response.
+            ct, _ := codec.CiphertextFromB64(resp.EncBalance)
+            balance, _ := client.DecryptScalar(ct)
+            fmt.Printf("%.2f\n", balance)
+
+  /accounts/{user_id}/topup:
+    post:
+      tags: [Accounts]
+      operationId: topup
+      summary: Top up the balance
+      description: |
+        Adds an encrypted amount to the encrypted balance
+        (`enc_balance' = enc_balance + enc_amount`) and returns the new balance.
+        The client should refuse amounts above about 500 000: larger values can
+        overflow silently on decryption.
+      parameters:
+        - $ref: "#/components/parameters/UserID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enc_amount]
+              properties:
+                enc_amount:
+                  $ref: "#/components/schemas/EncValue"
+                  description: Amount to add, encrypted with the account's keys.
+            example:
+              enc_amount: "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1By…"
+      responses:
+        "200":
+          description: Balance updated.
+          headers:
+            Server-Timing:
+              $ref: "#/components/headers/ServerTiming"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BalanceResponse"
+              example:
+                user_id: vanessa
+                enc_balance: "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1By…"
+        "400":
+          $ref: "#/components/responses/CiphertextBadRequest"
+        "404":
+          $ref: "#/components/responses/AccountNotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "500":
+          $ref: "#/components/responses/Internal"
+      x-codeSamples:
+        - lang: sh
+          source: |
+            curl -X POST http://localhost:8000/accounts/vanessa/topup \
+              -H 'Content-Type: application/json' \
+              -d '{"enc_amount":"PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB..."}'
+        - lang: go
+          label: Go (building the body)
+          source: |
+            amount, _ := client.EncryptScalar(50000)
+            encAmount, _ := codec.CiphertextToB64(amount)
+            body, _ := json.Marshal(map[string]string{"enc_amount": encAmount})
+
+  /accounts/{user_id}/transactions:
+    post:
+      tags: [Transactions]
+      operationId: transact
+      summary: Make a purchase
+      description: |
+        Computes the bill on ciphertexts and debits it from the balance:
+
+        `total = price × quantity × (1 − percent) − fixed`, then
+        `balance' = balance − total`.
+
+        `price`, `percent` and `fixed` come from the catalog. This takes two
+        ciphertext multiplications, each followed by relinearization and
+        rescaling. **The balance is not checked**: it may go negative, and the
+        client decides how to show that. `enc_metadata` is stored unchanged
+        in the history.
+      parameters:
+        - $ref: "#/components/parameters/UserID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [product_id, enc_quantity, enc_metadata]
+              properties:
+                product_id:
+                  type: string
+                  description: Catalog product ID (plaintext, the server needs the price).
+                  examples: [P001]
+                discount_code:
+                  type: [string, "null"]
+                  description: Catalog discount code. `null`, `""` or omitted means `NONE`.
+                  examples: [COMBO]
+                enc_quantity:
+                  $ref: "#/components/schemas/EncValue"
+                  description: Quantity bought, encrypted. Must be a fresh ciphertext (top level).
+                enc_metadata:
+                  $ref: "#/components/schemas/EncValue"
+                  description: |
+                    Encrypted vector `[product_num, quantity, discount_num]` in slots 0..2,
+                    using the catalog's `numeric_id` values. Stored as-is for the history.
+            example:
+              product_id: P001
+              discount_code: COMBO
+              enc_quantity: "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1By…"
+              enc_metadata: "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1By…"
+      responses:
+        "201":
+          description: Purchase recorded.
+          headers:
+            Server-Timing:
+              $ref: "#/components/headers/ServerTiming"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [transaction_id, enc_total, enc_balance]
+                properties:
+                  transaction_id:
+                    type: string
+                    description: ULID of the new history entry.
+                  enc_total:
+                    $ref: "#/components/schemas/EncValue"
+                    description: The bill that was charged.
+                  enc_balance:
+                    $ref: "#/components/schemas/EncValue"
+                    description: The balance after the purchase.
+              example:
+                transaction_id: 01JD8Z4Q3V7T1M2K9X5R6B0C4N
+                enc_total: "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1By…"
+                enc_balance: "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1By…"
+        "400":
+          $ref: "#/components/responses/TransactBadRequest"
+        "404":
+          description: Account, product or discount not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                account_not_found:
+                  value: { error: account_not_found, detail: account "vanessa" is not activated }
+                product_not_found:
+                  value: { error: product_not_found, detail: product "P009" is not in the catalog }
+                discount_not_found:
+                  value: { error: discount_not_found, detail: discount "HALF" is not in the catalog }
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "500":
+          $ref: "#/components/responses/Internal"
+      x-codeSamples:
+        - lang: sh
+          source: |
+            curl -X POST http://localhost:8000/accounts/vanessa/transactions \
+              -H 'Content-Type: application/json' \
+              --data @purchase.json
+        - lang: go
+          label: Go (building the body)
+          source: |
+            // 2 × P001 (numeric_id 1) with COMBO (numeric_id 3).
+            quantity, _ := client.EncryptScalar(2)
+            metadata, _ := client.EncryptVector([]float64{1, 2, 3})
+            encQuantity, _ := codec.CiphertextToB64(quantity)
+            encMetadata, _ := codec.CiphertextToB64(metadata)
+
+            body, _ := json.Marshal(map[string]string{
+                "product_id":    "P001",
+                "discount_code": "COMBO",
+                "enc_quantity":  encQuantity,
+                "enc_metadata":  encMetadata,
+            })
+            // Decrypting enc_total gives 12500 × 2 × 0.9 − 500 = 22000.
+    get:
+      tags: [Transactions]
+      operationId: listTransactions
+      summary: List purchase history
+      description: Returns every purchase of the account, oldest first. An account with no purchases returns an empty list.
+      parameters:
+        - $ref: "#/components/parameters/UserID"
+      responses:
+        "200":
+          description: The history.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user_id, transactions]
+                properties:
+                  user_id:
+                    $ref: "#/components/schemas/UserID"
+                  transactions:
+                    type: array
+                    description: Purchases, oldest first.
+                    items:
+                      type: object
+                      required: [transaction_id, enc_metadata, enc_total, created_at]
+                      properties:
+                        transaction_id:
+                          type: string
+                          description: ULID of the entry.
+                        enc_metadata:
+                          $ref: "#/components/schemas/EncValue"
+                          description: The `enc_metadata` sent with the purchase.
+                        enc_total:
+                          $ref: "#/components/schemas/EncValue"
+                          description: The bill that was charged.
+                        created_at:
+                          type: string
+                          format: date-time
+                          description: When the purchase was recorded (RFC 3339, UTC).
+              example:
+                user_id: vanessa
+                transactions:
+                  - transaction_id: 01JD8Z4Q3V7T1M2K9X5R6B0C4N
+                    enc_metadata: "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1By…"
+                    enc_total: "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1By…"
+                    created_at: "2026-11-25T10:00:00Z"
+        "400":
+          $ref: "#/components/responses/BadUserID"
+        "404":
+          $ref: "#/components/responses/AccountNotFound"
+        "500":
+          $ref: "#/components/responses/Internal"
+      x-codeSamples:
+        - lang: sh
+          source: curl http://localhost:8000/accounts/vanessa/transactions
+        - lang: go
+          label: Go (reading an entry)
+          source: |
+            ct, _ := codec.CiphertextFromB64(entry.EncMetadata)
+            meta, _ := client.DecryptVector(ct, 3)
+            product, qty, discount := math.Round(meta[0]), math.Round(meta[1]), math.Round(meta[2])
+
+components:
+  parameters:
+    UserID:
+      name: user_id
+      in: path
+      required: true
+      description: Account ID. 3–32 characters of `a-z`, `0-9`, `_`, `-`.
+      schema:
+        $ref: "#/components/schemas/UserID"
+
+  headers:
+    ServerTiming:
+      description: Time the server spent on homomorphic evaluation, in milliseconds (exposed to the browser via CORS).
+      schema:
+        type: string
+      example: eval;dur=3.142
+
+  schemas:
+    UserID:
+      type: string
+      pattern: "^[a-z0-9_-]{3,32}$"
+      description: Account ID. 3–32 characters of `a-z`, `0-9`, `_`, `-`.
+      examples: [vanessa]
+
+    EncValue:
+      type: string
+      contentEncoding: base64
+      description: A CKKS ciphertext envelope in Base64 (Go `codec.CiphertextToB64`).
+
+    BalanceResponse:
+      type: object
+      required: [user_id, enc_balance]
+      properties:
+        user_id:
+          $ref: "#/components/schemas/UserID"
+        enc_balance:
+          $ref: "#/components/schemas/EncValue"
+          description: The account's current balance.
+
+    Catalog:
+      type: object
+      required: [products, discounts]
+      properties:
+        products:
+          type: array
+          items:
+            type: object
+            required: [product_id, numeric_id, name, base_price]
+            properties:
+              product_id:
+                type: string
+                description: ID sent as `product_id` in a purchase.
+              numeric_id:
+                type: integer
+                description: Number packed into `enc_metadata` slot 0.
+              name:
+                type: string
+                description: Display name.
+              base_price:
+                type: number
+                description: Unit price used by the server.
+        discounts:
+          type: array
+          items:
+            type: object
+            required: [code, numeric_id, percent, fixed]
+            properties:
+              code:
+                type: string
+                description: Code sent as `discount_code`. `NONE` means no discount.
+              numeric_id:
+                type: integer
+                description: Number packed into `enc_metadata` slot 2.
+              percent:
+                type: number
+                description: Fraction taken off (0.1 = 10 %), applied first.
+              fixed:
+                type: number
+                description: Amount subtracted after the percentage.
+
+    Error:
+      type: object
+      required: [error, detail]
+      properties:
+        error:
+          type: string
+          description: Machine-readable error code (see the table below).
+          enum:
+            - invalid_json
+            - invalid_payload
+            - context_mismatch
+            - secret_key_rejected
+            - evaluation_failed
+            - account_not_found
+            - product_not_found
+            - discount_not_found
+            - account_exists
+            - payload_too_large
+            - not_found
+            - method_not_allowed
+            - internal_error
+        detail:
+          type: string
+          description: Human-readable explanation. Never contains ciphertext.
+      description: |
+        | Status | `error` | When |
+        |---|---|---|
+        | 400 | `invalid_json` | Wrong Content-Type, malformed JSON, wrong type, unknown or missing field, invalid `user_id` |
+        | 400 | `invalid_payload` | Empty or invalid Base64, or bytes that are not a valid key/ciphertext |
+        | 400 | `context_mismatch` | Profile not allowed, or a ciphertext of another profile / non-default scale / not fresh |
+        | 400 | `secret_key_rejected` | A field contains a secret key |
+        | 400 | `evaluation_failed` | The library refused the computation |
+        | 404 | `account_not_found` | The account is not activated |
+        | 404 | `product_not_found`, `discount_not_found` | Not in the catalog |
+        | 404 | `not_found` | Unknown endpoint |
+        | 405 | `method_not_allowed` | Wrong HTTP method |
+        | 409 | `account_exists` | The account is already activated |
+        | 413 | `payload_too_large` | Body larger than `MAX_BODY_BYTES` |
+        | 500 | `internal_error` | Unexpected server failure |
+
+  responses:
+    BadUserID:
+      description: The `user_id` in the path is invalid.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: invalid_json
+            detail: user_id must match ^[a-z0-9_-]{3,32}$
+    AccountNotFound:
+      description: The account is not activated.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: account_not_found
+            detail: account "vanessa" is not activated
+    PayloadTooLarge:
+      description: The body is larger than `MAX_BODY_BYTES`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: payload_too_large
+            detail: body exceeds 16777216 bytes
+    Internal:
+      description: Unexpected server failure. Details are only logged.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: internal_error
+            detail: internal server error
+    ActivateBadRequest:
+      description: Malformed request, invalid keys or ciphertext, or wrong profile.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            invalid_json:
+              value: { error: invalid_json, detail: missing field "relin_key" }
+            invalid_payload:
+              value: { error: invalid_payload, detail: "public_key: invalid base64" }
+            context_mismatch:
+              value: { error: context_mismatch, detail: "profile \"p3\" is not allowed (allowed: [p1 p2])" }
+            secret_key_rejected:
+              value: { error: secret_key_rejected, detail: public_key contains secret key material; the secret key must never leave the client }
+    CiphertextBadRequest:
+      description: Malformed request or unusable ciphertext.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            invalid_json:
+              value: { error: invalid_json, detail: "unknown field \"amount\"" }
+            invalid_payload:
+              value: { error: invalid_payload, detail: "enc_amount: empty string" }
+            context_mismatch:
+              value: { error: context_mismatch, detail: "enc_amount was produced for profile \"p2\", the account uses \"p1\"" }
+            secret_key_rejected:
+              value: { error: secret_key_rejected, detail: enc_amount contains secret key material; the secret key must never leave the client }
+            evaluation_failed:
+              value: { error: evaluation_failed, detail: homomorphic evaluation failed }
+    TransactBadRequest:
+      description: Malformed request or unusable ciphertext.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            invalid_json:
+              value: { error: invalid_json, detail: missing field "enc_quantity" }
+            invalid_payload:
+              value: { error: invalid_payload, detail: "enc_metadata: invalid base64" }
+            context_mismatch:
+              value: { error: context_mismatch, detail: enc_quantity must be a fresh ciphertext at level 2 (got 1) }
+            secret_key_rejected:
+              value: { error: secret_key_rejected, detail: enc_quantity contains secret key material; the secret key must never leave the client }
+            evaluation_failed:
+              value: { error: evaluation_failed, detail: ciphertext is exhausted }

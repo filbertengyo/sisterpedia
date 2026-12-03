@@ -1,0 +1,50 @@
+---
+title: Sisterpedia Docs
+description: REST API and Go package reference for Sisterpedia, an encrypted shop built on CKKS.
+template: splash
+hero:
+  tagline: A shop whose server never sees a balance. Clients encrypt with CKKS, and the server computes on ciphertexts.
+  actions:
+    - text: Quickstart
+      link: guides/quickstart/
+      icon: right-arrow
+    - text: REST API reference
+      link: api/
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components'
+
+## How it fits together
+
+1. The **client** (the browser, or any Go program using `pkg/ckks`) generates a
+   CKKS key set and keeps the secret key.
+2. It **activates** an account by sending only the public keys and `Enc(0)`.
+3. Top-ups and purchases carry **encrypted** amounts and quantities. The server
+   adds, multiplies and subtracts ciphertexts, then stores and returns the result.
+4. Only the client can **decrypt** balances, bills and history.
+
+## What is documented here
+
+<CardGrid>
+  <LinkCard
+    title="REST API"
+    description="Every endpoint, with field descriptions, request and response examples, and error codes."
+    href="api/"
+  />
+  <LinkCard
+    title="Go packages"
+    description="ckks, codec, contract, monoclock and util. Every exported function has a runnable example."
+    href="go-packages/"
+  />
+  <LinkCard
+    title="Quickstart"
+    description="One Go program that activates an account, tops up, buys and reads the history."
+    href="guides/quickstart/"
+  />
+  <LinkCard
+    title="CKKS profiles and limits"
+    description="Parameter sets p1 and p2, value limits, precision and payload sizes."
+    href="guides/profiles/"
+  />
+</CardGrid>

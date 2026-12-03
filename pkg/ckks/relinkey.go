@@ -9,6 +9,8 @@ import (
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
 )
 
+// RelinKey is the CKKS relinearization key of one profile. The server needs it
+// to multiply two ciphertexts.
 type RelinKey struct {
 	profile Profile
 	value   rlwe.RelinearizationKey
@@ -19,10 +21,13 @@ type serializedRelinKey struct {
 	RelinKey []byte
 }
 
+// Profile returns the profile the key belongs to.
 func (rlk RelinKey) Profile() Profile {
 	return rlk.profile
 }
 
+// Validate checks that the key has the exact shape the profile expects. It
+// returns nil or an error wrapping ErrInvalidRelinKey.
 func (rlk RelinKey) Validate() error {
 	params := rlk.Profile().params
 	key := rlk.value
@@ -66,6 +71,8 @@ func (rlk RelinKey) Validate() error {
 	return nil
 }
 
+// MarshalBinary implements encoding.BinaryMarshaler. The output is a gob
+// envelope holding the profile name and the key. Errors wrap ErrSerialization.
 func (rlk RelinKey) MarshalBinary() ([]byte, error) {
 	relinKey, err := rlk.value.MarshalBinary()
 	if err != nil {
@@ -88,6 +95,8 @@ func (rlk RelinKey) MarshalBinary() ([]byte, error) {
 	return buffer.Bytes(), nil
 }
 
+// UnmarshalBinary implements encoding.BinaryUnmarshaler for the output of
+// MarshalBinary. Malformed input returns an error wrapping ErrInvalidRelinKey.
 func (rlk *RelinKey) UnmarshalBinary(data []byte) error {
 	buffer := bytes.NewBuffer(data)
 	decoder := gob.NewDecoder(buffer)
@@ -107,6 +116,8 @@ func (rlk *RelinKey) UnmarshalBinary(data []byte) error {
 	return nil
 }
 
+// MarshalJSON implements json.Marshaler. The output is
+// {"Profile": name, "RelinKey": base64}. Errors wrap ErrSerialization.
 func (rlk RelinKey) MarshalJSON() ([]byte, error) {
 	relinKey, err := rlk.value.MarshalBinary()
 	if err != nil {
@@ -126,6 +137,8 @@ func (rlk RelinKey) MarshalJSON() ([]byte, error) {
 	return data, nil
 }
 
+// UnmarshalJSON implements json.Unmarshaler for the output of MarshalJSON.
+// Malformed input returns an error wrapping ErrInvalidRelinKey.
 func (rlk *RelinKey) UnmarshalJSON(data []byte) error {
 	var payload serializedRelinKey
 	err := json.Unmarshal(data, &payload)

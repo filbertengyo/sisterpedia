@@ -9,6 +9,8 @@ import (
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
 )
 
+// SecretKey is the CKKS decryption key of one profile. It never leaves the
+// client: the server rejects any payload that looks like one.
 type SecretKey struct {
 	profile Profile
 	value   rlwe.SecretKey
@@ -19,10 +21,13 @@ type serializedSecretKey struct {
 	SecretKey []byte  `json:"secretKey"`
 }
 
+// Profile returns the profile the key belongs to.
 func (sk SecretKey) Profile() Profile {
 	return sk.profile
 }
 
+// Validate checks that the key is well formed for its profile. It returns nil
+// or an error wrapping ErrInvalidSecretKey.
 func (sk SecretKey) Validate() error {
 	params := sk.Profile().params
 	key := sk.value
@@ -35,6 +40,8 @@ func (sk SecretKey) Validate() error {
 	return nil
 }
 
+// MarshalBinary implements encoding.BinaryMarshaler. The output is a gob
+// envelope holding the profile name and the key. Errors wrap ErrSerialization.
 func (sk SecretKey) MarshalBinary() ([]byte, error) {
 	secretKey, err := sk.value.MarshalBinary()
 	if err != nil {
@@ -57,6 +64,8 @@ func (sk SecretKey) MarshalBinary() ([]byte, error) {
 	return buffer.Bytes(), nil
 }
 
+// UnmarshalBinary implements encoding.BinaryUnmarshaler for the output of
+// MarshalBinary. Malformed input returns an error wrapping ErrInvalidSecretKey.
 func (sk *SecretKey) UnmarshalBinary(data []byte) error {
 	buffer := bytes.NewBuffer(data)
 	decoder := gob.NewDecoder(buffer)
@@ -76,6 +85,8 @@ func (sk *SecretKey) UnmarshalBinary(data []byte) error {
 	return nil
 }
 
+// MarshalJSON implements json.Marshaler. The output is
+// {"profile": name, "secretKey": base64}. Errors wrap ErrSerialization.
 func (sk SecretKey) MarshalJSON() ([]byte, error) {
 	secretKey, err := sk.value.MarshalBinary()
 	if err != nil {
@@ -95,6 +106,8 @@ func (sk SecretKey) MarshalJSON() ([]byte, error) {
 	return data, nil
 }
 
+// UnmarshalJSON implements json.Unmarshaler for the output of MarshalJSON.
+// Malformed input returns an error wrapping ErrInvalidSecretKey.
 func (sk *SecretKey) UnmarshalJSON(data []byte) error {
 	var payload serializedSecretKey
 	err := json.Unmarshal(data, &payload)
