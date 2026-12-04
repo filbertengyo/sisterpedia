@@ -26,10 +26,10 @@ export function LogPanel({ entries }: { entries: LogEntry[] }) {
               <span>{e.method}</span>
               <span title={e.action}>{e.path}</span>
               <span className={e.status < 400 ? s.status2 : s.status4}>{e.status}</span>
-              <span>{e.ms} ms</span>
+              <span>{Math.round(e.ms)} ms</span>
               <span>
                 ↑{formatBytes(e.request_bytes)} ↓{formatBytes(e.response_bytes)}
-                {e.server_eval_ms !== undefined ? ` · eval ${e.server_eval_ms} ms` : ""}
+                {e.server_eval_ms !== undefined ? ` · eval ${Math.round(e.server_eval_ms)} ms` : ""}
               </span>
             </div>
           ))}

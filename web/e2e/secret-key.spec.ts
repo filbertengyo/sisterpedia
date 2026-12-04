@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { expect, test, type Page, type Route, type TestInfo } from "@playwright/test";
 import JSZip from "jszip";
-import { activate, checkBalance, loadHistory, ready, SERVER_PORT, topup, transact } from "./helpers";
+import { activate, checkBalance, loadHistory, nav, ready, SERVER_PORT, switchUser, topup, transact } from "./helpers";
 
 // Trust boundary: the CKKS secret key and plaintext money must never cross
 // the network. Two users (different keys and profiles) use the five services
@@ -83,9 +83,9 @@ function secretNeedles(user: string, sk: Buffer): { name: string; bytes: Buffer 
 }
 
 async function exportSecretKey(page: Page, user: string, testInfo: TestInfo): Promise<Buffer> {
-  await page.getByTestId(`user-${user}`).click();
+  await switchUser(page, user);
   await expect(page.getByTestId("active-user")).toContainText(user);
-  await page.getByTestId("tab-keys").click();
+  await nav(page, "keys");
   await page.getByTestId("keys-export").click();
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-confirm").click()]);
   const zipPath = testInfo.outputPath(`${user}-keys.zip`);
@@ -174,49 +174,49 @@ test("secret keys and plaintext money never cross the network (two users, interl
   await activate(page, A, "p1");
   await activate(page, B, "p2");
 
-  await page.getByTestId(`user-${A}`).click();
+  await switchUser(page, A);
   await topup(page, "123456.78");
   await expect(page.getByTestId("topup-balance-value")).toHaveText("Rp 123.456,78");
   money.push(123456.78);
 
-  await page.getByTestId(`user-${B}`).click();
+  await switchUser(page, B);
   await topup(page, "98765.43");
   await expect(page.getByTestId("topup-balance-value")).toHaveText("Rp 98.765,43");
   money.push(98765.43);
 
-  await page.getByTestId(`user-${A}`).click();
+  await switchUser(page, A);
   expect(await checkBalance(page)).toBe("Rp 123.456,78");
 
-  await page.getByTestId(`user-${B}`).click();
+  await switchUser(page, B);
   await transact(page, "P002", "3", "DISC10"); // 15000 x 3 x 0.9
   await expect(page.getByTestId("transact-total-value")).toHaveText("Rp 40.500,00");
   await expect(page.getByTestId("transact-balance-value")).toHaveText("Rp 58.265,43");
   money.push(40500, 58265.43);
 
-  await page.getByTestId(`user-${A}`).click();
+  await switchUser(page, A);
   await transact(page, "P001", "2", "COMBO"); // 12500 x 2 x 0.9 - 500
   await expect(page.getByTestId("transact-total-value")).toHaveText("Rp 22.000,00");
   await expect(page.getByTestId("transact-balance-value")).toHaveText("Rp 101.456,78");
   money.push(22000, 101456.78);
 
-  await page.getByTestId(`user-${B}`).click();
+  await switchUser(page, B);
   expect(await checkBalance(page)).toBe("Rp 58.265,43");
   await topup(page, "4321.09");
   await expect(page.getByTestId("topup-balance-value")).toHaveText("Rp 62.586,52");
   money.push(4321.09, 62586.52);
 
-  await page.getByTestId(`user-${A}`).click();
+  await switchUser(page, A);
   await loadHistory(page);
   await expect(page.getByTestId("history-row")).toHaveCount(1);
   await expect(page.getByTestId("history-row").first()).toContainText("Rp 22.000,00");
 
-  await page.getByTestId(`user-${B}`).click();
+  await switchUser(page, B);
   await loadHistory(page);
   await expect(page.getByTestId("history-row")).toHaveCount(1);
   await expect(page.getByTestId("history-row").first()).toContainText("Rp 40.500,00");
   expect(await checkBalance(page)).toBe("Rp 62.586,52");
 
-  await page.getByTestId(`user-${A}`).click();
+  await switchUser(page, A);
   expect(await checkBalance(page)).toBe("Rp 101.456,78");
 
   // The real secret keys, from the export bundles (export is local only).

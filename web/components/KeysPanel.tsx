@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { getShop } from "@/lib/api";
 import { validateUserId } from "@/lib/validate";
 import type { Runner } from "./runner";
+import { useDev } from "./prefs";
 import s from "./shop.module.css";
 
 /** Export/import of params, secret key, public key and relinearization key (zip). */
@@ -16,6 +17,7 @@ export function KeysPanel({ userId, run, onChanged }: { userId: string; run: Run
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const vImport = validateUserId(importId);
+  const dev = useDev();
 
   async function doExport() {
     setConfirmExport(false);
@@ -60,9 +62,10 @@ export function KeysPanel({ userId, run, onChanged }: { userId: string; run: Run
 
   return (
     <div className={s.card} data-testid="panel-keys">
-      <h2>Kunci — ekspor dan impor</h2>
+      <h2>Kunci akun</h2>
       <p className={s.hint}>
-        Berkas zip berisi <code>params.json</code>, <code>secret.key</code>, <code>public.key</code>, dan <code>relin.key</code> (format serialisasi biner Lattigo v6). Dengan berkas ini akun yang sama dapat dibuka kembali tanpa membangkitkan kunci baru.
+        {!dev && "Unduh cadangan kunci untuk membuka akun di browser lain, atau pulihkan akun dari berkas cadangan."}
+        {dev && <>Berkas zip berisi <code>params.json</code>, <code>secret.key</code>, <code>public.key</code>, dan <code>relin.key</code> (format serialisasi biner Lattigo v6). Dengan berkas ini akun yang sama dapat dibuka kembali tanpa membangkitkan kunci baru.</>}
       </p>
       {message && (
         <div className={s.success} data-testid="keys-message">
@@ -71,25 +74,25 @@ export function KeysPanel({ userId, run, onChanged }: { userId: string; run: Run
       )}
       <div className={s.row}>
         <button className={s.button} onClick={() => setConfirmExport(true)} disabled={!userId} data-testid="keys-export">
-          Ekspor kunci {userId}
+          Unduh cadangan kunci
         </button>
         <button className={`${s.buttonGhost} ${s.buttonDanger}`} onClick={() => setConfirmDelete(true)} disabled={!userId} data-testid="keys-delete">
-          Hapus kunci lokal {userId}
+          Hapus dari browser ini
         </button>
       </div>
 
       <form className={s.form} onSubmit={doImport}>
         <label className={s.field}>
-          ID pengguna untuk impor
+          ID pengguna yang dipulihkan
           <input value={importId} onChange={(e) => setImportId(e.target.value.trim())} placeholder="mis. vanessa" data-testid="import-user" />
           {importId !== "" && !vImport.ok && <span className={s.fieldError}>{vImport.message}</span>}
         </label>
         <label className={s.field}>
-          Berkas kunci (.zip)
+          Berkas cadangan (.zip)
           <input ref={fileRef} type="file" accept=".zip,application/zip" onChange={(e) => setFile(e.target.files?.[0] ?? null)} data-testid="import-file" />
         </label>
         <button className={s.button} disabled={!file || !vImport.ok || busy} data-testid="import-submit">
-          {busy ? "Memvalidasi..." : "Impor"}
+          {busy ? "Memeriksa..." : "Pulihkan akun"}
         </button>
       </form>
 

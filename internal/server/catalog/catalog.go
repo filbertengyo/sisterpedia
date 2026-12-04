@@ -11,10 +11,14 @@ import (
 
 // Product is a catalog item.
 type Product struct {
-	ProductID string  `json:"product_id"`
-	NumericID int     `json:"numeric_id"`
-	Name      string  `json:"name"`
-	BasePrice float64 `json:"base_price"`
+	ProductID string   `json:"product_id"`
+	NumericID int      `json:"numeric_id"`
+	Name      string   `json:"name"`
+	BasePrice float64  `json:"base_price"`
+	ImageURL  string   `json:"image_url,omitempty"`
+	Zoom      *float64 `json:"zoom,omitempty"`
+	PanX      *float64 `json:"pan_x,omitempty"`
+	PanY      *float64 `json:"pan_y,omitempty"`
 }
 
 // Discount is a discount rule: percent in [0, 1) and a fixed reduction.
@@ -60,6 +64,9 @@ func Parse(data []byte) (*Catalog, error) {
 			return nil, fmt.Errorf("catalog: invalid or duplicate product %q", p.ProductID)
 		}
 		seen[p.ProductID] = true
+		if (p.Zoom != nil && *p.Zoom < 1) || !unit(p.PanX) || !unit(p.PanY) {
+			return nil, fmt.Errorf("catalog: product %q: zoom must be >= 1 and pan_x, pan_y in [0, 1]", p.ProductID)
+		}
 	}
 	hasNone := false
 	for _, d := range c.Discounts {
@@ -76,6 +83,9 @@ func Parse(data []byte) (*Catalog, error) {
 	}
 	return &c, nil
 }
+
+// unit reports whether an optional value is absent or within [0, 1].
+func unit(v *float64) bool { return v == nil || (*v >= 0 && *v <= 1) }
 
 // Product looks up a product by ID.
 func (c *Catalog) Product(id string) (Product, error) {

@@ -147,6 +147,15 @@ type Product struct {
 	NumericID int     `json:"numeric_id"`
 	Name      string  `json:"name"`
 	BasePrice float64 `json:"base_price"`
+	// ImageURL is an optional picture for the storefront (static URL, display only).
+	ImageURL string `json:"image_url,omitempty"`
+	// Zoom (>= 1) and PanX/PanY (0..1, the focal point; 0.5 is the centre) frame
+	// ImageURL inside the storefront's crop. Pointers so a pan of 0 is still sent.
+	Zoom *float64 `json:"zoom,omitempty"`
+	PanX *float64 `json:"pan_x,omitempty"`
+	PanY *float64 `json:"pan_y,omitempty"`
+	// The catalog file also records each product's series and sister_of; they
+	// are kept for reference and not served.
 }
 
 // Discount is a discount rule.

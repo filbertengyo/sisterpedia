@@ -92,6 +92,10 @@ export interface Product {
   numeric_id: number;
   name: string;
   base_price: number;
+  image_url?: string;
+  zoom?: number;
+  pan_x?: number;
+  pan_y?: number;
 }
 
 export interface Discount {
