@@ -4,11 +4,13 @@ import { useState } from "react";
 import { getShop } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
 import type { CipherView } from "@/lib/types";
+import { useDev } from "./prefs";
 import s from "./shop.module.css";
 
 /** Ciphertext preview: first 60 Base64 characters, binary size, level/scale and copy-full. Never shows keys. */
 export function CipherPreview({ label, view, testId }: { label: string; view: CipherView; testId?: string }) {
   const [copied, setCopied] = useState<"idle" | "ok" | "fail">("idle");
+  const dev = useDev();
 
   async function copy() {
     try {
@@ -20,6 +22,8 @@ export function CipherPreview({ label, view, testId }: { label: string; view: Ci
     }
     setTimeout(() => setCopied("idle"), 1500);
   }
+
+  if (!dev) return null;
 
   return (
     <div className={s.pane} data-testid={testId}>

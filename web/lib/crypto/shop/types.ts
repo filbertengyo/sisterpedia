@@ -37,7 +37,7 @@ export interface HistoryItem {
 }
 
 export interface Catalog {
-  products: { product_id: string; numeric_id: number; name: string; base_price: number }[];
+  products: { product_id: string; numeric_id: number; name: string; base_price: number; image_url?: string; zoom?: number; pan_x?: number; pan_y?: number }[];
   discounts: { code: string; numeric_id: number; percent: number; fixed: number }[];
 }
 

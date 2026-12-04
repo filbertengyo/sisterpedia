@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import JSZip from "jszip";
-import { activate, assertOnlyCiphertext, capture, checkBalance, loadHistory, ready, shot, topup, transact } from "./helpers";
+import { activate, assertOnlyCiphertext, capture, checkBalance, loadHistory, nav, ready, shot, switchUser, topup, transact } from "./helpers";
 
 // Scenario 1: the five services end to end (activate -> balance -> topup ->
 // transact -> history) with the spec's reference example 12500 x 2, COMBO
@@ -14,22 +14,22 @@ test("five services with ciphertext side by side", async ({ page, context }) => 
   await activate(page, "alice", "p1");
   await expect(page.getByTestId("activate-balance-value")).toHaveText("Rp 0,00");
   await expect(page.getByTestId("activate-ct-preview")).toContainText("...");
-  await shot(page, "01-activate.png");
+  await shot(page, "01-activate.png", page.getByTestId("panel-activate"));
 
   expect(await checkBalance(page)).toBe("Rp 0,00");
-  await shot(page, "02-checkbalance.png");
+  await shot(page, "02-checkbalance.png", page.getByTestId("panel-balance"));
 
   await topup(page, "100000");
   await expect(page.getByTestId("topup-balance-value")).toHaveText("Rp 100.000,00");
   await topup(page, "2500,75");
   await expect(page.getByTestId("topup-balance-value")).toHaveText("Rp 102.500,75");
-  await shot(page, "03-topup.png");
+  await shot(page, "03-topup.png", page.getByTestId("panel-topup"));
 
   await transact(page, "P001", "2", "COMBO");
   await expect(page.getByTestId("transact-total-value")).toHaveText("Rp 22.000,00");
   await expect(page.getByTestId("transact-balance-value")).toHaveText("Rp 80.500,75");
   await expect(page.getByTestId("transact-total-ct-preview")).toContainText("...");
-  await shot(page, "04-transact.png");
+  await shot(page, "04-transact.png", page.getByTestId("panel-transact"));
 
   await transact(page, "P004", "3", "DISC10");
   await expect(page.getByTestId("transact-total-value")).toHaveText("Rp 24.300,00");
@@ -42,10 +42,9 @@ test("five services with ciphertext side by side", async ({ page, context }) => 
   await expect(rows.nth(0)).toContainText("Rp 22.000,00");
   await expect(rows.nth(1)).toContainText("P004");
   await rows.nth(0).getByRole("button", { name: "Lihat" }).click();
-  await shot(page, "05-gettransact.png");
+  await shot(page, "05-gettransact.png", page.getByTestId("panel-history"));
 
-  await page.getByTestId("panel-log").scrollIntoViewIfNeeded();
-  await shot(page, "06-request-log.png");
+  await shot(page, "06-request-log.png", page.getByTestId("panel-log"));
 
   assertOnlyCiphertext(reqs);
   // the worker's requests are captured as well (Activate, 2x Topup, 2x Transact)
@@ -69,28 +68,28 @@ test("two users, errors and negative balance", async ({ page, context }) => {
   await topup(page, "250000.5");
 
   // switch users without reloading the page
-  await page.getByTestId("user-bob").click();
+  await switchUser(page, "bob");
   await expect(page.getByTestId("active-user")).toContainText("bob");
   expect(await checkBalance(page)).toBe("Rp 10.000,00");
-  await page.getByTestId("user-carol").click();
+  await switchUser(page, "carol");
   await expect(page.getByTestId("active-user")).toContainText("carol");
   expect(await checkBalance(page)).toBe("Rp 250.000,50");
-  await shot(page, "07-two-users.png");
+  await shot(page, "07-two-users.png", [page.getByTestId("active-user"), page.getByTestId("panel-balance")]);
   expect(navigations).toBe(0);
 
   // U06: bill above the balance -> server still subtracts, client shows negative
-  await page.getByTestId("user-bob").click();
+  await switchUser(page, "bob");
   await transact(page, "P003", "1", "NONE");
   await expect(page.getByTestId("transact-balance-value")).toHaveText("-Rp 7.500,00");
   await expect(page.getByTestId("transact-balance-negative")).toContainText("Saldo tidak mencukupi");
-  await shot(page, "08-negative-balance.png");
+  await shot(page, "08-negative-balance.png", [page.getByTestId("transact-status"), page.getByTestId("transact-balance")]);
 
   // invalid user id (client-side validation)
-  await page.getByTestId("tab-activate").click();
+  await nav(page, "activate");
   await page.getByTestId("activate-user").fill("AB");
   await page.getByTestId("activate-submit").click();
   await expect(page.getByTestId("panel-activate")).toContainText("ID pengguna harus 3-32 karakter");
-  await shot(page, "09-error-invalid-id.png");
+  await shot(page, "09-error-invalid-id.png", page.getByTestId("panel-activate"));
 
   // double activation in the same browser: the keys of "bob" are already stored locally
   await page.getByTestId("activate-user").fill("bob");
@@ -99,24 +98,24 @@ test("two users, errors and negative balance", async ({ page, context }) => {
   await expect(page.getByTestId("error-banner").last()).toHaveAttribute("data-code", "user_exists_locally");
 
   // double activation from a browser that has no keys of "bob": the server answers 409 account_exists
-  await page.getByTestId("user-bob").click();
-  await page.getByTestId("tab-keys").click();
+  await switchUser(page, "bob");
+  await nav(page, "keys");
   await page.getByTestId("keys-delete").click();
   await page.getByTestId("delete-confirm").click();
-  await page.getByTestId("tab-activate").click();
+  await nav(page, "activate");
   await page.getByTestId("activate-user").fill("bob");
   await page.getByTestId("activate-profile").selectOption("p1");
   await page.getByTestId("activate-submit").click();
   await expect(page.getByTestId("error-banner").last()).toHaveAttribute("data-code", "account_exists");
-  await shot(page, "10-error-account-exists.png");
+  await shot(page, "10-error-account-exists.png", [page.getByTestId("error-banner").last(), page.getByTestId("panel-activate")]);
 
   // overflow guard: a topup that would take the balance beyond max_value is refused before encryption
-  await page.getByTestId("user-carol").click();
-  await page.getByTestId("tab-topup").click();
+  await switchUser(page, "carol");
+  await nav(page, "topup");
   await page.getByTestId("topup-amount").fill("300000");
   await page.getByTestId("topup-submit").click();
   await expect(page.getByTestId("error-banner").last()).toHaveAttribute("data-code", "value_out_of_range");
-  await shot(page, "11-error-overflow-guard.png");
+  await shot(page, "11-error-overflow-guard.png", [page.getByTestId("error-banner").last(), page.getByTestId("panel-topup")]);
 
   assertOnlyCiphertext(reqs);
 });
@@ -134,7 +133,7 @@ test("key export, browser restart and import", async ({ page, context, browser }
   await expect(page.getByTestId("transact-balance-value")).toHaveText("Rp 36.500,00");
 
   // export (warning modal first)
-  await page.getByTestId("tab-keys").click();
+  await nav(page, "keys");
   await page.getByTestId("keys-export").click();
   await expect(page.getByTestId("export-modal")).toContainText("secret key");
   await shot(page, "12-export-warning.png");
@@ -153,7 +152,7 @@ test("key export, browser restart and import", async ({ page, context, browser }
   const restarted = await browser.newContext({ storageState: state, viewport: { width: 1400, height: 1000 } });
   const p2 = await restarted.newPage();
   await ready(p2);
-  await p2.getByTestId("user-dave").click();
+  await switchUser(p2, "dave");
   expect(await checkBalance(p2)).toBe("Rp 36.500,00");
   await restarted.close();
 
@@ -162,7 +161,7 @@ test("key export, browser restart and import", async ({ page, context, browser }
   const p3 = await fresh.newPage();
   await ready(p3);
   await expect(p3.getByTestId("user-list")).toHaveCount(0);
-  await p3.getByTestId("tab-keys").click();
+  await nav(p3, "keys");
   await p3.getByTestId("import-user").fill("dave");
   await p3.getByTestId("import-file").setInputFiles(zipPath);
   await p3.getByTestId("import-submit").click();
@@ -171,27 +170,103 @@ test("key export, browser restart and import", async ({ page, context, browser }
   await loadHistory(p3);
   await expect(p3.getByTestId("history-row")).toHaveCount(1);
   await expect(p3.getByTestId("history-row").first()).toContainText("P002");
-  await shot(p3, "13-import-restored.png");
+  await shot(p3, "13-import-restored.png", p3.getByTestId("panel-history"));
 
   // the same keys imported under an id that was never activated -> 404
-  await p3.getByTestId("tab-keys").click();
+  await nav(p3, "keys");
   await p3.getByTestId("import-user").fill("ghost");
   await p3.getByTestId("import-file").setInputFiles(zipPath);
   await p3.getByTestId("import-submit").click();
   await expect(p3.getByTestId("keys-message")).toContainText("ghost");
-  await p3.getByTestId("tab-balance").click();
+  await nav(p3, "balance");
   await p3.getByTestId("balance-check").click();
   await expect(p3.getByTestId("error-banner").last()).toHaveAttribute("data-code", "account_not_found");
-  await shot(p3, "14-error-account-not-found.png");
+  await shot(p3, "14-error-account-not-found.png", [p3.getByTestId("error-banner").last(), p3.getByTestId("panel-balance")]);
 
   // a corrupted zip is rejected
   const bad = testInfo.outputPath("bad.zip");
   fs.writeFileSync(bad, "not a zip");
-  await p3.getByTestId("tab-keys").click();
+  await nav(p3, "keys");
   await p3.getByTestId("import-user").fill("eve");
   await p3.getByTestId("import-file").setInputFiles(bad);
   await p3.getByTestId("import-submit").click();
   await expect(p3.getByTestId("error-banner").last()).toHaveAttribute("data-code", "keys_corrupt");
   await fresh.close();
   expect(path.basename(zipPath)).toBe("dave-keys.zip");
+});
+
+// Scenario 4: the shopper's view (technical details off) through every screen
+// of the shop flow, the account and wallet pages, and the phone layout. Also checks that catalog images (image_url) load and are framed by zoom/pan.
+test("shopper screens and phone layout", async ({ page }) => {
+  await ready(page);
+  await page.getByTestId("dev-toggle").click();
+  await expect(page.getByTestId("dev-toggle")).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByTestId("dev-panel")).toHaveCount(0);
+
+  // catalog, before any account exists
+  await expect(page.getByTestId("storefront")).toBeVisible();
+  const img = page.getByTestId("product-image-P001");
+  await expect(img).toBeVisible();
+  await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0), { timeout: 15_000 }).toBe(true);
+  // zoom/pan from the catalog (P001: zoom 1, pan 0.5, 0) frame the picture
+  await expect(img).toHaveCSS("object-position", "50% 0%");
+  await expect(img).toHaveCSS("object-fit", "cover");
+  await shot(page, "15-catalog.png");
+
+  // product page: quantity stepper and subtotal
+  await page.getByTestId("product-P003").click();
+  await page.getByRole("button", { name: "Tambah" }).click();
+  await expect(page.getByTestId("transact-qty")).toHaveValue("2");
+  await expect(page.getByTestId("product-detail")).toContainText("Rp 35.000,00");
+  await shot(page, "16-product-detail.png", [page.getByTestId("crumb-catalog"), page.getByTestId("product-checkout")]);
+
+  // checkout without an account points to account creation
+  await page.getByTestId("product-checkout").click();
+  await expect(page.getByTestId("panel-transact")).toContainText("perlu akun");
+  await shot(page, "17-checkout-no-account.png", page.getByTestId("panel-transact"));
+
+  // account page (shopper view: no parameter profile, default is used)
+  await nav(page, "activate");
+  await expect(page.getByTestId("activate-profile")).toBeHidden();
+  await page.getByTestId("activate-user").fill("frida");
+  await page.getByTestId("activate-submit").click();
+  await expect(page.getByTestId("activate-status")).toContainText("frida");
+  await shot(page, "18-account.png", page.getByTestId("panel-activate"));
+
+  // wallet: top up, then look at the balance
+  await nav(page, "topup");
+  await page.getByTestId("topup-amount").fill("100000");
+  await page.getByTestId("topup-submit").click();
+  await expect(page.getByTestId("topup-balance-value")).toHaveText("Rp 100.000,00");
+  await page.getByTestId("balance-check").click();
+  await expect(page.getByTestId("balance-value")).toHaveText("Rp 100.000,00");
+  await shot(page, "19-wallet.png", [page.getByTestId("panel-topup"), page.getByTestId("panel-balance")]);
+
+  // catalog -> product -> checkout with a discount code -> receipt
+  await nav(page, "transact");
+  await page.getByTestId("product-P003").click();
+  await page.getByTestId("transact-qty").fill("2");
+  await page.getByTestId("product-checkout").click();
+  await page.getByTestId("transact-discount").selectOption("COMBO");
+  await expect(page.getByTestId("panel-transact")).toContainText("Rp 31.000,00"); // local estimate
+  await shot(page, "20-checkout.png", page.getByTestId("panel-transact"));
+  await page.getByTestId("transact-submit").click();
+  await expect(page.getByTestId("transact-total-value")).toHaveText("Rp 31.000,00");
+  await expect(page.getByTestId("transact-balance-value")).toHaveText("Rp 69.000,00");
+  await expect(page.getByTestId("transact-total-ct")).toHaveCount(0); // ciphertexts hidden
+  await shot(page, "21-receipt.png", page.getByTestId("panel-transact"));
+
+  // orders
+  await loadHistory(page);
+  await expect(page.getByTestId("history-row")).toHaveCount(1);
+  await shot(page, "22-orders.png", page.getByTestId("panel-history"));
+
+  // phone layout
+  await page.setViewportSize({ width: 390, height: 844 });
+  await nav(page, "transact");
+  await shot(page, "23-phone-catalog.png");
+  await page.getByTestId("product-P001").click();
+  await shot(page, "24-phone-product.png", page.getByTestId("product-checkout"));
+  await page.getByTestId("product-checkout").click();
+  await shot(page, "25-phone-checkout.png", page.getByTestId("panel-transact"));
 });

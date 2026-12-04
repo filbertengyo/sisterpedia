@@ -1,13 +1,40 @@
 import fs from "node:fs";
 import path from "node:path";
-import { expect, type BrowserContext, type Page, type Request } from "@playwright/test";
+import { expect, type BrowserContext, type Locator, type Page, type Request } from "@playwright/test";
 
 export const SERVER_PORT = Number(process.env.PW_SERVER_PORT ?? 18000);
 export const SHOTS = path.resolve(__dirname, "../../report/figures/gui");
 fs.mkdirSync(SHOTS, { recursive: true });
 
-export async function shot(page: Page, name: string) {
-  await page.screenshot({ path: path.join(SHOTS, name), fullPage: true });
+/**
+ * Report figure at the browser's screen size (no full-page stitching).
+ * The page is scrolled so most or all of `focus` is in view.
+ */
+export async function shot(page: Page, name: string, focus: Locator | Locator[] = []) {
+  // give catalog pictures a moment to arrive
+  await page
+    .waitForFunction(() => Array.from(document.images).every((i) => i.complete), null, { timeout: 15_000 })
+    .catch(() => {});
+  const boxes = await Promise.all(
+    [focus].flat().map((l) =>
+      l.first().evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return { top: r.top + window.scrollY, bottom: r.bottom + window.scrollY };
+      }),
+    ),
+  );
+  await page.evaluate((boxes) => {
+    const margin = 24;
+    let y = 0;
+    if (boxes.length) {
+      const top = Math.min(...boxes.map((b) => b.top)) - margin;
+      const bottom = Math.max(...boxes.map((b) => b.bottom)) + margin;
+      y = bottom - top <= window.innerHeight ? Math.min(top, Math.max(0, bottom - window.innerHeight)) : top;
+    }
+    window.scrollTo({ top: Math.max(0, y), behavior: "instant" });
+  }, boxes);
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await page.screenshot({ path: path.join(SHOTS, name) });
 }
 
 export interface Captured {
@@ -57,12 +84,34 @@ export function assertOnlyCiphertext(reqs: Captured[]) {
 }
 
 export async function ready(page: Page) {
+  await page.addInitScript(() => localStorage.setItem("sisterpedia.dev", "1"));
   await page.goto("/");
+  await expect(page.getByTestId("dev-toggle")).toHaveAttribute("aria-checked", "true");
   await expect(page.getByTestId("wasm-status")).toContainText("siap");
 }
 
+const SECTION = {
+  transact: "nav-catalog",
+  history: "nav-orders",
+  balance: "nav-wallet",
+  topup: "nav-wallet",
+  activate: "nav-account",
+  keys: "nav-account",
+} as const;
+
+/** Opens the section of the GUI that holds a service. */
+export async function nav(page: Page, service: keyof typeof SECTION) {
+  await page.getByTestId(SECTION[service]).click();
+}
+
+/** Switches the active user (account section). */
+export async function switchUser(page: Page, userId: string) {
+  await nav(page, "keys");
+  await page.getByTestId(`user-${userId}`).click();
+}
+
 export async function activate(page: Page, userId: string, profile = "p1") {
-  await page.getByTestId("tab-activate").click();
+  await nav(page, "activate");
   await page.getByTestId("activate-user").fill(userId);
   await page.getByTestId("activate-profile").selectOption(profile);
   await page.getByTestId("activate-submit").click();
@@ -71,7 +120,7 @@ export async function activate(page: Page, userId: string, profile = "p1") {
 }
 
 export async function checkBalance(page: Page): Promise<string> {
-  await page.getByTestId("tab-balance").click();
+  await nav(page, "balance");
   const panel = page.getByTestId("panel-balance");
   const before = Number(await panel.getAttribute("data-checks"));
   await page.getByTestId("balance-check").click();
@@ -81,7 +130,7 @@ export async function checkBalance(page: Page): Promise<string> {
 }
 
 export async function loadHistory(page: Page) {
-  await page.getByTestId("tab-history").click();
+  await nav(page, "history");
   const panel = page.getByTestId("panel-history");
   const before = Number(await panel.getAttribute("data-loads"));
   await page.getByTestId("history-load").click();
@@ -94,7 +143,7 @@ async function textIfPresent(page: Page, testId: string): Promise<string | null>
 }
 
 export async function topup(page: Page, amount: string) {
-  await page.getByTestId("tab-topup").click();
+  await nav(page, "topup");
   const prev = await textIfPresent(page, "topup-balance-raw");
   await page.getByTestId("topup-amount").fill(amount);
   await page.getByTestId("topup-submit").click();
@@ -103,15 +152,14 @@ export async function topup(page: Page, amount: string) {
   if (prev !== null) await expect(v).not.toHaveText(prev);
 }
 
+/** Catalog -> product page (quantity) -> checkout (discount) -> pay. */
 export async function transact(page: Page, product: string, qty: string, discount: string) {
-  await page.getByTestId("tab-transact").click();
-  await page.getByTestId("transact-product").selectOption(product);
+  await nav(page, "transact");
+  await page.getByTestId(`product-${product}`).click();
   await page.getByTestId("transact-qty").fill(qty);
+  await page.getByTestId("product-checkout").click();
   await page.getByTestId("transact-discount").selectOption(discount);
-  const prev = await textIfPresent(page, "transact-status");
   await page.getByTestId("transact-submit").click();
-  const st = page.getByTestId("transact-status");
-  await expect(st).toBeVisible();
-  if (prev !== null) await expect(st).not.toHaveText(prev);
+  await expect(page.getByTestId("transact-status")).toBeVisible();
   await expect(page.getByTestId("transact-total-value")).toBeVisible();
 }

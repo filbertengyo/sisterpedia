@@ -31,7 +31,7 @@ export function buildCsp(nonce: string): string {
     "script-src-attr 'none'",
     "worker-src 'self'",
     `connect-src 'self' ${SERVER_ORIGIN}`.trim(),
-    "img-src 'self' data: blob:",
+    "img-src 'self' https: data: blob:",
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self'",
     "object-src 'none'",

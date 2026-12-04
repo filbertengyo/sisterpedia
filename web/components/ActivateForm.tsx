@@ -8,6 +8,7 @@ import { validateUserId } from "@/lib/validate";
 import { CipherPreview } from "./CipherPreview";
 import { DecryptedValue } from "./DecryptedValue";
 import type { Runner } from "./runner";
+import { useDev } from "./prefs";
 import s from "./shop.module.css";
 
 export function ActivateForm({ profiles, defaultProfile, run, onActivated }: { profiles: ProfileInfo[]; defaultProfile: string; run: Runner; onActivated: (userId: string) => void }) {
@@ -17,6 +18,7 @@ export function ActivateForm({ profiles, defaultProfile, run, onActivated }: { p
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ActivateResult | null>(null);
   const v = validateUserId(userId);
+  const dev = useDev();
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -35,9 +37,11 @@ export function ActivateForm({ profiles, defaultProfile, run, onActivated }: { p
 
   return (
     <div className={s.card} data-testid="panel-activate">
-      <h2>Activate — buat akun dan kunci CKKS</h2>
+      <h2>Buat akun belanja</h2>
       <p className={s.hint}>
-        Browser membangkitkan secret key, public key, dan relinearization key, mengenkripsi saldo awal 0, lalu mengirim parameter publik, pk, rlk, dan Enc(0) ke server.
+        {dev
+          ? "Browser membangkitkan secret key, public key, dan relinearization key, mengenkripsi saldo awal 0, lalu mengirim parameter publik, pk, rlk, dan Enc(0) ke server."
+          : "Kunci akun dibuat dan disimpan di browser ini. Simpan cadangannya lewat bagian Kunci."}
       </p>
       <form className={s.form} onSubmit={submit}>
         <label className={s.field}>
@@ -45,7 +49,7 @@ export function ActivateForm({ profiles, defaultProfile, run, onActivated }: { p
           <input value={userId} onChange={(e) => setUserId(e.target.value.trim())} onBlur={() => setTouched(true)} placeholder="mis. vanessa" data-testid="activate-user" />
           {touched && !v.ok && <span className={s.fieldError}>{v.message}</span>}
         </label>
-        <label className={s.field}>
+        <label className={s.field} hidden={!dev}>
           Profil parameter
           <select value={profile} onChange={(e) => setProfile(e.target.value)} data-testid="activate-profile">
             {profiles.map((p) => (
@@ -56,10 +60,10 @@ export function ActivateForm({ profiles, defaultProfile, run, onActivated }: { p
           </select>
         </label>
         <button className={s.button} disabled={busy} data-testid="activate-submit">
-          {busy ? "Membangkitkan kunci..." : "Aktifkan akun"}
+          {busy ? "Membuat kunci..." : "Buat akun"}
         </button>
       </form>
-      {info && (
+      {dev && info && (
         <p className={s.small}>
           {info.name}: LogN {info.logN}, {info.slots} slot, skala 2^{info.logDefaultScale}, log2(QP) ≈ {info.logQP.toFixed(0)}, batas nilai aman ±{info.maxValue.toLocaleString("id-ID")}
         </p>
@@ -67,13 +71,13 @@ export function ActivateForm({ profiles, defaultProfile, run, onActivated }: { p
       {result && (
         <>
           <div className={s.success} data-testid="activate-status">
-            Status: {result.status} — akun <b>{result.user_id}</b> ({result.profile})
+            Akun <b>{result.user_id}</b> siap dipakai.{dev ? ` Status: ${result.status}, profil ${result.profile}.` : " Isi saldo di Dompet untuk mulai belanja."}
           </div>
-          <div className={s.sideBySide}>
+          <div className={s.sideBySide} hidden={!dev}>
             <CipherPreview label="Saldo awal" view={result.enc_balance} testId="activate-ct" />
             <DecryptedValue label="Saldo awal" value={result.balance} raw={result.balance_raw} testId="activate-balance" />
           </div>
-          <dl className={s.kv}>
+          <dl className={s.kv} hidden={!dev}>
             <dt>Public key (dikirim)</dt>
             <dd>{formatBytes(result.artifact_bytes.public_key)}</dd>
             <dt>Relinearization key (dikirim)</dt>

@@ -76,7 +76,7 @@ Daftar kosong dikembalikan sebagai `[]`. Urutan: terlama ke terbaru.
 Data non-sensitif untuk klien (ID produk, nama, harga dasar, aturan diskon):
 ```json
 {
-  "products": [{"product_id": "P001", "numeric_id": 1, "name": "Kue Coklat", "base_price": 12500}],
+  "products": [{"product_id": "P001", "numeric_id": 1, "name": "Nezuko Kamado", "base_price": 12500, "image_url": "https://…", "zoom": 1, "pan_x": 0.5, "pan_y": 0}],
   "discounts": [{"code": "COMBO", "numeric_id": 3, "percent": 0.1, "fixed": 500}]
 }
 ```

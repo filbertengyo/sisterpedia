@@ -1,53 +1,107 @@
+/* graph paper, ballpoint ink, strawberry marker, highlighter and washi tape */
 :root {
-  --bg: #f7f8fa;
+  --paper: #fffdf6;
+  --grid: #dde8f5;
+  --margin-line: #f4a6b9;
+  --bg: #fffdf6;
   --panel: #ffffff;
-  --fg: #17191c;
-  --muted: #5f6670;
-  --border: #dde1e6;
-  --code: #eef1f5;
-  --accent: #3156d3;
-  --accent-soft: #e8edfd;
+  --fg: #1f2547;
+  --ink: #1f2547;
+  --muted: #565b7d;
+  --border: #c9cde0;
+  --code: #f1f3fa;
+  --accent: #e5265f;
+  --accent-ink: #ffffff;
+  --accent-text: #c21a4e;
+  --accent-soft: #ffe0ea;
+  --marker: #fff06a;
+  --tint: #ffe9c7;
+  --tape-pink: rgba(255, 140, 175, 0.55);
+  --tape-mint: rgba(120, 215, 185, 0.6);
+  --tape-yellow: rgba(255, 220, 80, 0.6);
   --ok: #1a7f45;
   --ok-soft: #e6f5ec;
-  --warn: #b7791f;
-  --warn-soft: #fdf4e3;
+  --warn: #9a6200;
+  --warn-soft: #fff4da;
   --danger: #c0262d;
   --danger-soft: #fdecec;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #111318;
-    --panel: #181b21;
-    --fg: #e8eaee;
-    --muted: #9aa3ad;
-    --border: #2b3038;
-    --code: #20242c;
-    --accent: #6e8ef5;
-    --accent-soft: #1e2744;
-    --ok: #4cc584;
-    --ok-soft: #14291e;
-    --warn: #e0a84a;
-    --warn-soft: #2c2416;
-    --danger: #f06b70;
-    --danger-soft: #34191b;
-  }
+  --wobble: 255px 12px 225px 10px / 12px 225px 10px 255px;
+  color-scheme: light;
 }
 
 * {
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html,
 body {
   margin: 0;
   padding: 0;
-  background: var(--bg);
   color: var(--fg);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 
+/* Graph paper with a notebook margin line. */
+body {
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(90deg, transparent 0 46px, var(--margin-line) 46px 48px, transparent 48px),
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    24px 24px,
+    24px 24px;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-hand), var(--font-body), cursive;
+  font-weight: 700;
+  line-height: 1.05;
+}
+
 a {
-  color: var(--accent);
+  color: var(--accent-text);
+}
+
+code {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.9em;
+  background: var(--code);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+:focus-visible {
+  outline: 3px dashed var(--accent);
+  outline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+  body {
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size:
+      24px 24px,
+      24px 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
 }
