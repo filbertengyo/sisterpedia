@@ -102,15 +102,30 @@ func (sc ServerCrypto) Verify(ciphertext Ciphertext) error {
 // Without it, subtracting a bill from a balance would mix slightly different
 // scales and the error would grow with the size of the balance.
 func (sc ServerCrypto) EncryptScalarForMul(value float64, level int) (Ciphertext, error) {
+	return sc.EncryptVectorForMul([]float64{value}, level)
+}
+
+// EncryptVectorForMul is EncryptScalarForMul for a vector of constants, one
+// per slot (at most Profile.Slots() of them; unused slots hold 0). Multiplying
+// a ciphertext at the given level by the result with Evaluator.MulFull scales
+// each slot by its own constant and keeps the product at exactly the default
+// scale. level must be in [1, MaxLevel()], since level 0 cannot be rescaled;
+// otherwise, or for too many values, it returns ErrInvalidArgument. Other
+// errors wrap ErrEncryption.
+func (sc ServerCrypto) EncryptVectorForMul(values []float64, level int) (Ciphertext, error) {
 	params := sc.PublicKeyset().Profile().params
 	if level < 1 || level > params.MaxLevel() {
-		return Ciphertext{}, ErrInvalidArgument
+		return Ciphertext{}, util.NewEmbeddedError("level is out of range", ErrInvalidArgument)
+	}
+
+	if len(values) > params.MaxSlots() {
+		return Ciphertext{}, util.NewEmbeddedError("vector is longer than the available slots", ErrInvalidArgument)
 	}
 
 	plaintext := ckks.NewPlaintext(params, level)
 	plaintext.Scale = rlwe.NewScale(params.Q()[level])
 
-	err := sc.encoder.Encode([]float64{value}, plaintext)
+	err := sc.encoder.Encode(values, plaintext)
 	if err != nil {
 		return Ciphertext{}, fmt.Errorf("%w: %w", ErrEncryption, err)
 	}

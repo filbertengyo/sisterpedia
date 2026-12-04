@@ -174,3 +174,42 @@ func ExampleEvaluator_MulSingle() {
 	fmt.Printf("%.2f\n", value)
 	// Output: 22500.00
 }
+
+func ExampleEvaluator_Rotate() {
+	profile, _ := ckks.GetProfile("p1")
+	keys, _ := profile.GenKeys()
+	client, _ := keys.NewClientCrypto()
+	eval := client.NewEvaluator()
+	ct, _ := client.EncryptVector([]float64{10, 20, 30, 40})
+
+	rotated, err := eval.Rotate(ct, 1)
+	if err != nil {
+		log.Fatal(err)
+	}
+	values, _ := client.DecryptVector(rotated, 3)
+	fmt.Printf("%.2f %.2f %.2f\n", values[0], values[1], values[2])
+
+	// Rotations beyond the rotation keys are refused.
+	_, err = eval.Rotate(ct, 1<<profile.GaloisKeyCount())
+	fmt.Println(errors.Is(err, ckks.ErrInvalidArgument))
+	// Output:
+	// 20.00 30.00 40.00
+	// true
+}
+
+func ExampleEvaluator_InnerSum() {
+	profile, _ := ckks.GetProfile("p1")
+	keys, _ := profile.GenKeys()
+	client, _ := keys.NewClientCrypto()
+	eval := client.NewEvaluator()
+	subtotals, _ := client.EncryptVector([]float64{25000, 15000, 27000})
+
+	// n must be a power of two: 4 covers the three subtotals.
+	total, err := eval.InnerSum(subtotals, 4)
+	if err != nil {
+		log.Fatal(err)
+	}
+	value, _ := client.DecryptScalar(total)
+	fmt.Printf("%.2f\n", value)
+	// Output: 67000.00
+}
