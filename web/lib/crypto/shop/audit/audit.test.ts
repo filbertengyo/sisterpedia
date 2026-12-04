@@ -25,8 +25,11 @@ vi.mock("../rpc", () => ({
       case "encryptTransaction":
         return `meta:${JSON.stringify(arg)}`;
       case "decryptTransaction": {
-        const m = JSON.parse(String(arg).slice(5)) as { pid: string; qty: number; dsc: string };
-        return { productId: m.pid, quantity: m.qty, discountId: m.dsc, warning: null };
+        const m = JSON.parse(String(arg).slice(5)) as { items: { pid: string; qty: number; dsc: string }[] };
+        return {
+          items: m.items.map((i) => ({ productId: i.pid, quantity: i.qty, discountId: i.dsc })),
+          warning: null,
+        };
       }
       default:
         throw new Error(`unexpected rpc ${method}`);
@@ -196,7 +199,7 @@ describe("audit mode", () => {
     await shop.transact({ userId: "alice", productId: "P001", quantity: 1 });
     await shop.transact({ userId: "alice", productId: "P002", quantity: 1 });
     server.cheat.history = (txs) => [
-      { ...txs[0], enc_metadata: `meta:${JSON.stringify({ pid: "P005", qty: 1, dsc: "" })}` }, // altered
+      { ...txs[0], enc_metadata: `meta:${JSON.stringify({ items: [{ pid: "P005", qty: 1, dsc: "" }] })}` }, // altered
       // txs[1] dropped
       { transaction_id: "forged", enc_metadata: txs[0].enc_metadata, enc_total: "ct:1", created_at: new Date().toISOString() },
     ];

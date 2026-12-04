@@ -3,14 +3,14 @@
     "body": null,
     "body_bytes": 0,
     "method": "GET",
-    "path": "/accounts/u01-p1-633980/balance"
+    "path": "/accounts/u01-p1-3578/balance"
   },
   "response": {
     "body": {
       "enc_balance": "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1Byb2ZpbGUB/4IAAQpDaXBoZXJ0ZXh0AQoA... [Base64 dipotong: 524888 karakter, 393664 byte biner]",
-      "user_id": "u01-p1-633980"
+      "user_id": "u01-p1-3578"
     },
-    "body_bytes": 524933,
+    "body_bytes": 524931,
     "status": 200
   }
 }

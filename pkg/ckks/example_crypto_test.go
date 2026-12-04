@@ -256,7 +256,7 @@ func ExampleServerCrypto_EncryptVector() {
 	profile, _ := ckks.GetProfile("p1")
 	keys, _ := profile.GenKeys()
 	client, _ := keys.NewClientCrypto()
-	// [product_num, quantity, discount_num], as in enc_metadata.
+	// One value per slot, e.g. the quantities of a cart.
 	ct, err := client.EncryptVector([]float64{1, 2, 3})
 	if err != nil {
 		log.Fatal(err)

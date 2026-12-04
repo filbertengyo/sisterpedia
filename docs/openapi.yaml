@@ -87,8 +87,7 @@ paths:
       summary: Get the product and discount catalog
       description: |
         Returns the plaintext (non-sensitive) catalog. Clients need it to show
-        prices and to map `product_id` and discount `code` to the numeric IDs
-        they pack into `enc_metadata`.
+        prices, names and discounts.
       responses:
         "200":
           description: The catalog.
@@ -377,8 +376,10 @@ paths:
                 enc_metadata:
                   $ref: "#/components/schemas/EncValue"
                   description: |
-                    Encrypted vector `[product_num, quantity, discount_num]` in slots 0..2,
-                    using the catalog's `numeric_id` values. Stored as-is for the history.
+                    Encrypted transaction log (Go: `contract.EncryptTransactionLog`) holding
+                    every item of the order as product ID, quantity and discount code.
+                    The server never reads it; it is stored as-is for the history.
+                    This endpoint takes one product, so the log holds one item.
             example:
               product_id: P001
               discount_code: COMBO
@@ -437,9 +438,11 @@ paths:
         - lang: go
           label: Go (building the body)
           source: |
-            // 2 × P001 (numeric_id 1) with COMBO (numeric_id 3).
+            // 2 × P001 with COMBO.
             quantity, _ := client.EncryptScalar(2)
-            metadata, _ := client.EncryptVector([]float64{1, 2, 3})
+            metadata, _ := contract.EncryptTransactionLog(client, contract.TransactionLog{
+                Items: []contract.TransactionItem{{ProductNumber: "P001", Quantity: 2, DiscountNumber: "COMBO"}},
+            })
             encQuantity, _ := codec.CiphertextToB64(quantity)
             encMetadata, _ := codec.CiphertextToB64(metadata)
 
@@ -508,8 +511,10 @@ paths:
           label: Go (reading an entry)
           source: |
             ct, _ := codec.CiphertextFromB64(entry.EncMetadata)
-            meta, _ := client.DecryptVector(ct, 3)
-            product, qty, discount := math.Round(meta[0]), math.Round(meta[1]), math.Round(meta[2])
+            log, _ := contract.DecryptTransactionLog(client, ct)
+            for _, item := range log.Items {
+                fmt.Println(item.ProductNumber, item.Quantity, item.DiscountNumber, log.IsNoisy)
+            }
 
 components:
   parameters:

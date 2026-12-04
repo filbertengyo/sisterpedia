@@ -15,10 +15,11 @@ func ExampleEncryptTransactionLog() {
 	client, _ := keys.NewClientCrypto()
 
 	entry := contract.TransactionLog{
-		Id:             "01JABCDEF0123456789XYZ",
-		ProductNumber:  "P001",
-		Quantity:       2,
-		DiscountNumber: "COMBO",
+		Id: "01JABCDEF0123456789XYZ",
+		Items: []contract.TransactionItem{
+			{ProductNumber: "P001", Quantity: 2, DiscountNumber: "COMBO"},
+			{ProductNumber: "P003", Quantity: 1, DiscountNumber: "NONE"},
+		},
 	}
 	ciphertext, err := contract.EncryptTransactionLog(client, entry)
 	if err != nil {
@@ -33,7 +34,11 @@ func ExampleDecryptTransactionLog() {
 	keys, _ := profile.GenKeys()
 	client, _ := keys.NewClientCrypto()
 	ciphertext, _ := contract.EncryptTransactionLog(client, contract.TransactionLog{
-		Id: "01JABCDEF0123456789XYZ", ProductNumber: "P001", Quantity: 2, DiscountNumber: "COMBO",
+		Id: "01JABCDEF0123456789XYZ",
+		Items: []contract.TransactionItem{
+			{ProductNumber: "P001", Quantity: 2, DiscountNumber: "COMBO"},
+			{ProductNumber: "P003", Quantity: 1, DiscountNumber: "NONE"},
+		},
 	})
 
 	entry, err := contract.DecryptTransactionLog(client, ciphertext)
@@ -48,7 +53,7 @@ func ExampleDecryptTransactionLog() {
 	fmt.Println(errors.Is(err, contract.ErrMagicNumberMismatch))
 	fmt.Println(errors.Is(err, contract.ErrInvalidTransactionLog))
 	// Output:
-	// {Id:01JABCDEF0123456789XYZ ProductNumber:P001 Quantity:2 DiscountNumber:COMBO IsNoisy:false}
+	// {Id:01JABCDEF0123456789XYZ Items:[{ProductNumber:P001 Quantity:2 DiscountNumber:COMBO} {ProductNumber:P003 Quantity:1 DiscountNumber:NONE}] IsNoisy:false}
 	// true
 	// true
 }

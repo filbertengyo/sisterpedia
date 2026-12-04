@@ -13,11 +13,16 @@ type decryptTransactionArgs struct {
 	Ciphertext string
 }
 
+type transactionItemOutput struct {
+	ProductID  string `json:"productId"`
+	Quantity   int    `json:"quantity"`
+	DiscountID string `json:"discountId"`
+}
+
+// transactionOutput is one decrypted order: {items: [...], warning}.
 type transactionOutput struct {
-	ProductID  string  `json:"productId"`
-	Quantity   int     `json:"quantity"`
-	DiscountID string  `json:"discountId"`
-	Warning    *string `json:"warning"`
+	Items   []transactionItemOutput `json:"items"`
+	Warning *string                 `json:"warning"`
 }
 
 func decryptTransaction(args decryptTransactionArgs) (any, error) {
@@ -42,10 +47,14 @@ func decryptTransaction(args decryptTransactionArgs) (any, error) {
 		warning = &w
 	}
 
-	return transactionOutput{
-		ProductID:  log.ProductNumber,
-		Quantity:   log.Quantity,
-		DiscountID: log.DiscountNumber,
-		Warning:    warning,
-	}, nil
+	items := make([]transactionItemOutput, len(log.Items))
+	for i, item := range log.Items {
+		items[i] = transactionItemOutput{
+			ProductID:  item.ProductNumber,
+			Quantity:   item.Quantity,
+			DiscountID: item.DiscountNumber,
+		}
+	}
+
+	return transactionOutput{Items: items, Warning: warning}, nil
 }

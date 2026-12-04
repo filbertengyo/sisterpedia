@@ -5,54 +5,63 @@ import (
 	"slices"
 )
 
-// TransactionLog is one purchase record in plaintext, as packed into a single
-// ciphertext by EncryptTransactionLog. The string fields are short
-// identifiers; each 6 bytes take one slot.
-type TransactionLog struct {
-	// Id is the transaction ID, e.g. a ULID.
-	Id string
+// TransactionItem is one line of a purchase: a product, how many of it, and
+// the discount applied to that line.
+type TransactionItem struct {
 	// ProductNumber identifies the product, e.g. "P001".
 	ProductNumber string
-	// Quantity is the number of items bought.
+	// Quantity is the number of units bought.
 	Quantity int
 	// DiscountNumber identifies the discount, e.g. "COMBO" or "NONE".
 	DiscountNumber string
+}
+
+// TransactionLog is one purchase record in plaintext, as packed into a single
+// ciphertext by EncryptTransactionLog. It holds every item of the order. The
+// string fields are short identifiers; each 6 bytes take one slot.
+type TransactionLog struct {
+	// Id is the transaction ID, e.g. a ULID.
+	Id string
+	// Items are the order's lines, in order. There is at least one.
+	Items []TransactionItem
 	// IsNoisy is set by DecryptTransactionLog when some decrypted slot was more
 	// than WarnNoiseTolerance away from an integer. The values are still the
 	// rounded best guess. It is ignored by EncryptTransactionLog.
 	IsNoisy bool
 }
 
-// TransactionLogMagicNumber0 is stored in slot 0 of every encrypted
+// TransactionLogMagicNumber1 is stored in slot 0 of every encrypted
 // transaction log so DecryptTransactionLog can recognize the format.
-const TransactionLogMagicNumber0 int = 515710 // SISTL0
+const TransactionLogMagicNumber1 int = 515711 // SISTL1
+
+const minItemSlots = 3
 
 // EncryptTransactionLog packs log into one vector and encrypts it with
 // encryptor, any value with an EncryptVector([]float64) (CT, error) method
-// (such as ckks.ServerCrypto or ckks.ClientCrypto). The vector layout is:
-// magic number, total length, then each string as its length followed by its
-// packed chunks, with the quantity between product and discount. It returns
-// the ciphertext, or the encryptor's error.
+// (such as ckks.ServerCrypto or ckks.ClientCrypto).
 func EncryptTransactionLog[CT any](encryptor encryptor[CT], log TransactionLog) (CT, error) {
-	logId := encodeString(log.Id)
-	productNumber := encodeString(log.ProductNumber)
-	discountNumber := encodeString(log.DiscountNumber)
+	if len(log.Items) == 0 {
+		var zero CT
+		return zero, ErrNoItems
+	}
 
-	vectorSize := len(logId) + len(productNumber) + len(discountNumber) + 6
+	body := slices.Concat(encodeField(log.Id), []float64{float64(len(log.Items))})
+	for _, item := range log.Items {
+		body = slices.Concat(body,
+			encodeField(item.ProductNumber),
+			[]float64{float64(item.Quantity)},
+			encodeField(item.DiscountNumber),
+		)
+	}
 
-	vector := slices.Concat(
-		[]float64{float64(TransactionLogMagicNumber0)},
-		[]float64{float64(vectorSize)},
-		[]float64{float64(len(logId))},
-		logId,
-		[]float64{float64(len(productNumber))},
-		productNumber,
-		[]float64{float64(log.Quantity)},
-		[]float64{float64(len(discountNumber))},
-		discountNumber,
-	)
+	header := []float64{float64(TransactionLogMagicNumber1), float64(len(body) + 2)}
 
-	return encryptor.EncryptVector(vector)
+	return encryptor.EncryptVector(slices.Concat(header, body))
+}
+
+func encodeField(s string) []float64 {
+	chunks := encodeString(s)
+	return slices.Concat([]float64{float64(len(chunks))}, chunks)
 }
 
 // WarnNoiseTolerance is the largest distance from an integer that a decrypted
@@ -67,9 +76,11 @@ const MaxNoiseTolerance float64 = 0.4
 // with a DecryptVector(CT, int) ([]float64, error) method (such as
 // ckks.ClientCrypto) and ciphertext is its output. It returns the log, with
 // IsNoisy set if the values were close to unreadable. It fails with
-// ErrMagicNumberMismatch if the ciphertext is not a transaction log,
-// ErrUnexpectedEndOfVector if a length field points past the end, ErrTooNoisy
-// if a slot is beyond MaxNoiseTolerance, or the decryptor's own error.
+// ErrMagicNumberMismatch if the ciphertext is not a transaction log (of this
+// format), ErrUnexpectedEndOfVector if a length or the item count points past
+// the end, ErrNoItems if the log holds no item, ErrTrailingData if the vector
+// is longer than its items, ErrTooNoisy if a slot is beyond
+// MaxNoiseTolerance, or the decryptor's own error.
 func DecryptTransactionLog[CT any](decryptor decryptor[CT], ciphertext CT) (TransactionLog, error) {
 	seedValues, err := decryptor.DecryptVector(ciphertext, 2)
 	if err != nil {
@@ -80,7 +91,7 @@ func DecryptTransactionLog[CT any](decryptor decryptor[CT], ciphertext CT) (Tran
 		return TransactionLog{}, ErrUnexpectedEndOfVector
 	}
 
-	if int(math.Round(seedValues[0])) != TransactionLogMagicNumber0 {
+	if int(math.Round(seedValues[0])) != TransactionLogMagicNumber1 {
 		return TransactionLog{}, ErrMagicNumberMismatch
 	}
 
@@ -94,94 +105,107 @@ func DecryptTransactionLog[CT any](decryptor decryptor[CT], ciphertext CT) (Tran
 		return TransactionLog{}, err
 	}
 
-	// Read Log ID
-
-	offset := 2
-	if offset+1 > len(values) {
-		return TransactionLog{}, ErrUnexpectedEndOfVector
+	r := &reader{values: values, pos: 2}
+	log, err := readTransactionLog(r)
+	if err != nil {
+		return TransactionLog{}, err
 	}
 
-	logIdSizeValue := values[offset]
-	logIdSize := int(math.Round(logIdSizeValue))
-
-	offset += 1
-	if offset+logIdSize > len(values) {
-		return TransactionLog{}, ErrUnexpectedEndOfVector
-	}
-
-	logIdValues := values[offset : offset+logIdSize]
-	logId := decodeString(logIdValues)
-
-	// Read Product Number
-
-	offset += logIdSize
-	if offset+1 > len(values) {
-		return TransactionLog{}, ErrUnexpectedEndOfVector
-	}
-
-	productNumberSizeValue := values[offset]
-	productNumberSize := int(math.Round(productNumberSizeValue))
-
-	offset += 1
-	if offset+productNumberSize > len(values) {
-		return TransactionLog{}, ErrUnexpectedEndOfVector
-	}
-
-	productNumberValues := values[offset : offset+productNumberSize]
-	productNumber := decodeString(productNumberValues)
-
-	// Read Quantity
-
-	offset += productNumberSize
-	if offset+1 > len(values) {
-		return TransactionLog{}, ErrUnexpectedEndOfVector
-	}
-
-	quantityValue := values[offset]
-	quantity := int(math.Round(quantityValue))
-
-	// Read Discount Number
-
-	offset += 1
-	if offset+1 > len(values) {
-		return TransactionLog{}, ErrUnexpectedEndOfVector
-	}
-
-	discountNumberSizeValue := values[offset]
-	discountNumberSize := int(math.Round(discountNumberSizeValue))
-
-	offset += 1
-	if offset+discountNumberSize > len(values) {
-		return TransactionLog{}, ErrUnexpectedEndOfVector
-	}
-
-	discountNumberValues := values[offset : offset+discountNumberSize]
-	discountNumber := decodeString(discountNumberValues)
-
-	noiseSources := slices.Concat(
-		[]float64{
-			logIdSizeValue,
-			productNumberSizeValue,
-			discountNumberSizeValue,
-			quantityValue,
-		},
-		logIdValues,
-		productNumberValues,
-		discountNumberValues,
-	)
-
-	maxNoise := getMaxNoise(noiseSources)
-	isNoisy := maxNoise > WarnNoiseTolerance
-
+	maxNoise := getMaxNoise(r.read)
 	if maxNoise > MaxNoiseTolerance {
 		return TransactionLog{}, ErrTooNoisy
 	}
 
-	return TransactionLog{
-		Id:             logId,
-		ProductNumber:  productNumber,
-		Quantity:       quantity,
-		DiscountNumber: discountNumber,
-		IsNoisy:        isNoisy,
-	}, nil
+	log.IsNoisy = maxNoise > WarnNoiseTolerance
+
+	return log, nil
+}
+
+func readTransactionLog(r *reader) (TransactionLog, error) {
+	id, err := r.str()
+	if err != nil {
+		return TransactionLog{}, err
+	}
+
+	count, err := r.int()
+	if err != nil {
+		return TransactionLog{}, err
+	}
+
+	if count < 1 {
+		return TransactionLog{}, ErrNoItems
+	}
+
+	if count > r.remaining()/minItemSlots {
+		return TransactionLog{}, ErrUnexpectedEndOfVector
+	}
+
+	items := make([]TransactionItem, count)
+	for i := range items {
+		items[i].ProductNumber, err = r.str()
+		if err != nil {
+			return TransactionLog{}, err
+		}
+
+		items[i].Quantity, err = r.int()
+		if err != nil {
+			return TransactionLog{}, err
+		}
+
+		items[i].DiscountNumber, err = r.str()
+		if err != nil {
+			return TransactionLog{}, err
+		}
+	}
+
+	if r.remaining() != 0 {
+		return TransactionLog{}, ErrTrailingData
+	}
+
+	return TransactionLog{Id: id, Items: items}, nil
+}
+
+type reader struct {
+	values []float64
+	pos    int
+	read   []float64
+}
+
+func (r *reader) remaining() int {
+	return len(r.values) - r.pos
+}
+
+func (r *reader) take(n int) ([]float64, error) {
+	if n < 0 || n > r.remaining() {
+		return nil, ErrUnexpectedEndOfVector
+	}
+
+	values := r.values[r.pos : r.pos+n]
+	r.pos += n
+	r.read = append(r.read, values...)
+
+	return values, nil
+}
+
+func (r *reader) int() (int, error) {
+	values, err := r.take(1)
+	if err != nil {
+		return 0, err
+	}
+
+	return int(math.Round(values[0])), nil
+}
+
+func (r *reader) str() (string, error) {
+	size, err := r.int()
+	if err != nil {
+		return "", err
+	}
+
+	chunks, err := r.take(size)
+	if err != nil {
+		return "", err
+	}
+
+	return decodeString(chunks), nil
 }

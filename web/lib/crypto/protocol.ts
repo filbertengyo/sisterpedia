@@ -57,11 +57,24 @@ export interface PublicArtifacts {
   galois_keys: string[]; // b64 each
 }
 
-export interface TransactionPlain {
+/** One line of a decrypted transaction log. */
+export interface TransactionItemPlain {
   productId: string;
   quantity: number;
   discountId: string;
+}
+
+/** A decrypted transaction log: every item of one order. */
+export interface TransactionPlain {
+  items: TransactionItemPlain[];
   warning: "metadata_uncertain" | null;
+}
+
+/** One line of a transaction log to encrypt. */
+export interface TransactionItemInput {
+  pid: string;
+  qty: number;
+  dsc: string;
 }
 
 export interface LocalUser {
@@ -82,10 +95,7 @@ export interface WorkerApi {
   deleteKeys(userId: string): void;
   encryptScalar(userId: string, x: number): string;
   decryptScalar(userId: string, ciphertext: string): number;
-  encryptTransaction(
-    userId: string,
-    tx: { pid: string; qty: number; dsc: string },
-  ): string;
+  encryptTransaction(userId: string, tx: { items: TransactionItemInput[] }): string;
   decryptTransaction(userId: string, ciphertext: string): TransactionPlain;
   exportKeys(userId: string): Blob;
   importKeys(userId: string, file: Blob): { profile: string };

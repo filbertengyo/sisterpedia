@@ -37,9 +37,7 @@ export async function transact(input: TransactInput): Promise<TransactResult> {
 
   const encQuantity = await rpc("encryptScalar", userId, quantity);
   const encMetadata = await rpc("encryptTransaction", userId, {
-    pid: productId,
-    qty: quantity,
-    dsc: discountCode ?? "",
+    items: [{ pid: productId, qty: quantity, dsc: discountCode ?? "" }],
   });
 
   const res = await server<{ transaction_id: string; enc_total: string; enc_balance: string }>(
@@ -88,15 +86,15 @@ export async function getHistory(userId: string): Promise<HistoryItem[]> {
   for (const tx of res.transactions) {
     const totalRaw = await rpc("decryptScalar", userId, tx.enc_total);
 
-    let productId = "";
-    let quantity = 0;
-    let discountCode = "NONE";
+    let lines: HistoryItem["lines"] = [];
     let warning: HistoryItem["warning"];
     try {
       const meta = await rpc("decryptTransaction", userId, tx.enc_metadata);
-      productId = meta.productId;
-      quantity = meta.quantity;
-      discountCode = meta.discountId || "NONE";
+      lines = meta.items.map((item) => ({
+        product_id: item.productId,
+        quantity: item.quantity,
+        discount_code: item.discountId || "NONE",
+      }));
       warning = meta.warning;
     } catch (err) {
       if (!(err instanceof ShopError) || err.code !== "invalid_payload") throw err;
@@ -106,9 +104,7 @@ export async function getHistory(userId: string): Promise<HistoryItem[]> {
     items.push({
       transaction_id: tx.transaction_id,
       created_at: tx.created_at,
-      product_id: productId,
-      quantity,
-      discount_code: discountCode,
+      lines,
       total: round2(totalRaw),
       total_raw: totalRaw,
       enc_total: cipherView(tx.enc_total),
@@ -123,9 +119,7 @@ export async function getHistory(userId: string): Promise<HistoryItem[]> {
     items: items.map((it) => ({
       transactionId: it.transaction_id,
       createdAt: it.created_at,
-      productId: it.product_id,
-      quantity: it.quantity,
-      discountCode: it.discount_code,
+      lines: it.lines.map((l) => ({ productId: l.product_id, quantity: l.quantity, discountCode: l.discount_code })),
       totalRaw: it.total_raw,
     })),
   });

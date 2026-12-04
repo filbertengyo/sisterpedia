@@ -31,9 +31,7 @@ export type Operation =
       items: {
         transactionId: string;
         createdAt: string;
-        productId: string;
-        quantity: number;
-        discountCode: string;
+        lines: { productId: string; quantity: number; discountCode: string }[];
         totalRaw: number;
       }[];
     };

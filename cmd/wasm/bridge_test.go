@@ -112,17 +112,36 @@ func TestVectorRoundtrip(t *testing.T) {
 
 func TestTransactionRoundtrip(t *testing.T) {
 	ref := genKeysRef(t, "p1")
-	tx := map[string]any{"pid": "P001", "qty": 3, "dsc": "COMBO"}
+	tx := map[string]any{"items": []any{
+		map[string]any{"pid": "P001", "qty": 3, "dsc": "COMBO"},
+		map[string]any{"pid": "P002", "qty": 1, "dsc": "NONE"},
+	}}
 
 	ct := mustCall(t, "encryptTransaction", ref, tx).String()
 	got := mustCall(t, "decryptTransaction", ref, ct)
+	items := got.Get("items")
 
-	if got.Get("productId").String() != "P001" ||
-		got.Get("quantity").Int() != 3 ||
-		got.Get("discountId").String() != "COMBO" ||
+	if items.Length() != 2 ||
+		items.Index(0).Get("productId").String() != "P001" ||
+		items.Index(0).Get("quantity").Int() != 3 ||
+		items.Index(0).Get("discountId").String() != "COMBO" ||
+		items.Index(1).Get("productId").String() != "P002" ||
+		items.Index(1).Get("quantity").Int() != 1 ||
+		items.Index(1).Get("discountId").String() != "NONE" ||
 		!got.Get("warning").IsNull() {
 		t.Errorf("decryptTransaction = %v", js.Global().Get("JSON").Call("stringify", got).String())
 	}
+}
+
+func TestEncryptTransactionRejectsBadItems(t *testing.T) {
+	ref := genKeysRef(t, "p1")
+
+	wantError(t, "invalid_payload", "encryptTransaction", ref, map[string]any{"items": []any{}})
+	wantError(t, "invalid_payload", "encryptTransaction", ref, map[string]any{})
+	wantError(t, "value_out_of_range", "encryptTransaction", ref, map[string]any{"items": []any{
+		map[string]any{"pid": "P001", "qty": 1, "dsc": "NONE"},
+		map[string]any{"pid": "P002", "qty": -1, "dsc": "NONE"},
+	}})
 }
 
 func TestKeysetSaveLoadRoundtrip(t *testing.T) {

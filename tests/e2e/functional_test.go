@@ -151,7 +151,7 @@ func TestU02PersistenceRestart(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		okHist := len(h) == 1 && h[0].ProductID == "P001" && h[0].Quantity == 2 && h[0].DiscountCode == "COMBO"
+		okHist := len(h) == 1 && len(h[0].Items) == 1 && h[0].Items[0] == (shopclient.HistoryItem{ProductID: "P001", Quantity: 2, DiscountCode: "COMBO"})
 		if len(h) == 1 {
 			r.measure("total riwayat setelah restart", rat("22000"), h[0].Total)
 		}
@@ -296,10 +296,11 @@ func TestU05TransactionsAndHistory(t *testing.T) {
 				break
 			}
 			x := data.U05Transactions[i]
-			if h[i].ProductID != x.ProductID || h[i].Quantity != x.Quantity || h[i].DiscountCode != x.DiscountCode || h[i].Uncertain {
+			want := shopclient.HistoryItem{ProductID: x.ProductID, Quantity: x.Quantity, DiscountCode: x.DiscountCode}
+			if len(h[i].Items) != 1 || h[i].Items[0] != want || h[i].Uncertain {
 				okMeta = false
 			}
-			r.measure(fmt.Sprintf("riwayat #%d total (%s x%d %s)", i+1, h[i].ProductID, h[i].Quantity, h[i].DiscountCode), totals[i], h[i].Total)
+			r.measure(fmt.Sprintf("riwayat #%d total (%s x%d %s)", i+1, x.ProductID, x.Quantity, x.DiscountCode), totals[i], h[i].Total)
 		}
 		r.step("GET /accounts/%s/transactions: %d entri, metadata dibulatkan ke bilangan bulat terdekat (toleransi %g)", id, len(h), ToleranceMetadata)
 		r.Actual = fmt.Sprintf("%d transaksi tercatat, metadata cocok: %v, max e_abs %s", len(h), okMeta, fmtE(maxAbs(r.Measures)))

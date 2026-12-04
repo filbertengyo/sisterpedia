@@ -49,16 +49,27 @@ describe("keys loaded back from the keystore", () => {
 
   it("round-trips transaction metadata after the restart", async () => {
     await handlers.createKeys("alice", "p1");
-    const ct = await handlers.encryptTransaction("alice", { pid: "P001", qty: 3, dsc: "COMBO" });
+    const ct = await handlers.encryptTransaction("alice", {
+      items: [
+        { pid: "P001", qty: 3, dsc: "COMBO" },
+        { pid: "P004", qty: 1, dsc: "" },
+      ],
+    });
 
     await restartWorker();
 
     expect(await handlers.decryptTransaction("alice", ct)).toEqual({
-      productId: "P001",
-      quantity: 3,
-      discountId: "COMBO",
+      items: [
+        { productId: "P001", quantity: 3, discountId: "COMBO" },
+        { productId: "P004", quantity: 1, discountId: "" },
+      ],
       warning: null,
     });
+  });
+
+  it("refuses a transaction without items", async () => {
+    await handlers.createKeys("alice", "p1");
+    await expect(handlers.encryptTransaction("alice", { items: [] })).rejects.toMatchObject({ code: "invalid_payload" });
   });
 
   it("works for the p2 profile", async () => {
@@ -177,7 +188,7 @@ describe("user isolation", () => {
   it("does not read another user's transaction metadata", async () => {
     await handlers.createKeys("alice", "p1");
     await handlers.createKeys("bob", "p1");
-    const ct = await handlers.encryptTransaction("alice", { pid: "P001", qty: 3, dsc: "COMBO" });
+    const ct = await handlers.encryptTransaction("alice", { items: [{ pid: "P001", qty: 3, dsc: "COMBO" }] });
 
     await expect(handlers.decryptTransaction("bob", ct)).rejects.toMatchObject({ code: "invalid_payload" });
   });

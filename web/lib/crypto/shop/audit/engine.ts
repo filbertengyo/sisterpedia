@@ -161,7 +161,7 @@ export function apply(ledger: Ledger, operation: Operation): void {
         }
         compare(ledger, "history", "total", fromText(tx.total), item.totalRaw, tx.transaction_id);
         const expected = `${tx.product_id} x${tx.quantity} ${tx.discount_code}`;
-        const got = `${item.productId} x${item.quantity} ${item.discountCode}`;
+        const got = item.lines.map((l) => `${l.productId} x${l.quantity} ${l.discountCode}`).join(", ");
         addCheck(ledger, {
           op: "history",
           field: "metadata",

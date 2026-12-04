@@ -32,10 +32,10 @@ Every function is synchronous and returns `{ "ok": true, "value": ... }` or `{ "
 | `exportPublic(ref)` | `ref` | `{profile, pk, rlk, gks}` |
 | `encryptScalar(ref, x)` | `ref`, `number` | `ciphertext` (b64) |
 | `encryptVector(ref, values)` | `ref`, `number[]` | `ciphertext` (b64) |
-| `encryptTransaction(ref, {pid, qty, dsc})` | `ref`, `{string, int, string}` | `ciphertext` (b64) |
+| `encryptTransaction(ref, {items: [{pid, qty, dsc}, ...]})` | `ref`, at least one item | `ciphertext` (b64): one transaction log holding every item |
 | `decryptScalar(ref, ciphertext)` | `ref`, `ciphertext` | `number` (slot 0, raw) |
 | `decryptVector(ref, ciphertext, n)` | `ref`, `ciphertext`, `int` | `number[]` (first `n` slots) |
-| `decryptTransaction(ref, ciphertext)` | `ref`, `ciphertext` | `{productId, quantity, discountId, warning}` |
+| `decryptTransaction(ref, ciphertext)` | `ref`, `ciphertext` | `{items: [{productId, quantity, discountId}, ...], warning}` |
 | `ciphertextInfo(ciphertext)` | `ciphertext` | `{level, log2Scale, bytes}` |
 | `version()` | - | build/library version string |
 
@@ -139,8 +139,8 @@ Errors are thrown as `ShopError{ code, message }`. Codes: `invalid_input`, `valu
 Behavior:
 - `activate`: generate keys -> validate -> store in IndexedDB -> encrypt `0` -> `POST /accounts`. If the server rejects, delete the new local keys.
 - `topup` / `transact`: validate input (`amount > 0`, integer `quantity >= 1`, `|value| <= max_value`) -> encrypt -> server -> decrypt the returned ciphertexts.
-- `transact` sends `product_id`/`discount_code` in the clear and `enc_quantity` + `enc_metadata = Enc([product_num, quantity, discount_num])` as ciphertext (`API_CONTRACT.md`).
-- `getHistory`: decrypt metadata, round each slot to the nearest integer, map back through the catalog; `warning = "metadata_uncertain"` if a slot is more than 0.25 from an integer.
+- `transact` sends `product_id`/`discount_code` in the clear and `enc_quantity` + `enc_metadata` as ciphertext, where `enc_metadata` is the encrypted transaction log of `pkg/contract` holding the order's items (`API_CONTRACT.md`).
+- `getHistory`: decrypt each transaction log into its item lines (`lines`); `warning = "metadata_uncertain"` if a slot is more than 0.25 from an integer.
 - Rounded display: `balance`/`total` rounded to 2 decimals; `*_raw` is the raw decrypted CKKS value.
 - `max_value` default 500000 (silent overflow beyond that, see `PARAMS.md`).
 
@@ -195,4 +195,4 @@ Artifact sizes (binary): pk 512 / 1280 KiB, relin key 1536 / 5120 KiB, each of t
 - `public_key`, `relin_key` and each element of `galois_keys` sent to the server are the raw library serialization (Base64) of the public key, the relinearization key and the rotation keys; `POST /accounts` also carries the profile **name** (`p1`, `p2`), not serialized parameters.
 - Every ciphertext (`enc_*`) is the `ckks.Ciphertext` envelope (profile name + library serialization). The server refuses a ciphertext of another profile (`context_mismatch`), one that is not at the default scale (`context_mismatch`), and any blob shaped like a secret key (`secret_key_rejected`).
 - Before a blob reaches the library's deserializer, `pkg/ckks/shape.go` checks that it has exactly the binary structure of an object of that kind for the profile. Lattigo allocates slices from lengths it reads in the input, so this prevents a small payload from forcing a huge allocation.
-- `enc_metadata` is the encrypted transaction log of `pkg/contract` (product ID, quantity, discount code). Decryption flags `metadata_uncertain` when a decrypted slot is more than 0.25 from an integer.
+- `enc_metadata` is the encrypted transaction log of `pkg/contract`: every item of the order (product ID, quantity, discount code) in one ciphertext. Decryption flags `metadata_uncertain` when a decrypted slot is more than 0.25 from an integer.

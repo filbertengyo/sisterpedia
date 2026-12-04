@@ -3,14 +3,21 @@
 package main
 
 import (
+	"fmt"
+
 	"github.com/filbertengyo/sisterpedia/pkg/codec"
 	"github.com/filbertengyo/sisterpedia/pkg/contract"
 )
 
-type transactionInput struct {
+type transactionItemInput struct {
 	ProductID  string `json:"pid"`
 	Quantity   int    `json:"qty"`
 	DiscountID string `json:"dsc"`
+}
+
+// transactionInput is one order: {items: [{pid, qty, dsc}, ...]}.
+type transactionInput struct {
+	Items []transactionItemInput `json:"items"`
 }
 
 type encryptTransactionArgs struct {
@@ -24,15 +31,24 @@ func encryptTransaction(args encryptTransactionArgs) (any, error) {
 		return nil, err
 	}
 
-	if args.Transaction.Quantity < 0 {
-		return nil, newCodedError(codeValueOutOfRange, "quantity is negative")
+	if len(args.Transaction.Items) == 0 {
+		return nil, newCodedError(codeInvalidPayload, "transaction has no items")
 	}
 
-	ciphertext, err := contract.EncryptTransactionLog(ks.crypto, contract.TransactionLog{
-		ProductNumber:  args.Transaction.ProductID,
-		Quantity:       args.Transaction.Quantity,
-		DiscountNumber: args.Transaction.DiscountID,
-	})
+	items := make([]contract.TransactionItem, len(args.Transaction.Items))
+	for i, item := range args.Transaction.Items {
+		if item.Quantity < 0 {
+			return nil, newCodedError(codeValueOutOfRange, fmt.Sprintf("item %d: quantity is negative", i))
+		}
+
+		items[i] = contract.TransactionItem{
+			ProductNumber:  item.ProductID,
+			Quantity:       item.Quantity,
+			DiscountNumber: item.DiscountID,
+		}
+	}
+
+	ciphertext, err := contract.EncryptTransactionLog(ks.crypto, contract.TransactionLog{Items: items})
 	if err != nil {
 		return nil, err
 	}

@@ -54,7 +54,7 @@ Request:
   "product_id": "P001",
   "discount_code": "COMBO",
   "enc_quantity": "<b64 Enc(q)>",
-  "enc_metadata": "<b64 Enc([product_num, qty, discount_num])>"
+  "enc_metadata": "<b64 Enc(transaction log)>"
 }
 ```
 `discount_code` boleh `null`/dihilangkan (dianggap `NONE`). Respons `201 Created`:
@@ -101,8 +101,9 @@ Bentuk galat: `{"error": "<kode>", "detail": "<teks tanpa ciphertext>"}`.
 
 ## Skema pemetaan ID (S0.6)
 - `product_id` string (mis. `P001`) dan `discount_code` string tetap **terbuka** (server membutuhkannya untuk mencari harga dan aturan diskon). Ini dibahas di laporan sebagai metadata yang masih terlihat.
-- Untuk `enc_metadata`, klien memetakan ke bilangan bulat lewat `numeric_id` di katalog: `NONE`=0, `DISC10`=1, `FLAT500`=2, `COMBO`=3; produk `P001`=1, `P002`=2, dst. Vektor: `[product_num, quantity, discount_num]` di slot 0..2.
-- Pemulihan: `round(nilai)`; bila `|nilai - round(nilai)| > 0.25` klien menampilkan peringatan "metadata tidak pasti".
+- `enc_metadata` adalah log transaksi terenkripsi dari `pkg/contract` (`EncryptTransactionLog`), satu ciphertext per pesanan yang memuat **semua item** pesanan. Tata letak slot:
+  `[magic 515711, panjang total, id, jumlah_item, item_1, ..., item_n]` dengan `item = [produk, kuantitas, diskon]`; setiap string disimpan sebagai panjangnya (dalam slot) diikuti potongan 6 byte per slot. Server tidak membaca isinya, hanya menyimpannya untuk riwayat. Endpoint saat ini menerima satu produk per pesanan, jadi klien mengirim log berisi satu item.
+- Pemulihan: setiap slot dibulatkan `round(nilai)`; bila `|nilai - round(nilai)| > 0.25` klien menampilkan peringatan "metadata tidak pasti", dan di atas 0.4 log ditolak. Log berformat lama (magic 515710, satu item) ditolak.
 
 ## Toleransi dan batas nilai (S0.6)
 - Galat uji uang: `e_abs <= 1e-2` sebagai awal; ketatkan menjadi `1e-3` setelah A1 mengukur galat nyata. Dasar acuan memakai `math/big`. `e_rel` tidak terdefinisi bila acuan = 0.

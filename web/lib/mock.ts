@@ -225,9 +225,7 @@ export function createMockShop(): Shop {
         return {
           transaction_id: h.id,
           created_at: h.created_at,
-          product_id: h.product_id,
-          quantity: h.quantity,
-          discount_code: h.discount_code,
+          lines: [{ product_id: h.product_id, quantity: h.quantity, discount_code: h.discount_code }],
           total: round2(raw),
           total_raw: raw,
           enc_total: ct(a.profile, maxL - 2),
@@ -241,9 +239,7 @@ export function createMockShop(): Shop {
         items: items.map((it) => ({
           transactionId: it.transaction_id,
           createdAt: it.created_at,
-          productId: it.product_id,
-          quantity: it.quantity,
-          discountCode: it.discount_code,
+          lines: it.lines.map((l) => ({ productId: l.product_id, quantity: l.quantity, discountCode: l.discount_code })),
           totalRaw: it.total_raw,
         })),
       });

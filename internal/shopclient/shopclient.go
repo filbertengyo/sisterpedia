@@ -263,9 +263,7 @@ func (u *User) Transact(ctx context.Context, productID string, quantity int, dis
 		return TransactResult{}, err
 	}
 
-	meta, err := contract.EncryptTransactionLog(u.Crypto, contract.TransactionLog{
-		ProductNumber: productID, Quantity: quantity, DiscountNumber: discount,
-	})
+	meta, err := u.encryptMetadata(productID, quantity, discount)
 	if err != nil {
 		return TransactResult{}, err
 	}
@@ -308,11 +306,16 @@ func (u *User) Transact(ctx context.Context, productID string, quantity int, dis
 type HistoryEntry struct {
 	TransactionID string
 	CreatedAt     string
-	ProductID     string
-	Quantity      int
-	DiscountCode  string
+	Items         []HistoryItem
 	Uncertain     bool
 	Total         float64 // raw
+}
+
+// HistoryItem is one line of a decrypted transaction log.
+type HistoryItem struct {
+	ProductID    string
+	Quantity     int
+	DiscountCode string // "NONE" when the log holds an empty code
 }
 
 // History calls GetTransact and decrypts metadata and totals. Uncertain is set
@@ -342,15 +345,19 @@ func (u *User) History(ctx context.Context) ([]HistoryEntry, error) {
 			return nil, err
 		}
 
-		code := log.DiscountNumber
-		if code == "" {
-			code = "NONE"
+		items := make([]HistoryItem, len(log.Items))
+		for i, it := range log.Items {
+			code := it.DiscountNumber
+			if code == "" {
+				code = "NONE"
+			}
+
+			items[i] = HistoryItem{ProductID: it.ProductNumber, Quantity: it.Quantity, DiscountCode: code}
 		}
 
 		out = append(out, HistoryEntry{
 			TransactionID: t.TransactionID, CreatedAt: t.CreatedAt,
-			ProductID: log.ProductNumber, Quantity: log.Quantity, DiscountCode: code,
-			Uncertain: log.IsNoisy, Total: total,
+			Items: items, Uncertain: log.IsNoisy, Total: total,
 		})
 	}
 
@@ -367,12 +374,16 @@ func IsCode(err error, status int, code string) bool {
 // EncryptMetadataB64 encrypts the transaction log (product ID, quantity and
 // discount code, an empty code meaning NONE) the same way Transact does.
 func (u *User) EncryptMetadataB64(productID string, quantity int, discount string) (string, error) {
-	meta, err := contract.EncryptTransactionLog(u.Crypto, contract.TransactionLog{
-		ProductNumber: productID, Quantity: quantity, DiscountNumber: discount,
-	})
+	meta, err := u.encryptMetadata(productID, quantity, discount)
 	if err != nil {
 		return "", err
 	}
 
 	return codec.CiphertextToB64(meta)
+}
+
+func (u *User) encryptMetadata(productID string, quantity int, discount string) (ckks.Ciphertext, error) {
+	return contract.EncryptTransactionLog(u.Crypto, contract.TransactionLog{
+		Items: []contract.TransactionItem{{ProductNumber: productID, Quantity: quantity, DiscountNumber: discount}},
+	})
 }

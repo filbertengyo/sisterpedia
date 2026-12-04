@@ -17,7 +17,10 @@ describe("mock shop", () => {
     expect((await shop.getBalance("alice")).balance).toBe(78000);
     const h = await shop.getHistory("alice");
     expect(h.items).toHaveLength(1);
-    expect(h.items[0]).toMatchObject({ product_id: "P001", quantity: 2, discount_code: "COMBO", total: 22000 });
+    expect(h.items[0]).toMatchObject({
+      lines: [{ product_id: "P001", quantity: 2, discount_code: "COMBO" }],
+      total: 22000,
+    });
     expect((await shop.listUsers()).map((u) => u.user_id)).toEqual(["alice"]);
   });
 

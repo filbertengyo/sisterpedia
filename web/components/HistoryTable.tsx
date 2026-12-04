@@ -62,15 +62,25 @@ export function HistoryTable({ userId, catalog, run }: { userId: string; catalog
                     <td>{formatTime(it.created_at)}</td>
                     <td className={s.mono}>{it.transaction_id}</td>
                     <td>
-                      <div className={s.orderProduct}>
-                        {productOf(it.product_id) && <ProductImage product={productOf(it.product_id)!} size="thumb" />}
-                        <span>
-                          {productOf(it.product_id)?.name ?? it.product_id} <span className={s.small}>{it.product_id}</span>
-                        </span>
-                      </div>
+                      {it.lines.map((line, i) => (
+                        <div key={i} className={s.orderProduct} data-testid="history-line">
+                          {productOf(line.product_id) && <ProductImage product={productOf(line.product_id)!} size="thumb" />}
+                          <span>
+                            {productOf(line.product_id)?.name ?? line.product_id} <span className={s.small}>{line.product_id}</span>
+                          </span>
+                        </div>
+                      ))}
                     </td>
-                    <td>{it.quantity}</td>
-                    <td>{it.discount_code}</td>
+                    <td>
+                      {it.lines.map((line, i) => (
+                        <div key={i}>{line.quantity}</div>
+                      ))}
+                    </td>
+                    <td>
+                      {it.lines.map((line, i) => (
+                        <div key={i}>{line.discount_code}</div>
+                      ))}
+                    </td>
                     <td>
                       <div className={it.total < 0 ? s.negative : undefined}>{formatRupiah(it.total)}</div>
                       {dev && <div className={s.valueRaw}>{formatRaw(it.total_raw)}</div>}

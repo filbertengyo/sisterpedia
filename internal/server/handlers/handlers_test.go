@@ -77,7 +77,7 @@ func TestFullFlow(t *testing.T) {
 		t.Fatalf("transact: %+v %v", r, err)
 	}
 	h, err := u.History(ctx)
-	if err != nil || len(h) != 1 || h[0].ProductID != "P001" || h[0].Quantity != 2 || h[0].DiscountCode != "COMBO" || !near(h[0].Total, 22000) {
+	if err != nil || len(h) != 1 || len(h[0].Items) != 1 || h[0].Items[0] != (shopclient.HistoryItem{ProductID: "P001", Quantity: 2, DiscountCode: "COMBO"}) || !near(h[0].Total, 22000) {
 		t.Fatalf("history: %+v %v", h, err)
 	}
 	if b, err := u.Balance(ctx); err != nil || !near(b, 78000) {

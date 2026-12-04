@@ -29,9 +29,10 @@ CKKS is approximate. Decrypted money values are accurate to better than `1e-2`;
 the measured error is about `1.4e-4` for `12500 × 2 × 0.9`. Round the result when
 you expect an integer.
 
-Purchase metadata (`[product_num, quantity, discount_num]`) is recovered with
-`round(value)`. If `|value − round(value)| > 0.25`, show a warning that the
-metadata is uncertain.
+Purchase metadata (the transaction log of `pkg/contract`: the order's items,
+each a product ID, quantity and discount code) is recovered by rounding every
+slot. `DecryptTransactionLog` sets `IsNoisy` when a slot is more than 0.25 from
+an integer (show a warning that the metadata is uncertain) and fails above 0.4.
 
 ## Payload sizes (Base64)
 

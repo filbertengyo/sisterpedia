@@ -68,12 +68,16 @@ export interface TransactResult extends BalanceView {
   warnings: TransactWarning[];
 }
 
-export interface HistoryItem {
-  transaction_id: string;
-  created_at: string;
+export interface HistoryLine {
   product_id: string;
   quantity: number;
   discount_code: string;
+}
+
+export interface HistoryItem {
+  transaction_id: string;
+  created_at: string;
+  lines: HistoryLine[];
   total: number;
   total_raw: number;
   enc_total: CipherView;

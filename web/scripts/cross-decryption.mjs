@@ -18,9 +18,9 @@ const OUT_DIR = resolve(REPO_DIR, "tests/results");
 const RECOVERY_THRESHOLD = 1;
 
 const USERS = [
-  { user: "alice", profile: "p1", value: 111.5, tx: { pid: "P001", qty: 3, dsc: "COMBO" } },
-  { user: "bob", profile: "p1", value: 222.25, tx: { pid: "P002", qty: 1, dsc: "" } },
-  { user: "carol", profile: "p2", value: 333.75, tx: { pid: "P003", qty: 7, dsc: "DISC10" } },
+  { user: "alice", profile: "p1", value: 111.5, tx: { items: [{ pid: "P001", qty: 3, dsc: "COMBO" }, { pid: "P004", qty: 1, dsc: "" }] } },
+  { user: "bob", profile: "p1", value: 222.25, tx: { items: [{ pid: "P002", qty: 1, dsc: "" }] } },
+  { user: "carol", profile: "p2", value: 333.75, tx: { items: [{ pid: "P003", qty: 7, dsc: "DISC10" }] } },
 ];
 
 const call = caller(await loadBridge());
@@ -67,7 +67,7 @@ for (const owner of users) {
     });
 
     const t = attempt(() => call("decryptTransaction", reader.ref, owner.txCt));
-    const expected = { productId: owner.tx.pid, quantity: owner.tx.qty, discountId: owner.tx.dsc };
+    const expected = owner.tx.items.map((i) => ({ productId: i.pid, quantity: i.qty, discountId: i.dsc }));
     transaction.push({
       owner: owner.user,
       reader: reader.user,
@@ -77,9 +77,13 @@ for (const owner of users) {
       error: t.ok ? null : t.error,
       recovered:
         t.ok &&
-        t.value.productId === expected.productId &&
-        t.value.quantity === expected.quantity &&
-        t.value.discountId === expected.discountId,
+        t.value.items.length === expected.length &&
+        t.value.items.every(
+          (item, i) =>
+            item.productId === expected[i].productId &&
+            item.quantity === expected[i].quantity &&
+            item.discountId === expected[i].discountId,
+        ),
     });
   }
 }
@@ -103,8 +107,7 @@ function cell(r, kind) {
     const v = r.decrypted.toPrecision(6);
     return r.recovered ? `**${v}** (err ${r.abs_error.toExponential(1)})` : `${v} — not recovered`;
   }
-  const d = r.decrypted;
-  const text = `${d.productId || "∅"} × ${d.quantity} / ${d.discountId || "NONE"}`;
+  const text = r.decrypted.items.map((d) => `${d.productId || "∅"} × ${d.quantity} / ${d.discountId || "NONE"}`).join(", ");
   return r.recovered ? `**${text}**` : `${text} — not recovered`;
 }
 
