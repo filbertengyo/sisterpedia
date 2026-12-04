@@ -192,7 +192,14 @@ func callWrapped[T any](
 		fieldVal, err := conv(v)
 		if err != nil {
 			field := argsType.Field(i)
-			return errorResponse(codeInvalidPayload, fmt.Sprintf("argument %d (%s): %v", i, field.Name, err))
+			code := codeInvalidPayload
+
+			var ce codedError
+			if errors.As(err, &ce) {
+				code = ce.Code()
+			}
+
+			return errorResponse(code, fmt.Sprintf("argument %d (%s): %v", i, field.Name, err))
 		}
 
 		argsVal.Field(i).Set(fieldVal.Convert(argsType.Field(i).Type))
@@ -221,14 +228,50 @@ func recoverJSError(err *error) {
 }
 
 func jsonStringify(v js.Value) (data string, err error) {
+	return strictStringify(v, "could not pack argument into json")
+}
+
+func strictStringify(v js.Value, failure string) (data string, err error) {
 	defer recoverJSError(&err)
 
-	res := js.Global().Get("JSON").Call("stringify", v)
+	isArray := js.Global().Get("Array").Get("isArray")
+	number := js.Global().Get("Number")
+
+	var problem error
+
+	replacer := js.FuncOf(func(this js.Value, args []js.Value) any {
+		key, value := args[0], args[1]
+
+		switch {
+		case problem != nil:
+		case value.Type() == js.TypeNumber && !number.Call("isFinite", value).Bool():
+			problem = newCodedError(codeValueOutOfRange, fmt.Sprintf("%s is not a finite number", describeKey(key)))
+		case (value.IsNull() || value.IsUndefined()) && isArray.Invoke(this).Bool():
+			problem = fmt.Errorf("%s is missing", describeKey(key))
+		}
+
+		return value
+	})
+	defer replacer.Release()
+
+	res := js.Global().Get("JSON").Call("stringify", v, replacer)
+	if problem != nil {
+		return "", problem
+	}
+
 	if res.Type() != js.TypeString {
-		return "", errors.New("could not pack argument into json")
+		return "", errors.New(failure)
 	}
 
 	return res.String(), nil
+}
+
+func describeKey(key js.Value) string {
+	if key.String() == "" {
+		return "value"
+	}
+
+	return fmt.Sprintf("element %q", key.String())
 }
 
 func jsArrayStringify(v js.Value) (data string, err error) {
@@ -239,10 +282,5 @@ func jsArrayStringify(v js.Value) (data string, err error) {
 		return "", errors.New("type is not array")
 	}
 
-	res := js.Global().Get("JSON").Call("stringify", v)
-	if res.Type() != js.TypeString {
-		return "", errors.New("could not pack array into json")
-	}
-
-	return res.String(), nil
+	return strictStringify(v, "could not pack array into json")
 }

@@ -26,13 +26,13 @@ Every function is synchronous and returns `{ "ok": true, "value": ... }` or `{ "
 |---|---|---|
 | `profiles()` | - | `[{name, logN, maxLevel, slots, logDefaultScale, logQP, maxValue}]` (`maxValue` = largest |x| that does not overflow at level 0) |
 | `genKeys(profile)` | `"p1"\|"p2"` | `ref` |
-| `saveKeyset(ref)` | `ref` | `{profile, sk, pk, rlk, gks}` (`gks`: array of Galois keys, element i rotates by 2^i) |
+| `saveKeyset(ref)` | `ref` | `{profile, sk, pk, rlk, gks}` |
 | `loadKeyset(keyset)` | `{profile, sk, pk, rlk, gks}` | `ref` |
 | `validateKeyset(keyset)` | `{profile, sk, pk, rlk, gks}` | `bool` |
 | `exportPublic(ref)` | `ref` | `{profile, pk, rlk, gks}` |
 | `encryptScalar(ref, x)` | `ref`, `number` | `ciphertext` (b64) |
-| `encryptVector(ref, values)` | `ref`, `number[]` | `ciphertext` (b64) |
-| `encryptTransaction(ref, {items: [{pid, qty, dsc}, ...]})` | `ref`, at least one item | `ciphertext` (b64): one transaction log holding every item |
+| `encryptVector(ref, values)` | `ref`, `number[]` (at most `slots` finite values) | `ciphertext` (b64) |
+| `encryptTransaction(ref, {items: [{pid, qty, dsc}, ...]})` | `ref`, at least one item | `ciphertext` (b64) |
 | `decryptScalar(ref, ciphertext)` | `ref`, `ciphertext` | `number` (slot 0, raw) |
 | `decryptVector(ref, ciphertext, n)` | `ref`, `ciphertext`, `int` | `number[]` (first `n` slots) |
 | `decryptTransaction(ref, ciphertext)` | `ref`, `ciphertext` | `{items: [{productId, quantity, discountId}, ...], warning}` |
@@ -43,7 +43,9 @@ Note: The keyset objects' fields should mostly be treated as opaque with the pro
 
 Error codes: `invalid_payload` (bad Base64 or unloadable binary), `params_mismatch`, `keys_mismatch`, `value_out_of_range`, `unknown_profile`, `internal_error`.
 
-Rules: no secret material in error messages; no logging of arguments; limit accepted Base64 size per call.
+Rules: no secret material in error messages; no logging of arguments; limit accepted Base64 size per call. Array and object arguments are checked before decoding: a non-finite number anywhere (`NaN`, `±Infinity`) is `value_out_of_range`, and a `null`, `undefined` or missing array element is `invalid_payload`, instead of being turned into `0` as `JSON.stringify` would.
+
+The crypto worker (`WorkerApi` in `web/lib/crypto/protocol.ts`) exposes these by `user_id` instead of `ref`: `encryptScalar(userId, x)`, `encryptVector(userId, values)`, `encryptTransaction(userId, {items})`, `decryptScalar`, `decryptTransaction`, plus key management (`createKeys`, `deleteKeys`, `exportKeys`, `importKeys`, `listUsers`, `profiles`).
 
 ## 2. Shop module (`web/lib/crypto/shop/`, main thread)
 The GUI imports this async API directly. It calls the server itself (ciphertext only) and sends every operation that needs keys to the crypto worker (`worker/`) by `user_id` through a `postMessage` proxy, so secret keys never reach the main thread. Result shapes keep the fields the GUI needs: the decrypted value **and** a ciphertext preview to display side by side.
@@ -68,12 +70,15 @@ interface TransactResult extends BalanceView {
   enc_total: CipherView;
   warnings: ("insufficient_balance")[];
 }
-interface HistoryItem {
-  transaction_id: string;
-  created_at: string;
+interface HistoryLine {
   product_id: string;
   quantity: number;
   discount_code: string;
+}
+interface HistoryItem {
+  transaction_id: string;
+  created_at: string;
+  lines: HistoryLine[];
   total: number;
   total_raw: number;
   enc_total: CipherView;

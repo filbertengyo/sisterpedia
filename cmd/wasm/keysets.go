@@ -14,7 +14,7 @@ import (
 
 const (
 	maxCiphertextB64Len = 4 << 20
-	maxKeysetJSONLen = 48 << 20
+	maxKeysetJSONLen    = 48 << 20
 )
 
 type loadedKeyset struct {

@@ -67,6 +67,16 @@ describe("keys loaded back from the keystore", () => {
     });
   });
 
+  it("encrypts a vector, one value per slot", async () => {
+    await handlers.createKeys("alice", "p1");
+    const ct = await handlers.encryptVector("alice", [2, 1, 3]);
+
+    await restartWorker();
+
+    expect(await handlers.decryptScalar("alice", ct)).toBeCloseTo(2, 4);
+    await expect(handlers.encryptVector("alice", [1, Number.NaN])).rejects.toMatchObject({ code: "value_out_of_range" });
+  });
+
   it("refuses a transaction without items", async () => {
     await handlers.createKeys("alice", "p1");
     await expect(handlers.encryptTransaction("alice", { items: [] })).rejects.toMatchObject({ code: "invalid_payload" });

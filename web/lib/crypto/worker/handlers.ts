@@ -80,6 +80,10 @@ export const handlers: Handlers = {
     return withKeys(userId, (ref) => call<string>("encryptScalar", ref, x));
   },
 
+  async encryptVector(userId, values) {
+    return withKeys(userId, (ref) => call<string>("encryptVector", ref, values));
+  },
+
   async decryptScalar(userId, ciphertext) {
     return withKeys(userId, (ref) => call<number>("decryptScalar", ref, ciphertext));
   },

@@ -94,6 +94,7 @@ export interface WorkerApi {
   createKeys(userId: string, profile: string): PublicArtifacts;
   deleteKeys(userId: string): void;
   encryptScalar(userId: string, x: number): string;
+  encryptVector(userId: string, values: number[]): string;
   decryptScalar(userId: string, ciphertext: string): number;
   encryptTransaction(userId: string, tx: { items: TransactionItemInput[] }): string;
   decryptTransaction(userId: string, ciphertext: string): TransactionPlain;

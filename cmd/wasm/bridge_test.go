@@ -218,6 +218,24 @@ func TestErrors(t *testing.T) {
 	t.Run("bad base64", func(t *testing.T) { wantError(t, "invalid_payload", "decryptScalar", p1, "!!notb64") })
 	t.Run("profile mismatch", func(t *testing.T) { wantError(t, "params_mismatch", "decryptScalar", p2, ct) })
 	t.Run("n out of range", func(t *testing.T) { wantError(t, "value_out_of_range", "decryptVector", p1, ct, 1<<30) })
+	t.Run("vector not finite", func(t *testing.T) {
+		wantError(t, "value_out_of_range", "encryptVector", p1, []any{1.0, math.Inf(1)})
+	})
+	t.Run("vector NaN", func(t *testing.T) { wantError(t, "value_out_of_range", "encryptVector", p1, []any{math.NaN()}) })
+	t.Run("vector hole", func(t *testing.T) { wantError(t, "invalid_payload", "encryptVector", p1, []any{1.0, nil, 2.0}) })
+	t.Run("vector too long", func(t *testing.T) {
+		long := make([]any, mustCall(t, "profiles").Index(0).Get("slots").Int()+1)
+		for i := range long {
+			long[i] = 1.0
+		}
+		wantError(t, "value_out_of_range", "encryptVector", p1, long)
+	})
+	t.Run("transaction quantity not finite", func(t *testing.T) {
+		wantError(t, "value_out_of_range", "encryptTransaction", p1, map[string]any{"items": []any{
+			map[string]any{"pid": "P001", "qty": math.Inf(1), "dsc": ""},
+		}})
+	})
+	t.Run("vector not an array", func(t *testing.T) { wantError(t, "invalid_payload", "encryptVector", p1, 1.0) })
 	t.Run("not a transaction", func(t *testing.T) { wantError(t, "invalid_payload", "decryptTransaction", p1, ct) })
 	t.Run("mismatched keys", func(t *testing.T) { wantError(t, "keys_mismatch", "loadKeyset", mixed) })
 	t.Run("mismatched keys validate", func(t *testing.T) {
