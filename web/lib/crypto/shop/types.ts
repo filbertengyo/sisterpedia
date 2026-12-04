@@ -61,16 +61,12 @@ export interface ActivateResult extends BalanceView {
   artifact_bytes: { public_key: number; relin_key: number; galois_keys: number };
 }
 
-/** One line of a batch purchase. */
-export interface CartItem {
-  productId: string;
-  quantity: number;
-  discountCode?: string;
-}
+/** One line of a batch purchase (the same shape as a stored cart line). */
+export type { CartLine as CartItem } from "../cart";
+import type { CartLine as CartItem } from "../cart";
 
 export interface TransactBatchInput {
   userId: string;
-  /** The cart, in slot order; 1..maxCartItems lines, each product at most once. */
   items: CartItem[];
 }
 

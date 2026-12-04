@@ -170,6 +170,72 @@ describe("keys loaded back from the keystore", () => {
   });
 });
 
+describe("cart stored with the keys", () => {
+  const cart = [
+    { productId: "P001", quantity: 2, discountCode: "COMBO" },
+    { productId: "P004", quantity: 1 },
+  ];
+
+  it("keeps each user's cart in their keystore record, across restarts", async () => {
+    await handlers.createKeys("alice", "p1");
+    await handlers.createKeys("bob", "p1");
+    expect(await handlers.getCart("alice")).toEqual([]);
+
+    expect(await handlers.saveCart("alice", cart)).toEqual(cart);
+    await restartWorker();
+
+    expect(await handlers.getCart("alice")).toEqual(cart);
+    expect(await handlers.getCart("bob")).toEqual([]);
+    expect((await keystore.getRecord("alice"))!.cart).toEqual(cart);
+    const ct = await handlers.encryptScalar("alice", 5);
+    expect(await handlers.decryptScalar("alice", ct)).toBeCloseTo(5, 4);
+  });
+
+  it("is deleted with the keys and is not part of the key bundle", async () => {
+    await handlers.createKeys("alice", "p1");
+    await handlers.saveCart("alice", cart);
+    const bundle = await handlers.exportKeys("alice");
+    const zip = await JSZip.loadAsync(await bundle.arrayBuffer());
+    expect(JSON.stringify(Object.keys(zip.files))).not.toMatch(/cart/);
+    expect(await zip.file("metadata.json")!.async("string")).not.toMatch(/P001/);
+
+    await handlers.deleteKeys("alice");
+    expect(await keystore.getRecord("alice")).toBeUndefined();
+    await expect(handlers.getCart("alice")).rejects.toMatchObject({ code: "keys_not_found" });
+    await expect(handlers.saveCart("alice", cart)).rejects.toMatchObject({ code: "keys_not_found" });
+    expect(await keystore.getRecord("alice")).toBeUndefined(); // saving did not recreate the record
+
+    await handlers.importKeys("alice", bundle);
+    expect(await handlers.getCart("alice")).toEqual([]);
+  });
+
+  it("checks every cart against the user's profile before storing it", async () => {
+    await handlers.createKeys("alice", "p1");
+    await handlers.saveCart("alice", cart);
+    const many = Array.from({ length: 17 }, (_, i) => ({ productId: `P${String(i + 1).padStart(3, "0")}`, quantity: 1 }));
+
+    for (const bad of [
+      many,
+      [{ productId: "P001", quantity: 1 }, { productId: "P001", quantity: 2 }],
+      [{ productId: "P001", quantity: 0 }],
+      "P001",
+    ]) {
+      await expect(handlers.saveCart("alice", bad as typeof cart)).rejects.toMatchObject({ code: "invalid_input" });
+    }
+    expect(await handlers.saveCart("alice", many.slice(0, 16))).toHaveLength(16);
+    expect(await handlers.saveCart("alice", [])).toEqual([]);
+  });
+
+  it("drops a damaged stored cart instead of failing", async () => {
+    await handlers.createKeys("alice", "p1");
+    const record = (await keystore.getRecord("alice"))!;
+    await keystore.deleteRecord("alice");
+    await keystore.addRecord({ ...record, cart: [{ productId: "P001", quantity: 2 }, { productId: "P002", quantity: "x" }, 7] });
+
+    expect(await handlers.getCart("alice")).toEqual([{ productId: "P001", quantity: 2 }]);
+  });
+});
+
 describe("user isolation", () => {
   it("gives every user their own keys", async () => {
     const alice = await handlers.createKeys("alice", "p1");

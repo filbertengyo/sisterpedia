@@ -14,6 +14,7 @@ export interface KeyRecord {
   user_id: string;
   keyset: StoredKeyset;
   created_at: string; // RFC 3339
+  cart?: unknown[];
 }
 
 let dbPromise: Promise<IDBDatabase> | null = null;
@@ -67,6 +68,30 @@ export async function listRecords(): Promise<KeyRecord[]> {
 /** Inserts a new record; fails if one already exists for the user. */
 export async function addRecord(record: KeyRecord): Promise<void> {
   await run("readwrite", (s) => s.add(record));
+}
+
+/**
+ * Replaces the cart of an existing record, in one transaction (read and
+ * write), so it cannot recreate a record deleted in the meantime. Returns
+ * false when the user has no record.
+ */
+export async function putCart(userId: string, cart: unknown[]): Promise<boolean> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, "readwrite");
+    const store = tx.objectStore(STORE);
+    let found = false;
+    const get = store.get(userId);
+    get.onsuccess = () => {
+      const record = get.result as KeyRecord | undefined;
+      if (!record) return;
+      found = true;
+      store.put({ ...record, cart });
+    };
+    tx.oncomplete = () => resolve(found);
+    tx.onerror = () => reject(tx.error ?? get.error);
+    tx.onabort = () => reject(tx.error ?? get.error);
+  });
 }
 
 export async function deleteRecord(userId: string): Promise<void> {

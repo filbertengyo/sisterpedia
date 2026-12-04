@@ -1,6 +1,7 @@
 // Mock shop (NEXT_PUBLIC_MOCK=1): same interface as the real shop module but
 // with fake ciphertext previews and in-memory state, so the GUI can be
 // developed and demoed without the server or the WASM bundle. No crypto.
+import { checkCartLines, readCartLines } from "./crypto/cart";
 import { apply as auditApply, newLedger, toReport, type Ledger } from "./crypto/shop/audit/engine";
 import type { Operation } from "./crypto/shop/operations";
 import { round2 } from "./format";
@@ -8,6 +9,7 @@ import {
   ShopError,
   type ActivateResult,
   type BalanceView,
+  type CartItem,
   type Catalog,
   type CipherView,
   type HistoryItem,
@@ -89,9 +91,9 @@ interface MockAccount {
 export function createMockShop(): Shop {
   const catalog = CATALOG;
   const local = new Map<string, LocalUser>();
+  const carts = new Map<string, CartItem[]>();
   const server = new Map<string, MockAccount>();
   const cts = new Map<string, string>();
-  // audit ledgers, in memory; same engine as the real shop
   const ledgers = new Map<string, Ledger>();
   const audited = (operation: Operation) => {
     const ledger = ledgers.get(operation.userId);
@@ -320,7 +322,20 @@ export function createMockShop(): Shop {
     },
     async deleteLocalKeys(userId) {
       local.delete(userId);
+      carts.delete(userId);
       ledgers.delete(userId);
+    },
+    async getCart(userId) {
+      if (!local.has(userId)) throw new ShopError("keys_not_found", `no local keys for ${userId}`);
+      return readCartLines(carts.get(userId));
+    },
+    async saveCart(userId, items) {
+      const user = local.get(userId);
+      if (!user) throw new ShopError("keys_not_found", `no local keys for ${userId}`);
+      const limit = PROFILES.find((p) => p.name === user.profile)!.maxCartItems;
+      const cart = checkCartLines(items, limit);
+      carts.set(userId, cart);
+      return readCartLines(cart);
     },
     async getCiphertext(ref) {
       const v = cts.get(ref);

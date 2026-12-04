@@ -69,11 +69,8 @@ export interface TransactResult extends BalanceView {
 }
 
 /** One line of a cart: the input of transactBatch, in slot order. */
-export interface CartItem {
-  productId: string;
-  quantity: number;
-  discountCode?: string;
-}
+export type { CartLine as CartItem } from "./crypto/cart";
+import type { CartLine as CartItem } from "./crypto/cart";
 
 /** A batch purchase: the whole cart is one transaction and one history entry. */
 export interface TransactBatchResult extends BalanceView {
@@ -177,6 +174,8 @@ export interface Shop {
   transact(userId: string, productId: string, quantity: number, discountCode?: string): Promise<TransactResult>;
   transactBatch(userId: string, items: CartItem[]): Promise<TransactBatchResult>;
   getHistory(userId: string): Promise<HistoryResult>;
+  getCart(userId: string): Promise<CartItem[]>;
+  saveCart(userId: string, items: CartItem[]): Promise<CartItem[]>;
   exportKeys(userId: string): Promise<Blob>;
   importKeys(userId: string, file: Blob): Promise<ImportResult>;
   deleteLocalKeys(userId: string): Promise<void>;

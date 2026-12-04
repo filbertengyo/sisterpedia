@@ -9,7 +9,8 @@ import {
 import { BridgeError, call, keysError } from "./bridge";
 import { createBundle, parseBundle } from "./bundle";
 import { forgetKeyset, rememberKeyset, withKeys } from "./keysets";
-import { addRecord, deleteRecord, getRecord, listRecords, type StoredKeyset } from "./keystore";
+import { checkCartLines, readCartLines } from "../cart";
+import { addRecord, deleteRecord, getRecord, listRecords, putCart, type StoredKeyset } from "./keystore";
 
 type Handlers = {
   [M in keyof WorkerApi]: (...args: Parameters<WorkerApi[M]>) => Promise<ReturnType<WorkerApi[M]>>;
@@ -94,6 +95,24 @@ export const handlers: Handlers = {
 
   async decryptTransaction(userId, ciphertext) {
     return withKeys(userId, (ref) => call<TransactionPlain>("decryptTransaction", ref, ciphertext));
+  },
+
+  async getCart(userId) {
+    assertUserId(userId);
+    const record = await getRecord(userId);
+    if (!record) throw new ShopError("keys_not_found", `no local keys for ${userId}`);
+    return readCartLines(record.cart);
+  },
+
+  async saveCart(userId, lines) {
+    assertUserId(userId);
+    const record = await getRecord(userId);
+    if (!record) throw new ShopError("keys_not_found", `no local keys for ${userId}`);
+    const profile = (await call<ProfileInfo[]>("profiles")).find((p) => p.name === record.keyset.profile);
+    if (!profile) throw new ShopError("keys_corrupt", `unknown profile ${record.keyset.profile}`);
+    const cart = checkCartLines(lines, profile.maxCartItems);
+    if (!(await putCart(userId, cart))) throw new ShopError("keys_not_found", `no local keys for ${userId}`);
+    return cart;
   },
 
   async exportKeys(userId) {

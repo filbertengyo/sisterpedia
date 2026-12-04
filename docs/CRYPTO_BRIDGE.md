@@ -45,7 +45,7 @@ Error codes: `invalid_payload` (bad Base64 or unloadable binary), `params_mismat
 
 Rules: no secret material in error messages; no logging of arguments; limit accepted Base64 size per call. Array and object arguments are checked before decoding: a non-finite number anywhere (`NaN`, `±Infinity`) is `value_out_of_range`, and a `null`, `undefined` or missing array element is `invalid_payload`, instead of being turned into `0` as `JSON.stringify` would.
 
-The crypto worker (`WorkerApi` in `web/lib/crypto/protocol.ts`) exposes these by `user_id` instead of `ref`: `encryptScalar(userId, x)`, `encryptVector(userId, values)`, `encryptTransaction(userId, {items})`, `decryptScalar`, `decryptTransaction`, plus key management (`createKeys`, `deleteKeys`, `exportKeys`, `importKeys`, `listUsers`, `profiles`).
+The crypto worker (`WorkerApi` in `web/lib/crypto/protocol.ts`) exposes these by `user_id` instead of `ref`: `encryptScalar(userId, x)`, `encryptVector(userId, values)`, `encryptTransaction(userId, {items})`, `decryptScalar`, `decryptTransaction`, plus key management (`createKeys`, `deleteKeys`, `exportKeys`, `importKeys`, `listUsers`, `profiles`) and the cart kept with the keys (`getCart`, `saveCart`).
 
 ## 2. Shop module (`web/lib/crypto/shop/`, main thread)
 The GUI imports this async API directly. It calls the server itself (ciphertext only) and sends every operation that needs keys to the crypto worker (`worker/`) by `user_id` through a `postMessage` proxy, so secret keys never reach the main thread. Result shapes keep the fields the GUI needs: the decrypted value **and** a ciphertext preview to display side by side.
@@ -134,7 +134,10 @@ getHistory(userId: string): Promise<HistoryItem[]>
 
 exportKeys(userId: string): Promise<Blob> // zip, CONTAINS THE SECRET KEY
 
-deleteLocalKeys(userId: string): Promise<void> // removes the keys from this browser
+deleteLocalKeys(userId: string): Promise<void> // removes the keys from this browser, with the user's cart
+
+getCart(userId: string): Promise<CartLine[]> // the cart stored with the user's keys
+saveCart(userId: string, lines: CartLine[]): Promise<CartLine[]> // replaces it (checked by the worker)
 
 onExchange(listener: (e: Exchange) => void): () => void // every request to the server (method, path, status, ms, byte sizes, Server-Timing eval ms, bodies)
 onRpc(listener: (c: {method: string; ms: number}) => void): () => void // duration of every call into the crypto worker
@@ -157,7 +160,8 @@ Behavior:
 - `max_value` default 500000 (silent overflow beyond that, see `PARAMS.md`).
 
 ## 3. Keystore (IndexedDB, `web/lib/crypto/worker/keystore.ts`)
-- DB `sisterpedia-keys`, object store `users`, key `user_id` (`^[a-z0-9_-]{3,32}$`), record `{user_id, keyset: {profile, sk, pk, rlk, gks}, created_at}`.
+- DB `sisterpedia-keys`, object store `users`, key `user_id` (`^[a-z0-9_-]{3,32}$`), record `{user_id, keyset: {profile, sk, pk, rlk, gks}, created_at, cart?}`.
+- `cart` is the user's shopping cart (`[{productId, quantity, discountCode?}]`, one line per product, at most `maxCartItems` of the profile), kept in the same record so **deleting the user's keys deletes the cart**. The worker checks every cart before saving it (`saveCart`) and replaces it in one read-write transaction, so saving never recreates a deleted record; a damaged stored cart is read back without its bad lines. The cart is not part of the export bundle: an imported account starts with an empty cart.
 - **Only the worker reads/writes this store.** The main thread never receives `secret_key` except as the blob returned by `exportKeys`.
 - Export/import bundle (format version 2) = zip with `metadata.json`, `secret.key`, `public.key`, `relin.key` and `galois-0.key` … `galois-(n-1).key`. Import validates names (the Galois files must be numbered without gaps), size (max 48 MiB; a p2 bundle is about 28 MB), then `validateKeys` before saving. Zip-slip is prevented by accepting only these names. Version 1 bundles (without Galois keys) are rejected.
 - Browser data loss (clearing site data) loses the secret key: the GUI must warn and offer export.

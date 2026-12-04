@@ -1,3 +1,4 @@
+import type { CartLine } from "./cart";
 export type ShopErrorCode =
   | "invalid_input"
   | "value_out_of_range"
@@ -98,6 +99,8 @@ export interface WorkerApi {
   decryptScalar(userId: string, ciphertext: string): number;
   encryptTransaction(userId: string, tx: { items: TransactionItemInput[] }): string;
   decryptTransaction(userId: string, ciphertext: string): TransactionPlain;
+  getCart(userId: string): CartLine[];
+  saveCart(userId: string, lines: CartLine[]): CartLine[];
   exportKeys(userId: string): Blob;
   importKeys(userId: string, file: Blob): { profile: string };
 }

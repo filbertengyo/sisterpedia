@@ -223,6 +223,9 @@ export function createShop(options: ShopOptions): Shop {
 
     deleteLocalKeys: (userId) => core.deleteLocalKeys(userId),
 
+    getCart: (userId) => core.getCart(userId),
+    saveCart: (userId, items) => core.saveCart(userId, items),
+
     async getCiphertext(ref): Promise<string> {
       const b64 = remembered.get(ref);
       if (b64 === undefined) throw new core.ShopError("invalid_input", "ciphertext is no longer available");
