@@ -74,6 +74,9 @@ func TestProfiles(t *testing.T) {
 		if p.Get("slots").Int() <= 0 || p.Get("maxLevel").Int() <= 0 {
 			t.Errorf("profile %s has invalid slots/maxLevel", p.Get("name").String())
 		}
+		if got := p.Get("maxCartItems").Int(); got != 16 {
+			t.Errorf("profile %s: maxCartItems = %d, want 16 (2^galois_key_count)", p.Get("name").String(), got)
+		}
 	}
 	for _, want := range []string{"p1", "p2"} {
 		if !names[want] {

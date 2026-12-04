@@ -24,7 +24,7 @@ Every function is synchronous and returns `{ "ok": true, "value": ... }` or `{ "
 
 | Function | Arguments | `value` |
 |---|---|---|
-| `profiles()` | - | `[{name, logN, maxLevel, slots, logDefaultScale, logQP, maxValue}]` (`maxValue` = largest |x| that does not overflow at level 0) |
+| `profiles()` | - | `[{name, logN, maxLevel, slots, logDefaultScale, logQP, maxValue, maxCartItems}]` |
 | `genKeys(profile)` | `"p1"\|"p2"` | `ref` |
 | `saveKeyset(ref)` | `ref` | `{profile, sk, pk, rlk, gks}` |
 | `loadKeyset(keyset)` | `{profile, sk, pk, rlk, gks}` | `ref` |
@@ -125,6 +125,11 @@ transact({
   discountCode?: string
 }): Promise<TransactResult>
 
+transactBatch({
+  userId: string,
+  items: { productId: string; quantity: number; discountCode?: string }[] // the cart, in slot order
+}): Promise<TransactResult>
+
 getHistory(userId: string): Promise<HistoryItem[]>
 
 exportKeys(userId: string): Promise<Blob> // zip, CONTAINS THE SECRET KEY
@@ -145,6 +150,8 @@ Behavior:
 - `activate`: generate keys -> validate -> store in IndexedDB -> encrypt `0` -> `POST /accounts`. If the server rejects, delete the new local keys.
 - `topup` / `transact`: validate input (`amount > 0`, integer `quantity >= 1`, `|value| <= max_value`) -> encrypt -> server -> decrypt the returned ciphertexts.
 - `transact` sends `product_id`/`discount_code` in the clear and `enc_quantity` + `enc_metadata` as ciphertext, where `enc_metadata` is the encrypted transaction log of `pkg/contract` holding the order's items (`API_CONTRACT.md`).
+- `transactBatch`: validate the cart (1..`maxCartItems` of the user's profile, each product once, every line like `transact`, subtotal `Σ price × quantity <= max_value`) -> `encryptVector` of the quantities (slot i = item i) + one transaction log of every item -> `POST /accounts/{id}/transactions/batch` -> decrypt slot 0 of the total and the balance. A bad cart is refused (`invalid_input`, `product_not_found`, ... with an `items[i]: ` prefix) before anything is encrypted or sent.
+- Both report one `transact` operation with every line (`onOperation`); the audit reference adds the exact bill of each line, keeps the lines in the ledger and compares them with the decrypted history. Ledgers saved before (one product per transaction) are read as one-line purchases.
 - `getHistory`: decrypt each transaction log into its item lines (`lines`); `warning = "metadata_uncertain"` if a slot is more than 0.25 from an integer.
 - Rounded display: `balance`/`total` rounded to 2 decimals; `*_raw` is the raw decrypted CKKS value.
 - `max_value` default 500000 (silent overflow beyond that, see `PARAMS.md`).

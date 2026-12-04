@@ -61,6 +61,19 @@ export function checkBillBound(price: number, quantity: number, lastBalance: num
   return ok;
 }
 
+/**
+ * Overflow guard of a cart: the same bound as checkBillBound on the subtotal
+ * of every line (price x quantity, before discounts).
+ */
+export function checkCartBound(
+  lines: { price: number; quantity: number }[],
+  lastBalance: number | undefined,
+  maxValue = DEFAULT_MAX_VALUE,
+): Validation {
+  const subtotal = lines.reduce((sum, l) => sum + l.price * l.quantity, 0);
+  return checkBillBound(subtotal, 1, lastBalance, maxValue);
+}
+
 /** Plaintext estimate of a bill, computed locally on the client only. */
 export function estimateBill(price: number, quantity: number, percent: number, fixed: number): number {
   return price * quantity * (1 - percent) - fixed;

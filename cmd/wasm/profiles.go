@@ -16,6 +16,7 @@ type profileInfo struct {
 	LogDefaultScale int     `json:"logDefaultScale"`
 	LogQP           int     `json:"logQP"`
 	MaxValue        float64 `json:"maxValue"`
+	MaxCartItems    int     `json:"maxCartItems"`
 }
 
 type profilesArgs struct{}
@@ -41,8 +42,8 @@ func profiles(profilesArgs) (any, error) {
 			Slots:           p.Slots(),
 			LogDefaultScale: p.LogDefaultScale(),
 			LogQP:           logQP,
-			// |x| * 2^scale < q0/2 at the lowest level (docs/PARAMS.md)
-			MaxValue: math.Exp2(float64(p.LogQ()[0] - 1 - p.LogDefaultScale())),
+			MaxValue:        math.Exp2(float64(p.LogQ()[0] - 1 - p.LogDefaultScale())),
+			MaxCartItems:    1 << p.GaloisKeyCount(),
 		}
 	}
 

@@ -24,6 +24,41 @@ describe("mock shop", () => {
     expect((await shop.listUsers()).map((u) => u.user_id)).toEqual(["alice"]);
   });
 
+  it("buys a cart as one transaction, audited like the real shop", async () => {
+    const shop = createMockShop();
+    await shop.audit.activate("carol", { balance: 0 });
+    await shop.activate("carol", "p1");
+    await shop.topup("carol", 200000);
+    const t = await shop.transactBatch("carol", [
+      { productId: "P001", quantity: 2, discountCode: "COMBO" },
+      { productId: "P004", quantity: 1 },
+      { productId: "P003", quantity: 3, discountCode: "DISC10" },
+    ]);
+    expect(t.total).toBe(78250);
+    expect(t.balance).toBe(121750);
+    expect(t.lines.map((l) => l.discount_code)).toEqual(["COMBO", "NONE", "DISC10"]);
+    expect(t.enc_quantities.preview.endsWith("...")).toBe(true);
+    expect(t.meta?.requests[0].path).toBe("/accounts/carol/transactions/batch");
+
+    const h = await shop.getHistory("carol");
+    expect(h.items).toHaveLength(1);
+    expect(h.items[0].lines).toHaveLength(3);
+    expect((await shop.audit.report("carol"))!.failures).toBe(0);
+
+    await expect(shop.transactBatch("carol", [])).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(
+      shop.transactBatch("carol", [{ productId: "P001", quantity: 1 }, { productId: "P001", quantity: 2 }]),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(shop.transactBatch("carol", [{ productId: "NOPE", quantity: 1 }])).rejects.toMatchObject({
+      code: "product_not_found",
+    });
+    await expect(
+      shop.transactBatch("carol", [{ productId: "P006", quantity: 10 }, { productId: "P010", quantity: 6 }]),
+    ).rejects.toMatchObject({ code: "value_out_of_range" });
+    const many = Array.from({ length: 17 }, (_, i) => ({ productId: `P${String(i + 1).padStart(3, "0")}`, quantity: 1 }));
+    await expect(shop.transactBatch("carol", many)).rejects.toMatchObject({ code: "invalid_input" });
+  });
+
   it("reports contract errors", async () => {
     const shop = createMockShop();
     await expect(shop.activate("AB", "p1")).rejects.toMatchObject({ code: "invalid_input" });

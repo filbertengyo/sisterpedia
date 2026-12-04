@@ -68,6 +68,25 @@ export interface TransactResult extends BalanceView {
   warnings: TransactWarning[];
 }
 
+/** One line of a cart: the input of transactBatch, in slot order. */
+export interface CartItem {
+  productId: string;
+  quantity: number;
+  discountCode?: string;
+}
+
+/** A batch purchase: the whole cart is one transaction and one history entry. */
+export interface TransactBatchResult extends BalanceView {
+  transaction_id: string;
+  lines: HistoryLine[];
+  total: number;
+  total_raw: number;
+  enc_total: CipherView;
+  enc_quantities: CipherView;
+  enc_metadata: CipherView;
+  warnings: TransactWarning[];
+}
+
 export interface HistoryLine {
   product_id: string;
   quantity: number;
@@ -122,6 +141,7 @@ export interface ProfileInfo {
   logDefaultScale: number;
   logQP: number;
   maxValue: number;
+  maxCartItems: number;
 }
 
 export interface ShopConfig {
@@ -155,6 +175,7 @@ export interface Shop {
   getBalance(userId: string): Promise<BalanceView>;
   topup(userId: string, amount: number): Promise<BalanceView>;
   transact(userId: string, productId: string, quantity: number, discountCode?: string): Promise<TransactResult>;
+  transactBatch(userId: string, items: CartItem[]): Promise<TransactBatchResult>;
   getHistory(userId: string): Promise<HistoryResult>;
   exportKeys(userId: string): Promise<Blob>;
   importKeys(userId: string, file: Blob): Promise<ImportResult>;

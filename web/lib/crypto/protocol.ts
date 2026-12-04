@@ -45,8 +45,8 @@ export interface ProfileInfo {
   slots: number;
   logDefaultScale: number;
   logQP: number;
-  /** Largest absolute value that does not overflow at the lowest level. */
   maxValue: number;
+  maxCartItems: number;
 }
 
 /** Public artifacts of a keyset, safe to send to the server. */

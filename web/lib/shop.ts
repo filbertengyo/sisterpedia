@@ -4,7 +4,7 @@
 // full Base64 so the GUI can copy it) and records the requests and timings of
 // each operation for the log panel. It never touches keys or the raw bridge.
 import * as core from "./crypto/shop";
-import { checkBillBound, checkTopupBound, DEFAULT_MAX_VALUE } from "./validate";
+import { checkBillBound, checkCartBound, checkTopupBound, DEFAULT_MAX_VALUE } from "./validate";
 import type {
   ActivateResult,
   BalanceView,
@@ -17,6 +17,7 @@ import type {
   RequestLog,
   Shop,
   ShopConfig,
+  TransactBatchResult,
   TransactResult,
 } from "./types";
 
@@ -161,6 +162,32 @@ export function createShop(options: ShopOptions): Shop {
         total_raw: value.total_raw,
         enc_total: view(field(exchanges, "enc_total")),
         enc_quantity: view(field(exchanges, "enc_quantity", "requestBody")),
+        enc_metadata: view(field(exchanges, "enc_metadata", "requestBody")),
+        warnings: value.warnings,
+      };
+    },
+
+    async transactBatch(userId, items): Promise<TransactBatchResult> {
+      const catalog = await core.getCatalog();
+      const priced = (Array.isArray(items) ? items : []).flatMap((it) => {
+        const product = catalog.products.find((p) => p.product_id === it.productId);
+        return product ? [{ price: product.base_price, quantity: it.quantity }] : [];
+      });
+      const bound = checkCartBound(priced, lastBalance.get(userId), DEFAULT_MAX_VALUE);
+      if (!bound.ok) throw new core.ShopError("value_out_of_range", bound.message);
+      const { value, exchanges, meta } = await tracked(() => core.transactBatch({ userId, items }));
+      return {
+        ...balanceOf(value, exchanges, meta),
+        transaction_id: value.transaction_id,
+        lines: items.map((it) => ({
+          product_id: it.productId,
+          quantity: it.quantity,
+          discount_code: it.discountCode || "NONE",
+        })),
+        total: value.total,
+        total_raw: value.total_raw,
+        enc_total: view(field(exchanges, "enc_total")),
+        enc_quantities: view(field(exchanges, "enc_quantities", "requestBody")),
         enc_metadata: view(field(exchanges, "enc_metadata", "requestBody")),
         warnings: value.warnings,
       };

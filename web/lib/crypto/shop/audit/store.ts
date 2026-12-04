@@ -23,13 +23,38 @@ export interface AuditCheck {
   detail?: string;
 }
 
+export interface LedgerLine {
+  product_id: string;
+  quantity: number;
+  discount_code: string;
+}
+
 export interface LedgerTransaction {
+  transaction_id: string;
+  lines: LedgerLine[];
+  total: string;
+}
+
+interface LegacyLedgerTransaction {
   transaction_id: string;
   product_id: string;
   quantity: number;
   discount_code: string;
-  /** Exact bill (decimal text). */
   total: string;
+}
+
+function upgrade(ledger: Ledger | undefined): Ledger | undefined {
+  if (!ledger) return ledger;
+  ledger.transactions = ledger.transactions.map((tx) => {
+    if (Array.isArray(tx.lines)) return tx;
+    const old = tx as unknown as LegacyLedgerTransaction;
+    return {
+      transaction_id: old.transaction_id,
+      lines: [{ product_id: old.product_id, quantity: old.quantity, discount_code: old.discount_code }],
+      total: old.total,
+    };
+  });
+  return ledger;
 }
 
 export interface Ledger {
@@ -81,8 +106,8 @@ async function run<T>(mode: IDBTransactionMode, op: (store: IDBObjectStore) => I
   });
 }
 
-export function getLedger(userId: string): Promise<Ledger | undefined> {
-  return run<Ledger | undefined>("readonly", (s) => s.get(userId));
+export async function getLedger(userId: string): Promise<Ledger | undefined> {
+  return upgrade(await run<Ledger | undefined>("readonly", (s) => s.get(userId)));
 }
 
 export async function putLedger(ledger: Ledger): Promise<void> {

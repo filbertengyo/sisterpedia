@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { describeError, messageFor } from "./errors";
 import { ShopError } from "./types";
-import { checkBillBound, checkTopupBound, estimateBill, parseAmount, validateAmount, validateQuantity, validateUserId } from "./validate";
+import { checkBillBound, checkCartBound, checkTopupBound, estimateBill, parseAmount, validateAmount, validateQuantity, validateUserId } from "./validate";
 
 describe("validateUserId", () => {
   it("accepts the contract pattern", () => {
@@ -44,6 +44,9 @@ describe("overflow guards", () => {
     expect(checkBillBound(12500, 2, 100000).ok).toBe(true);
     expect(checkBillBound(12500, 50, 1000000).ok).toBe(false);
     expect(checkBillBound(17500, 20, -400000).ok).toBe(false);
+    expect(checkCartBound([{ price: 12500, quantity: 2 }, { price: 9000, quantity: 1 }], 100000).ok).toBe(true);
+    expect(checkCartBound([{ price: 35000, quantity: 10 }, { price: 30000, quantity: 6 }], 0).ok).toBe(false);
+    expect(checkCartBound([{ price: 35000, quantity: 5 }], -400000).ok).toBe(false);
   });
   it("estimateBill follows t = p*q*(1-d) - k", () => {
     expect(estimateBill(12500, 2, 0.1, 500)).toBeCloseTo(22000, 9);
