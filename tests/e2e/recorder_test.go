@@ -169,7 +169,7 @@ func markdown() string {
 			pass++
 		}
 	}
-	fmt.Fprintf(&b, "# Hasil pengujian U01-U12 dan rangkaian transaksi\n\n")
+	fmt.Fprintf(&b, "# Hasil pengujian U01-U13 dan rangkaian transaksi\n\n")
 	fmt.Fprintf(&b, "Dibuat otomatis oleh `go test -tags e2e ./tests/e2e/` pada %s.\n\n", time.Now().UTC().Format(time.RFC3339))
 	fmt.Fprintf(&b, "- Profil: %s; pustaka %s; Go %s, %s/%s\n", strings.Join(env.profiles, ", "), ckks.LibraryVersion, runtime.Version(), runtime.GOOS, runtime.GOARCH)
 	fmt.Fprintf(&b, "- Server: biner `cmd/server` sebagai proses terpisah, SQLite sementara; klien: `pkg/ckks` (kode yang sama dengan WASM di browser) di proses uji.\n")

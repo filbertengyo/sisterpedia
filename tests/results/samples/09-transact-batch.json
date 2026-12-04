@@ -1,0 +1,42 @@
+{
+  "request": {
+    "body": {
+      "enc_metadata": "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1Byb2ZpbGUB/4IAAQpDaXBoZXJ0ZXh0AQoA... [Base64 dipotong: 524888 karakter, 393664 byte biner]",
+      "enc_quantities": "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1Byb2ZpbGUB/4IAAQpDaXBoZXJ0ZXh0AQoA... [Base64 dipotong: 524888 karakter, 393664 byte biner]",
+      "items": [
+        {
+          "discount_code": "COMBO",
+          "product_id": "P001"
+        },
+        {
+          "discount_code": "NONE",
+          "product_id": "P002"
+        },
+        {
+          "discount_code": "DISC10",
+          "product_id": "P003"
+        },
+        {
+          "discount_code": "FLAT500",
+          "product_id": "P004"
+        },
+        {
+          "discount_code": "NONE",
+          "product_id": "P005"
+        }
+      ]
+    },
+    "body_bytes": 1050056,
+    "method": "POST",
+    "path": "/accounts/u13-p1-488299/transactions/batch"
+  },
+  "response": {
+    "body": {
+      "enc_balance": "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1Byb2ZpbGUB/4IAAQpDaXBoZXJ0ZXh0AQoA... [Base64 dipotong: 175320 karakter, 131488 byte biner]",
+      "enc_total": "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1Byb2ZpbGUB/4IAAQpDaXBoZXJ0ZXh0AQoA... [Base64 dipotong: 175320 karakter, 131488 byte biner]",
+      "transaction_id": "01M91JDH28Q1JRN6ENZMGKQM31"
+    },
+    "body_bytes": 350720,
+    "status": 201
+  }
+}

@@ -8,8 +8,8 @@
       "Topups": 2,
       "NoDiscount": 1,
       "WithDiscnt": 3,
-      "MaxAbs": 0.00009941358439391479,
-      "MaxRel": 4.58111283683351e-9,
+      "MaxAbs": 0.000024754299374762923,
+      "MaxRel": 1.140711697741457e-9,
       "Pass": true
     },
     {
@@ -20,8 +20,8 @@
       "Topups": 3,
       "NoDiscount": 1,
       "WithDiscnt": 2,
-      "MaxAbs": 0.00004566897616314236,
-      "MaxRel": 6.436166253712451e-9,
+      "MaxAbs": 0.00003152710116410162,
+      "MaxRel": 4.443140215469359e-9,
       "Pass": true
     },
     {
@@ -32,8 +32,8 @@
       "Topups": 2,
       "NoDiscount": 1,
       "WithDiscnt": 2,
-      "MaxAbs": 0.00006571257836185396,
-      "MaxRel": 7.065868641059565e-10,
+      "MaxAbs": 0.0001919461938086897,
+      "MaxRel": 1.6823931218823418e-8,
       "Pass": true
     },
     {
@@ -44,8 +44,8 @@
       "Topups": 10,
       "NoDiscount": 0,
       "WithDiscnt": 10,
-      "MaxAbs": 0.000020756131561938673,
-      "MaxRel": 5.280504401886136e-9,
+      "MaxAbs": 0.00002058094833046198,
+      "MaxRel": 1.216194767144085e-9,
       "Pass": true
     },
     {
@@ -56,8 +56,8 @@
       "Topups": 2,
       "NoDiscount": 1,
       "WithDiscnt": 2,
-      "MaxAbs": 0.00002410747401881963,
-      "MaxRel": 1.1270358527326607e-8,
+      "MaxAbs": 0.00000780053028393013,
+      "MaxRel": 7.80053028393013e-9,
       "Pass": true
     },
     {
@@ -68,8 +68,8 @@
       "Topups": 2,
       "NoDiscount": 1,
       "WithDiscnt": 3,
-      "MaxAbs": 0.00009053653047885746,
-      "MaxRel": 1.9072353369915954e-9,
+      "MaxAbs": 0.00012088465155102313,
+      "MaxRel": 5.570528739837247e-9,
       "Pass": true
     },
     {
@@ -80,8 +80,8 @@
       "Topups": 3,
       "NoDiscount": 1,
       "WithDiscnt": 2,
-      "MaxAbs": 0.00010931798835372319,
-      "MaxRel": 1.5406273726228238e-8,
+      "MaxAbs": 0.0001364545102478587,
+      "MaxRel": 1.9230646005436927e-8,
       "Pass": true
     },
     {
@@ -92,8 +92,8 @@
       "Topups": 2,
       "NoDiscount": 1,
       "WithDiscnt": 2,
-      "MaxAbs": 0.0003460999287199229,
-      "MaxRel": 3.372200392602411e-8,
+      "MaxAbs": 0.00003780724364332855,
+      "MaxRel": 1.1982703134500688e-9,
       "Pass": true
     },
     {
@@ -104,8 +104,8 @@
       "Topups": 10,
       "NoDiscount": 0,
       "WithDiscnt": 10,
-      "MaxAbs": 0.0000048795809561852366,
-      "MaxRel": 3.455637675435545e-10,
+      "MaxAbs": 0.000024165230570361018,
+      "MaxRel": 3.3467217725060624e-9,
       "Pass": true
     },
     {
@@ -116,12 +116,12 @@
       "Topups": 2,
       "NoDiscount": 1,
       "WithDiscnt": 2,
-      "MaxAbs": 0.000010050855053123087,
-      "MaxRel": 6.168979666654195e-9,
+      "MaxAbs": 0.00004485629358441656,
+      "MaxRel": 4.485629358441656e-8,
       "Pass": true
     }
   ],
-  "generated_at": "2026-12-04T21:54:06Z",
+  "generated_at": "2026-12-04T22:22:35Z",
   "library": "github.com/tuneinsight/lattigo/v6 v6.2.0",
   "profiles": [
     "p1",
@@ -132,28 +132,28 @@
       "id": "U01",
       "category": "Aktivasi dan saldo awal",
       "profile": "p1",
-      "input": "user_id=u01-p1-3578, saldo awal Enc(0)",
+      "input": "user_id=u01-p1-488299, saldo awal Enc(0)",
       "steps": [
         "Klien membangkitkan sk, pk, rlk (p1) dan mengenkripsi 0; POST /accounts tanpa secret key -\u003e 201",
-        "GET /accounts/u01-p1-3578/balance -\u003e ciphertext; dekripsi di klien"
+        "GET /accounts/u01-p1-488299/balance -\u003e ciphertext; dekripsi di klien"
       ],
       "expected": "201 Created, CheckBalance didekripsi mendekati 0 (e_abs \u003c= 0.01, e_rel n/a)",
-      "actual": "saldo mentah 9.110978327e-10 (e_abs 9.111e-10, e_rel n/a)",
+      "actual": "saldo mentah -1.813747915e-09 (e_abs 1.814e-09, e_rel n/a)",
       "pass": true,
       "measures": [
         {
           "label": "saldo dari respons Activate",
           "expected": "0.00",
-          "actual_raw": 9.110978327351754e-10,
-          "e_abs": 9.110978327351754e-10,
+          "actual_raw": -1.8137479154102565e-9,
+          "e_abs": 1.8137479154102565e-9,
           "e_rel": "n/a",
           "within_tolerance": true
         },
         {
           "label": "saldo dari CheckBalance",
           "expected": "0.00",
-          "actual_raw": 9.110978327351754e-10,
-          "e_abs": 9.110978327351754e-10,
+          "actual_raw": -1.8137479154102565e-9,
+          "e_abs": 1.8137479154102565e-9,
           "e_rel": "n/a",
           "within_tolerance": true
         }
@@ -163,28 +163,28 @@
       "id": "U01",
       "category": "Aktivasi dan saldo awal",
       "profile": "p2",
-      "input": "user_id=u01-p2-3578, saldo awal Enc(0)",
+      "input": "user_id=u01-p2-488299, saldo awal Enc(0)",
       "steps": [
         "Klien membangkitkan sk, pk, rlk (p2) dan mengenkripsi 0; POST /accounts tanpa secret key -\u003e 201",
-        "GET /accounts/u01-p2-3578/balance -\u003e ciphertext; dekripsi di klien"
+        "GET /accounts/u01-p2-488299/balance -\u003e ciphertext; dekripsi di klien"
       ],
       "expected": "201 Created, CheckBalance didekripsi mendekati 0 (e_abs \u003c= 0.01, e_rel n/a)",
-      "actual": "saldo mentah -2.254141545e-09 (e_abs 2.254e-09, e_rel n/a)",
+      "actual": "saldo mentah 2.382534565e-09 (e_abs 2.383e-09, e_rel n/a)",
       "pass": true,
       "measures": [
         {
           "label": "saldo dari respons Activate",
           "expected": "0.00",
-          "actual_raw": -2.2541415451346683e-9,
-          "e_abs": 2.2541415451346683e-9,
+          "actual_raw": 2.3825345651813e-9,
+          "e_abs": 2.3825345651813e-9,
           "e_rel": "n/a",
           "within_tolerance": true
         },
         {
           "label": "saldo dari CheckBalance",
           "expected": "0.00",
-          "actual_raw": -2.2541415451346683e-9,
-          "e_abs": 2.2541415451346683e-9,
+          "actual_raw": 2.3825345651813e-9,
+          "e_abs": 2.3825345651813e-9,
           "e_rel": "n/a",
           "within_tolerance": true
         }
@@ -194,31 +194,31 @@
       "id": "U02",
       "category": "Persistensi kunci dan sesi",
       "profile": "p1",
-      "input": "user_id=u02-p1-3578; topup 75000; beli P001 x2 COMBO; ekspor kunci ke metadata.json/secret.key/public.key/relin.key/galois-*.key",
+      "input": "user_id=u02-p1-488299; topup 75000; beli P001 x2 COMBO; ekspor kunci ke metadata.json/secret.key/public.key/relin.key/galois-*.key",
       "steps": [
         "Aktivasi, topup 75000, transaksi P001 x2 COMBO; ekspor kunci ke berkas: keyset.json",
-        "Server dihentikan (PID 770299) dan dijalankan ulang (PID 770775) dengan basis data SQLite yang sama",
+        "Server dihentikan (PID 823166) dan dijalankan ulang (PID 823653) dengan basis data SQLite yang sama",
         "Klien dijalankan ulang: kunci dimuat dari berkas (validasi pasangan kunci), tanpa keygen; public key identik: true",
         "CheckBalance dan GetTransact setelah restart; riwayat: 1 entri"
       ],
       "expected": "Setelah server dan klien dijalankan ulang serta kunci lama diimpor: saldo 53000 dan 1 riwayat tetap terdekripsi; tidak ada pembangkitan kunci baru",
-      "actual": "saldo 52999.999963, riwayat 1 entri (true), kunci sama: true",
+      "actual": "saldo 53000.000032, riwayat 1 entri (true), kunci sama: true",
       "pass": true,
       "measures": [
         {
           "label": "saldo setelah restart",
           "expected": "53000.00",
-          "actual_raw": 52999.9999633088,
-          "e_abs": 0.00003669119905680418,
-          "e_rel": "6.923e-10",
+          "actual_raw": 53000.000032112956,
+          "e_abs": 0.00003211295552318916,
+          "e_rel": "6.059e-10",
           "within_tolerance": true
         },
         {
           "label": "total riwayat setelah restart",
           "expected": "22000.00",
-          "actual_raw": 22000.000036693833,
-          "e_abs": 0.000036693832953460515,
-          "e_rel": "1.668e-09",
+          "actual_raw": 21999.999967888885,
+          "e_abs": 0.00003211111470591277,
+          "e_rel": "1.460e-09",
           "within_tolerance": true
         }
       ]
@@ -227,31 +227,31 @@
       "id": "U02",
       "category": "Persistensi kunci dan sesi",
       "profile": "p2",
-      "input": "user_id=u02-p2-3578; topup 75000; beli P001 x2 COMBO; ekspor kunci ke metadata.json/secret.key/public.key/relin.key/galois-*.key",
+      "input": "user_id=u02-p2-488299; topup 75000; beli P001 x2 COMBO; ekspor kunci ke metadata.json/secret.key/public.key/relin.key/galois-*.key",
       "steps": [
         "Aktivasi, topup 75000, transaksi P001 x2 COMBO; ekspor kunci ke berkas: keyset.json",
-        "Server dihentikan (PID 770775) dan dijalankan ulang (PID 770863) dengan basis data SQLite yang sama",
+        "Server dihentikan (PID 823653) dan dijalankan ulang (PID 823691) dengan basis data SQLite yang sama",
         "Klien dijalankan ulang: kunci dimuat dari berkas (validasi pasangan kunci), tanpa keygen; public key identik: true",
         "CheckBalance dan GetTransact setelah restart; riwayat: 1 entri"
       ],
       "expected": "Setelah server dan klien dijalankan ulang serta kunci lama diimpor: saldo 53000 dan 1 riwayat tetap terdekripsi; tidak ada pembangkitan kunci baru",
-      "actual": "saldo 53000.000010, riwayat 1 entri (true), kunci sama: true",
+      "actual": "saldo 53000.000021, riwayat 1 entri (true), kunci sama: true",
       "pass": true,
       "measures": [
         {
           "label": "saldo setelah restart",
           "expected": "53000.00",
-          "actual_raw": 53000.00001021387,
-          "e_abs": 0.000010213872883468866,
-          "e_rel": "1.927e-10",
+          "actual_raw": 53000.00002118599,
+          "e_abs": 0.000021185987861827016,
+          "e_rel": "3.997e-10",
           "within_tolerance": true
         },
         {
           "label": "total riwayat setelah restart",
           "expected": "22000.00",
-          "actual_raw": 21999.999989786556,
-          "e_abs": 0.00001021344360196963,
-          "e_rel": "4.642e-10",
+          "actual_raw": 21999.999978815318,
+          "e_abs": 0.00002118468182743527,
+          "e_rel": "9.629e-10",
           "within_tolerance": true
         }
       ]
@@ -260,68 +260,68 @@
       "id": "U03",
       "category": "Isolasi antarpengguna",
       "profile": "p1",
-      "input": "akun A=u03a-p1-3578 topup 12345.67; akun B=u03b-p1-3578 topup 500 lalu beli P005 x1",
+      "input": "akun A=u03a-p1-488299 topup 12345.67; akun B=u03b-p1-488299 topup 500 lalu beli P005 x1",
       "steps": [
         "Dua akun dengan pasangan kunci berbeda; transaksi masing-masing",
-        "Ciphertext saldo A didekripsi dengan sk B: hasil -1.67643e+31"
+        "Ciphertext saldo A didekripsi dengan sk B: hasil 1.21461e+31"
       ],
       "expected": "Saldo A dan B terpisah dan benar dengan kuncinya masing-masing; sk B pada ciphertext A tidak menghasilkan 12345.67",
-      "actual": "A=12345.670000, B=-4499.999996; sk B pada ciphertext A -\u003e -1.67643e+31 (salah, tanpa pesan galat)",
+      "actual": "A=12345.670000, B=-4500.000015; sk B pada ciphertext A -\u003e 1.21461e+31 (salah, tanpa pesan galat)",
       "pass": true,
       "measures": [
         {
           "label": "saldo A dengan sk A",
           "expected": "12345.67",
-          "actual_raw": 12345.669999999787,
-          "e_abs": 2.1274900063872336e-10,
-          "e_rel": "1.723e-14",
+          "actual_raw": 12345.669999999891,
+          "e_abs": 1.0906660463660956e-10,
+          "e_rel": "8.834e-15",
           "within_tolerance": true
         },
         {
           "label": "saldo B dengan sk B",
           "expected": "-4500.00",
-          "actual_raw": -4499.999996128763,
-          "e_abs": 0.000003871236913255416,
-          "e_rel": "8.603e-10",
+          "actual_raw": -4500.000014882212,
+          "e_abs": 0.000014882211871736217,
+          "e_rel": "3.307e-09",
           "within_tolerance": true
         }
       ],
       "notes": [
-        "Dekripsi dengan kunci yang salah tidak menimbulkan galat dari pustaka; hasilnya angka acak (e_abs 1.676e+31 terhadap 12345.67)."
+        "Dekripsi dengan kunci yang salah tidak menimbulkan galat dari pustaka; hasilnya angka acak (e_abs 1.215e+31 terhadap 12345.67)."
       ]
     },
     {
       "id": "U03",
       "category": "Isolasi antarpengguna",
       "profile": "p2",
-      "input": "akun A=u03a-p2-3578 topup 12345.67; akun B=u03b-p2-3578 topup 500 lalu beli P005 x1",
+      "input": "akun A=u03a-p2-488299 topup 12345.67; akun B=u03b-p2-488299 topup 500 lalu beli P005 x1",
       "steps": [
         "Dua akun dengan pasangan kunci berbeda; transaksi masing-masing",
-        "Ciphertext saldo A didekripsi dengan sk B: hasil 2.52752e+43"
+        "Ciphertext saldo A didekripsi dengan sk B: hasil 2.53075e+43"
       ],
       "expected": "Saldo A dan B terpisah dan benar dengan kuncinya masing-masing; sk B pada ciphertext A tidak menghasilkan 12345.67",
-      "actual": "A=12345.670000, B=-4499.999998; sk B pada ciphertext A -\u003e 2.52752e+43 (salah, tanpa pesan galat)",
+      "actual": "A=12345.670000, B=-4500.000002; sk B pada ciphertext A -\u003e 2.53075e+43 (salah, tanpa pesan galat)",
       "pass": true,
       "measures": [
         {
           "label": "saldo A dengan sk A",
           "expected": "12345.67",
-          "actual_raw": 12345.670000000187,
-          "e_abs": 1.8742866814136506e-10,
-          "e_rel": "1.518e-14",
+          "actual_raw": 12345.670000001763,
+          "e_abs": 1.7626734916120767e-9,
+          "e_rel": "1.428e-13",
           "within_tolerance": true
         },
         {
           "label": "saldo B dengan sk B",
           "expected": "-4500.00",
-          "actual_raw": -4499.999997860774,
-          "e_abs": 0.0000021392261260189116,
-          "e_rel": "4.754e-10",
+          "actual_raw": -4500.000001548254,
+          "e_abs": 0.0000015482537492061965,
+          "e_rel": "3.441e-10",
           "within_tolerance": true
         }
       ],
       "notes": [
-        "Dekripsi dengan kunci yang salah tidak menimbulkan galat dari pustaka; hasilnya angka acak (e_abs 2.528e+43 terhadap 12345.67)."
+        "Dekripsi dengan kunci yang salah tidak menimbulkan galat dari pustaka; hasilnya angka acak (e_abs 2.531e+43 terhadap 12345.67)."
       ]
     },
     {
@@ -330,58 +330,58 @@
       "profile": "p1",
       "input": "topup berturut-turut: 100000, 2500.75, 0.5, 33333.33, 1, 12345.67",
       "steps": [
-        "6 kali POST /accounts/u04-p1-3578/topup dengan Enc(nominal); dekripsi saldo setelah setiap langkah"
+        "6 kali POST /accounts/u04-p1-488299/topup dengan Enc(nominal); dekripsi saldo setelah setiap langkah"
       ],
       "expected": "Saldo hasil dekripsi pada setiap langkah = jumlah acuan (e_abs \u003c= 0.01)",
-      "actual": "saldo akhir 148181.25000000 (acuan 148181.25), max e_abs 5.367e-10",
+      "actual": "saldo akhir 148181.25000000 (acuan 148181.25), max e_abs 2.910e-09",
       "pass": true,
       "measures": [
         {
           "label": "saldo setelah topup #1 (+100000)",
           "expected": "100000.00",
-          "actual_raw": 100000.00000000012,
-          "e_abs": 1.1641532182693481e-10,
-          "e_rel": "1.164e-15",
+          "actual_raw": 99999.99999999796,
+          "e_abs": 2.0372681319713593e-9,
+          "e_rel": "2.037e-14",
           "within_tolerance": true
         },
         {
           "label": "saldo setelah topup #2 (+2500.75)",
           "expected": "102500.75",
-          "actual_raw": 102500.75000000013,
-          "e_abs": 1.3096723705530167e-10,
-          "e_rel": "1.278e-15",
+          "actual_raw": 102500.74999999822,
+          "e_abs": 1.775333657860756e-9,
+          "e_rel": "1.732e-14",
           "within_tolerance": true
         },
         {
           "label": "saldo setelah topup #3 (+0.5)",
           "expected": "102501.25",
-          "actual_raw": 102501.2499999998,
-          "e_abs": 2.0372681319713593e-10,
-          "e_rel": "1.988e-15",
+          "actual_raw": 102501.24999999837,
+          "e_abs": 1.6298145055770874e-9,
+          "e_rel": "1.590e-14",
           "within_tolerance": true
         },
         {
           "label": "saldo setelah topup #4 (+33333.33)",
           "expected": "135834.58",
-          "actual_raw": 135834.57999999946,
-          "e_abs": 5.366746336221695e-10,
-          "e_rel": "3.951e-15",
+          "actual_raw": 135834.57999999827,
+          "e_abs": 1.7299316823482513e-9,
+          "e_rel": "1.274e-14",
           "within_tolerance": true
         },
         {
           "label": "saldo setelah topup #5 (+1)",
           "expected": "135835.58",
-          "actual_raw": 135835.57999999952,
-          "e_abs": 4.784669727087021e-10,
-          "e_rel": "3.522e-15",
+          "actual_raw": 135835.57999999714,
+          "e_abs": 2.8649810701608657e-9,
+          "e_rel": "2.109e-14",
           "within_tolerance": true
         },
         {
           "label": "saldo setelah topup #6 (+12345.67)",
           "expected": "148181.25",
-          "actual_raw": 148181.2499999999,
-          "e_abs": 8.731149137020111e-11,
-          "e_rel": "5.892e-16",
+          "actual_raw": 148181.2499999971,
+          "e_abs": 2.9103830456733704e-9,
+          "e_rel": "1.964e-14",
           "within_tolerance": true
         }
       ]
@@ -392,58 +392,58 @@
       "profile": "p2",
       "input": "topup berturut-turut: 100000, 2500.75, 0.5, 33333.33, 1, 12345.67",
       "steps": [
-        "6 kali POST /accounts/u04-p2-3578/topup dengan Enc(nominal); dekripsi saldo setelah setiap langkah"
+        "6 kali POST /accounts/u04-p2-488299/topup dengan Enc(nominal); dekripsi saldo setelah setiap langkah"
       ],
       "expected": "Saldo hasil dekripsi pada setiap langkah = jumlah acuan (e_abs \u003c= 0.01)",
-      "actual": "saldo akhir 148181.25000001 (acuan 148181.25), max e_abs 1.137e-08",
+      "actual": "saldo akhir 148181.25000000 (acuan 148181.25), max e_abs 5.908e-09",
       "pass": true,
       "measures": [
         {
           "label": "saldo setelah topup #1 (+100000)",
           "expected": "100000.00",
-          "actual_raw": 99999.99999999999,
-          "e_abs": 1.4551915228366852e-11,
-          "e_rel": "1.455e-16",
+          "actual_raw": 99999.99999999756,
+          "e_abs": 2.444721758365631e-9,
+          "e_rel": "2.445e-14",
           "within_tolerance": true
         },
         {
           "label": "saldo setelah topup #2 (+2500.75)",
           "expected": "102500.75",
-          "actual_raw": 102500.7500000088,
-          "e_abs": 8.803908713161945e-9,
-          "e_rel": "8.589e-14",
+          "actual_raw": 102500.74999999689,
+          "e_abs": 3.1141098588705063e-9,
+          "e_rel": "3.038e-14",
           "within_tolerance": true
         },
         {
           "label": "saldo setelah topup #3 (+0.5)",
           "expected": "102501.25",
-          "actual_raw": 102501.2500000087,
-          "e_abs": 8.702045306563377e-9,
-          "e_rel": "8.490e-14",
+          "actual_raw": 102501.24999999409,
+          "e_abs": 5.908077582716942e-9,
+          "e_rel": "5.764e-14",
           "within_tolerance": true
         },
         {
           "label": "saldo setelah topup #4 (+33333.33)",
           "expected": "135834.58",
-          "actual_raw": 135834.58000001137,
-          "e_abs": 1.1366792023181915e-8,
-          "e_rel": "8.368e-14",
+          "actual_raw": 135834.57999999594,
+          "e_abs": 4.0582381188869476e-9,
+          "e_rel": "2.988e-14",
           "within_tolerance": true
         },
         {
           "label": "saldo setelah topup #5 (+1)",
           "expected": "135835.58",
-          "actual_raw": 135835.58000000985,
-          "e_abs": 9.853392839431763e-9,
-          "e_rel": "7.254e-14",
+          "actual_raw": 135835.57999999425,
+          "e_abs": 5.746260285377502e-9,
+          "e_rel": "4.230e-14",
           "within_tolerance": true
         },
         {
           "label": "saldo setelah topup #6 (+12345.67)",
           "expected": "148181.25",
-          "actual_raw": 148181.2500000093,
-          "e_abs": 9.313225746154785e-9,
-          "e_rel": "6.285e-14",
+          "actual_raw": 148181.24999999674,
+          "e_abs": 3.259629011154175e-9,
+          "e_rel": "2.200e-14",
           "within_tolerance": true
         }
       ]
@@ -454,107 +454,107 @@
       "profile": "p1",
       "input": "topup 100000; P002 x1 NONE (tanpa diskon); P003 x2 DISC10 (diskon persentase); P004 x1 FLAT500 (potongan tetap); P001 x2 COMBO (kombinasi (acuan spesifikasi: 22000))",
       "steps": [
-        "Topup lalu 4 transaksi (POST /accounts/u05-p1-3578/transactions; product_id dan discount_code terbuka, kuantitas \u0026 metadata terenkripsi)",
-        "GET /accounts/u05-p1-3578/transactions: 4 entri, metadata dibulatkan ke bilangan bulat terdekat (toleransi 0.25)"
+        "Topup lalu 4 transaksi (POST /accounts/u05-p1-488299/transactions; product_id dan discount_code terbuka, kuantitas \u0026 metadata terenkripsi)",
+        "GET /accounts/u05-p1-488299/transactions: 4 entri, metadata dibulatkan ke bilangan bulat terdekat (toleransi 0.25)"
       ],
       "expected": "Tagihan t=(p*q*(1-d))-k dan saldo sesuai acuan di setiap langkah; GetTransact memuat semua transaksi dengan metadata (produk, qty, diskon) dan total yang benar",
-      "actual": "4 transaksi tercatat, metadata cocok: true, max e_abs 6.737e-05",
+      "actual": "4 transaksi tercatat, metadata cocok: true, max e_abs 6.097e-05",
       "pass": true,
       "measures": [
         {
           "label": "tagihan P002 x1 NONE",
           "expected": "15000.00",
-          "actual_raw": 15000.000030886791,
-          "e_abs": 0.00003088679113716353,
-          "e_rel": "2.059e-09",
+          "actual_raw": 14999.99997815459,
+          "e_abs": 0.000021845409719389863,
+          "e_rel": "1.456e-09",
           "within_tolerance": true
         },
         {
           "label": "saldo setelah transaksi #1",
           "expected": "85000.00",
-          "actual_raw": 84999.99996911443,
-          "e_abs": 0.00003088556695729494,
-          "e_rel": "3.634e-10",
+          "actual_raw": 85000.00002184529,
+          "e_abs": 0.000021845291485078633,
+          "e_rel": "2.570e-10",
           "within_tolerance": true
         },
         {
           "label": "tagihan P003 x2 DISC10",
           "expected": "31500.00",
-          "actual_raw": 31500.00001746675,
-          "e_abs": 0.000017466751160100102,
-          "e_rel": "5.545e-10",
+          "actual_raw": 31500.00004971153,
+          "e_abs": 0.00004971152884536423,
+          "e_rel": "1.578e-09",
           "within_tolerance": true
         },
         {
           "label": "saldo setelah transaksi #2",
           "expected": "53500.00",
-          "actual_raw": 53499.999951647675,
-          "e_abs": 0.00004835232539335266,
-          "e_rel": "9.038e-10",
+          "actual_raw": 53499.99997213376,
+          "e_abs": 0.000027866240998264402,
+          "e_rel": "5.209e-10",
           "within_tolerance": true
         },
         {
           "label": "tagihan P004 x1 FLAT500",
           "expected": "8500.00",
-          "actual_raw": 8500.000019017574,
-          "e_abs": 0.000019017574231838807,
-          "e_rel": "2.237e-09",
+          "actual_raw": 8500.000033102675,
+          "e_abs": 0.00003310267493361607,
+          "e_rel": "3.894e-09",
           "within_tolerance": true
         },
         {
           "label": "saldo setelah transaksi #3",
           "expected": "45000.00",
-          "actual_raw": 44999.999932630104,
-          "e_abs": 0.00006736989598721266,
-          "e_rel": "1.497e-09",
+          "actual_raw": 44999.99993903109,
+          "e_abs": 0.00006096890865592286,
+          "e_rel": "1.355e-09",
           "within_tolerance": true
         },
         {
           "label": "tagihan P001 x2 COMBO",
           "expected": "22000.00",
-          "actual_raw": 21999.99997660838,
-          "e_abs": 0.00002339162165299058,
-          "e_rel": "1.063e-09",
+          "actual_raw": 21999.999972985803,
+          "e_abs": 0.000027014197257813066,
+          "e_rel": "1.228e-09",
           "within_tolerance": true
         },
         {
           "label": "saldo setelah transaksi #4",
           "expected": "23000.00",
-          "actual_raw": 22999.999956021726,
-          "e_abs": 0.00004397827433422208,
-          "e_rel": "1.912e-09",
+          "actual_raw": 22999.99996604529,
+          "e_abs": 0.000033954711398109794,
+          "e_rel": "1.476e-09",
           "within_tolerance": true
         },
         {
           "label": "riwayat #1 total (P002 x1 NONE)",
           "expected": "15000.00",
-          "actual_raw": 15000.000030886791,
-          "e_abs": 0.00003088679113716353,
-          "e_rel": "2.059e-09",
+          "actual_raw": 14999.99997815459,
+          "e_abs": 0.000021845409719389863,
+          "e_rel": "1.456e-09",
           "within_tolerance": true
         },
         {
           "label": "riwayat #2 total (P003 x2 DISC10)",
           "expected": "31500.00",
-          "actual_raw": 31500.00001746675,
-          "e_abs": 0.000017466751160100102,
-          "e_rel": "5.545e-10",
+          "actual_raw": 31500.00004971153,
+          "e_abs": 0.00004971152884536423,
+          "e_rel": "1.578e-09",
           "within_tolerance": true
         },
         {
           "label": "riwayat #3 total (P004 x1 FLAT500)",
           "expected": "8500.00",
-          "actual_raw": 8500.000019017574,
-          "e_abs": 0.000019017574231838807,
-          "e_rel": "2.237e-09",
+          "actual_raw": 8500.000033102675,
+          "e_abs": 0.00003310267493361607,
+          "e_rel": "3.894e-09",
           "within_tolerance": true
         },
         {
           "label": "riwayat #4 total (P001 x2 COMBO)",
           "expected": "22000.00",
-          "actual_raw": 21999.99997660838,
-          "e_abs": 0.00002339162165299058,
-          "e_rel": "1.063e-09",
+          "actual_raw": 21999.999972985803,
+          "e_abs": 0.000027014197257813066,
+          "e_rel": "1.228e-09",
           "within_tolerance": true
         }
       ]
@@ -565,107 +565,107 @@
       "profile": "p2",
       "input": "topup 100000; P002 x1 NONE (tanpa diskon); P003 x2 DISC10 (diskon persentase); P004 x1 FLAT500 (potongan tetap); P001 x2 COMBO (kombinasi (acuan spesifikasi: 22000))",
       "steps": [
-        "Topup lalu 4 transaksi (POST /accounts/u05-p2-3578/transactions; product_id dan discount_code terbuka, kuantitas \u0026 metadata terenkripsi)",
-        "GET /accounts/u05-p2-3578/transactions: 4 entri, metadata dibulatkan ke bilangan bulat terdekat (toleransi 0.25)"
+        "Topup lalu 4 transaksi (POST /accounts/u05-p2-488299/transactions; product_id dan discount_code terbuka, kuantitas \u0026 metadata terenkripsi)",
+        "GET /accounts/u05-p2-488299/transactions: 4 entri, metadata dibulatkan ke bilangan bulat terdekat (toleransi 0.25)"
       ],
       "expected": "Tagihan t=(p*q*(1-d))-k dan saldo sesuai acuan di setiap langkah; GetTransact memuat semua transaksi dengan metadata (produk, qty, diskon) dan total yang benar",
-      "actual": "4 transaksi tercatat, metadata cocok: true, max e_abs 1.900e-04",
+      "actual": "4 transaksi tercatat, metadata cocok: true, max e_abs 2.710e-04",
       "pass": true,
       "measures": [
         {
           "label": "tagihan P002 x1 NONE",
           "expected": "15000.00",
-          "actual_raw": 14999.999930382659,
-          "e_abs": 0.00006961734106880613,
-          "e_rel": "4.641e-09",
+          "actual_raw": 15000.000093189396,
+          "e_abs": 0.00009318939555669203,
+          "e_rel": "6.213e-09",
           "within_tolerance": true
         },
         {
           "label": "saldo setelah transaksi #1",
           "expected": "85000.00",
-          "actual_raw": 85000.00006961203,
-          "e_abs": 0.00006961202598176897,
-          "e_rel": "8.190e-10",
+          "actual_raw": 84999.9999068127,
+          "e_abs": 0.00009318729280494153,
+          "e_rel": "1.096e-09",
           "within_tolerance": true
         },
         {
           "label": "tagihan P003 x2 DISC10",
           "expected": "31500.00",
-          "actual_raw": 31499.99987960324,
-          "e_abs": 0.00012039675857522525,
-          "e_rel": "3.822e-09",
+          "actual_raw": 31500.000069879476,
+          "e_abs": 0.00006987947563175112,
+          "e_rel": "2.218e-09",
           "within_tolerance": true
         },
         {
           "label": "saldo setelah transaksi #2",
           "expected": "53500.00",
-          "actual_raw": 53500.00019000877,
-          "e_abs": 0.00019000876636710018,
-          "e_rel": "3.552e-09",
+          "actual_raw": 53499.99983693324,
+          "e_abs": 0.00016306676116073504,
+          "e_rel": "3.048e-09",
           "within_tolerance": true
         },
         {
           "label": "tagihan P004 x1 FLAT500",
           "expected": "8500.00",
-          "actual_raw": 8500.000030486086,
-          "e_abs": 0.00003048608596145641,
-          "e_rel": "3.587e-09",
+          "actual_raw": 8500.00003349367,
+          "e_abs": 0.00003349367034388706,
+          "e_rel": "3.940e-09",
           "within_tolerance": true
         },
         {
           "label": "saldo setelah transaksi #3",
           "expected": "45000.00",
-          "actual_raw": 45000.00015952267,
-          "e_abs": 0.00015952267131069675,
-          "e_rel": "3.545e-09",
+          "actual_raw": 44999.99980343956,
+          "e_abs": 0.00019656043878057972,
+          "e_rel": "4.368e-09",
           "within_tolerance": true
         },
         {
           "label": "tagihan P001 x2 COMBO",
           "expected": "22000.00",
-          "actual_raw": 22000.000002837034,
-          "e_abs": 0.0000028370341169647872,
-          "e_rel": "1.290e-10",
+          "actual_raw": 22000.000074446776,
+          "e_abs": 0.00007444677612511441,
+          "e_rel": "3.384e-09",
           "within_tolerance": true
         },
         {
           "label": "saldo setelah transaksi #4",
           "expected": "23000.00",
-          "actual_raw": 23000.00015668564,
-          "e_abs": 0.00015668564083171077,
-          "e_rel": "6.812e-09",
+          "actual_raw": 22999.999728992785,
+          "e_abs": 0.0002710072149056941,
+          "e_rel": "1.178e-08",
           "within_tolerance": true
         },
         {
           "label": "riwayat #1 total (P002 x1 NONE)",
           "expected": "15000.00",
-          "actual_raw": 14999.999930382659,
-          "e_abs": 0.00006961734106880613,
-          "e_rel": "4.641e-09",
+          "actual_raw": 15000.000093189396,
+          "e_abs": 0.00009318939555669203,
+          "e_rel": "6.213e-09",
           "within_tolerance": true
         },
         {
           "label": "riwayat #2 total (P003 x2 DISC10)",
           "expected": "31500.00",
-          "actual_raw": 31499.99987960324,
-          "e_abs": 0.00012039675857522525,
-          "e_rel": "3.822e-09",
+          "actual_raw": 31500.000069879476,
+          "e_abs": 0.00006987947563175112,
+          "e_rel": "2.218e-09",
           "within_tolerance": true
         },
         {
           "label": "riwayat #3 total (P004 x1 FLAT500)",
           "expected": "8500.00",
-          "actual_raw": 8500.000030486086,
-          "e_abs": 0.00003048608596145641,
-          "e_rel": "3.587e-09",
+          "actual_raw": 8500.00003349367,
+          "e_abs": 0.00003349367034388706,
+          "e_rel": "3.940e-09",
           "within_tolerance": true
         },
         {
           "label": "riwayat #4 total (P001 x2 COMBO)",
           "expected": "22000.00",
-          "actual_raw": 22000.000002837034,
-          "e_abs": 0.0000028370341169647872,
-          "e_rel": "1.290e-10",
+          "actual_raw": 22000.000074446776,
+          "e_abs": 0.00007444677612511441,
+          "e_rel": "3.384e-09",
           "within_tolerance": true
         }
       ]
@@ -677,26 +677,26 @@
       "input": "topup 10000; beli P003 x1 NONE (tagihan di atas saldo)",
       "steps": [
         "POST transaksi diterima (201) meskipun tagihan 17500 \u003e saldo 10000",
-        "Klien mendekripsi saldo: -7499.999977 -\u003e negatif terdeteksi: true (GUI menampilkan 'Saldo tidak mencukupi')"
+        "Klien mendekripsi saldo: -7500.000020 -\u003e negatif terdeteksi: true (GUI menampilkan 'Saldo tidak mencukupi')"
       ],
       "expected": "Server tetap mengurangi saldo (tanpa pemeriksaan homomorfik); klien mendeteksi saldo negatif setelah dekripsi",
-      "actual": "transaksi diterima, saldo -7499.999977, negatif terdeteksi: true",
+      "actual": "transaksi diterima, saldo -7500.000020, negatif terdeteksi: true",
       "pass": true,
       "measures": [
         {
           "label": "tagihan",
           "expected": "17500.00",
-          "actual_raw": 17499.99997699567,
-          "e_abs": 0.00002300432970514521,
-          "e_rel": "1.315e-09",
+          "actual_raw": 17500.000019946707,
+          "e_abs": 0.000019946706743212417,
+          "e_rel": "1.140e-09",
           "within_tolerance": true
         },
         {
           "label": "saldo akhir",
           "expected": "-7500.00",
-          "actual_raw": -7499.999976995656,
-          "e_abs": 0.00002300434425706044,
-          "e_rel": "3.067e-09",
+          "actual_raw": -7500.000019945104,
+          "e_abs": 0.000019945104213547893,
+          "e_rel": "2.659e-09",
           "within_tolerance": true
         }
       ]
@@ -708,26 +708,26 @@
       "input": "topup 10000; beli P003 x1 NONE (tagihan di atas saldo)",
       "steps": [
         "POST transaksi diterima (201) meskipun tagihan 17500 \u003e saldo 10000",
-        "Klien mendekripsi saldo: -7500.000028 -\u003e negatif terdeteksi: true (GUI menampilkan 'Saldo tidak mencukupi')"
+        "Klien mendekripsi saldo: -7499.999979 -\u003e negatif terdeteksi: true (GUI menampilkan 'Saldo tidak mencukupi')"
       ],
       "expected": "Server tetap mengurangi saldo (tanpa pemeriksaan homomorfik); klien mendeteksi saldo negatif setelah dekripsi",
-      "actual": "transaksi diterima, saldo -7500.000028, negatif terdeteksi: true",
+      "actual": "transaksi diterima, saldo -7499.999979, negatif terdeteksi: true",
       "pass": true,
       "measures": [
         {
           "label": "tagihan",
           "expected": "17500.00",
-          "actual_raw": 17500.000028099956,
-          "e_abs": 0.000028099955670768395,
-          "e_rel": "1.606e-09",
+          "actual_raw": 17499.999978933065,
+          "e_abs": 0.00002106693500536494,
+          "e_rel": "1.204e-09",
           "within_tolerance": true
         },
         {
           "label": "saldo akhir",
           "expected": "-7500.00",
-          "actual_raw": -7500.000028098937,
-          "e_abs": 0.00002809893703670241,
-          "e_rel": "3.747e-09",
+          "actual_raw": -7499.999978937337,
+          "e_abs": 0.000021062663108750712,
+          "e_rel": "2.808e-09",
           "within_tolerance": true
         }
       ]
@@ -750,17 +750,17 @@
         {
           "label": "perkalian #1 (level 1)",
           "expected": "2.25",
-          "actual_raw": 2.250000000085335,
-          "e_abs": 8.533485029715848e-11,
-          "e_rel": "3.793e-11",
+          "actual_raw": 2.250000000526639,
+          "e_abs": 5.266391767122514e-10,
+          "e_rel": "2.341e-10",
           "within_tolerance": true
         },
         {
           "label": "perkalian #2 (level 0)",
           "expected": "3.38",
-          "actual_raw": 3.3749999999686837,
-          "e_abs": 3.1316282900206716e-11,
-          "e_rel": "9.279e-12",
+          "actual_raw": 3.375000001610039,
+          "e_abs": 1.6100392130624641e-9,
+          "e_rel": "4.770e-10",
           "within_tolerance": true
         }
       ],
@@ -787,25 +787,25 @@
         {
           "label": "perkalian #1 (level 2)",
           "expected": "2.25",
-          "actual_raw": 2.249999999220786,
-          "e_abs": 7.792140266360548e-10,
-          "e_rel": "3.463e-10",
+          "actual_raw": 2.2500000112395204,
+          "e_abs": 1.1239520425476712e-8,
+          "e_rel": "4.995e-09",
           "within_tolerance": true
         },
         {
           "label": "perkalian #2 (level 1)",
           "expected": "3.38",
-          "actual_raw": 3.3749999938945825,
-          "e_abs": 6.105417504898014e-9,
-          "e_rel": "1.809e-09",
+          "actual_raw": 3.3750000081003977,
+          "e_abs": 8.100397685950611e-9,
+          "e_rel": "2.400e-09",
           "within_tolerance": true
         },
         {
           "label": "perkalian #3 (level 0)",
           "expected": "5.06",
-          "actual_raw": 5.062500008825381,
-          "e_abs": 8.825381314636616e-9,
-          "e_rel": "1.743e-09",
+          "actual_raw": 5.062500019168644,
+          "e_abs": 1.916864356132919e-8,
+          "e_rel": "3.786e-09",
           "within_tolerance": true
         }
       ],
@@ -831,18 +831,18 @@
         "c4 skala 2^30 (konteks salah) -\u003e HTTP 400 context_mismatch (diharapkan 400 context_mismatch) OK",
         "c5 secret key sebagai ciphertext -\u003e HTTP 400 secret_key_rejected (diharapkan 400 secret_key_rejected) OK",
         "Ciphertext saldo byte-per-byte sama: true; jumlah riwayat 1 -\u003e 1",
-        "d: akun terpisah u08d-p1-3578, Enc(500) diubah 1 byte (koefisien) -\u003e diterima server: true; saldo didekripsi -2.28747e+31 (acuan 1500)"
+        "d: akun terpisah u08d-p1-488299, Enc(500) diubah 1 byte (koefisien) -\u003e diterima server: true; saldo didekripsi 1.65339e+31 (acuan 1500)"
       ],
       "expected": "Kasus a-c: HTTP 400 dengan kode sesuai kontrak dan saldo/riwayat tidak berubah; kasus d: ciphertext termodifikasi tetap diterima (tidak terdeteksi) dan saldo menjadi salah",
-      "actual": "a-c: 11/11 kasus sesuai, data tidak berubah: true; d: diterima=true, saldo salah (e_abs 2.287e+31)",
+      "actual": "a-c: 11/11 kasus sesuai, data tidak berubah: true; d: diterima=true, saldo salah (e_abs 1.653e+31)",
       "pass": true,
       "measures": [
         {
           "label": "saldo setelah semua penolakan",
           "expected": "-4000.00",
-          "actual_raw": -4000.000004126041,
-          "e_abs": 0.0000041260409489041194,
-          "e_rel": "1.032e-09",
+          "actual_raw": -3999.999988897109,
+          "e_abs": 0.000011102891221526079,
+          "e_rel": "2.776e-09",
           "within_tolerance": true
         }
       ],
@@ -868,18 +868,18 @@
         "c4 skala 2^30 (konteks salah) -\u003e HTTP 400 context_mismatch (diharapkan 400 context_mismatch) OK",
         "c5 secret key sebagai ciphertext -\u003e HTTP 400 secret_key_rejected (diharapkan 400 secret_key_rejected) OK",
         "Ciphertext saldo byte-per-byte sama: true; jumlah riwayat 1 -\u003e 1",
-        "d: akun terpisah u08d-p2-3578, Enc(500) diubah 1 byte (koefisien) -\u003e diterima server: true; saldo didekripsi -3.60998e+42 (acuan 1500)"
+        "d: akun terpisah u08d-p2-488299, Enc(500) diubah 1 byte (koefisien) -\u003e diterima server: true; saldo didekripsi -2.02837e+43 (acuan 1500)"
       ],
       "expected": "Kasus a-c: HTTP 400 dengan kode sesuai kontrak dan saldo/riwayat tidak berubah; kasus d: ciphertext termodifikasi tetap diterima (tidak terdeteksi) dan saldo menjadi salah",
-      "actual": "a-c: 11/11 kasus sesuai, data tidak berubah: true; d: diterima=true, saldo salah (e_abs 3.610e+42)",
+      "actual": "a-c: 11/11 kasus sesuai, data tidak berubah: true; d: diterima=true, saldo salah (e_abs 2.028e+43)",
       "pass": true,
       "measures": [
         {
           "label": "saldo setelah semua penolakan",
           "expected": "-4000.00",
-          "actual_raw": -4000.000004317228,
-          "e_abs": 0.000004317228103900561,
-          "e_rel": "1.079e-09",
+          "actual_raw": -4000.0000300673805,
+          "e_abs": 0.000030067380521359155,
+          "e_rel": "7.517e-09",
           "within_tolerance": true
         }
       ],
@@ -893,20 +893,20 @@
       "profile": "p1",
       "input": "Evaluasi tagihan P001 x2 COMBO (acuan 22000) dengan pk akun A tetapi rlk dari pasangan kunci B",
       "steps": [
-        "Evaluasi terisolasi dengan rlk B: galat pustaka=false; hasil dekripsi sk A = 1.49413e+07 (e_abs 1.492e+07)",
+        "Evaluasi terisolasi dengan rlk B: galat pustaka=false; hasil dekripsi sk A = -3.65215e+06 (e_abs 3.674e+06)",
         "Aktivasi server dengan pk A + rlk B: diterima=true (format valid tidak membuktikan pasangan kunci)",
-        "Topup tetap benar (tanpa relinearization); transaksi P001 x2 COMBO -\u003e total didekripsi 7.17799e+06"
+        "Topup tetap benar (tanpa relinearization); transaksi P001 x2 COMBO -\u003e total didekripsi 5.70666e+06"
       ],
       "expected": "Pustaka tidak dapat mendeteksi rlk yang salah; hasil dekripsi dengan sk A tidak sesuai acuan (dicatat nilainya)",
-      "actual": "terisolasi: 1.49413e+07 (e_abs 1.492e+07); via server: aktivasi diterima=true, total 7.17799e+06 (e_abs 7.156e+06)",
+      "actual": "terisolasi: -3.65215e+06 (e_abs 3.674e+06); via server: aktivasi diterima=true, total 5.70666e+06 (e_abs 5.685e+06)",
       "pass": true,
       "measures": [
         {
           "label": "kontrol: rlk A",
           "expected": "22000.00",
-          "actual_raw": 22000.00001003086,
-          "e_abs": 0.00001003086072159931,
-          "e_rel": "4.559e-10",
+          "actual_raw": 21999.9999853549,
+          "e_abs": 0.000014645098417531699,
+          "e_rel": "6.657e-10",
           "within_tolerance": true
         }
       ],
@@ -920,20 +920,20 @@
       "profile": "p2",
       "input": "Evaluasi tagihan P001 x2 COMBO (acuan 22000) dengan pk akun A tetapi rlk dari pasangan kunci B",
       "steps": [
-        "Evaluasi terisolasi dengan rlk B: galat pustaka=false; hasil dekripsi sk A = 1.10388e+19 (e_abs 1.104e+19)",
+        "Evaluasi terisolasi dengan rlk B: galat pustaka=false; hasil dekripsi sk A = -1.4617e+19 (e_abs 1.462e+19)",
         "Aktivasi server dengan pk A + rlk B: diterima=true (format valid tidak membuktikan pasangan kunci)",
-        "Topup tetap benar (tanpa relinearization); transaksi P001 x2 COMBO -\u003e total didekripsi -1.50333e+19"
+        "Topup tetap benar (tanpa relinearization); transaksi P001 x2 COMBO -\u003e total didekripsi -3.29021e+19"
       ],
       "expected": "Pustaka tidak dapat mendeteksi rlk yang salah; hasil dekripsi dengan sk A tidak sesuai acuan (dicatat nilainya)",
-      "actual": "terisolasi: 1.10388e+19 (e_abs 1.104e+19); via server: aktivasi diterima=true, total -1.50333e+19 (e_abs 1.503e+19)",
+      "actual": "terisolasi: -1.4617e+19 (e_abs 1.462e+19); via server: aktivasi diterima=true, total -3.29021e+19 (e_abs 3.290e+19)",
       "pass": true,
       "measures": [
         {
           "label": "kontrol: rlk A",
           "expected": "22000.00",
-          "actual_raw": 21999.99996539358,
-          "e_abs": 0.0000346064189216122,
-          "e_rel": "1.573e-09",
+          "actual_raw": 22000.000010096144,
+          "e_abs": 0.000010096144251292571,
+          "e_rel": "4.589e-10",
           "within_tolerance": true
         }
       ],
@@ -945,12 +945,12 @@
       "id": "U10",
       "category": "Akun belum aktif",
       "profile": "p1",
-      "input": "user_id=u10-p1-3578 (tidak pernah diaktifkan)",
+      "input": "user_id=u10-p1-488299 (tidak pernah diaktifkan)",
       "steps": [
-        "CheckBalance -\u003e HTTP 404 account_not_found: account \"u10-p1-3578\" is not activated",
-        "Topup -\u003e HTTP 404 account_not_found: account \"u10-p1-3578\" is not activated",
-        "Transact -\u003e HTTP 404 account_not_found: account \"u10-p1-3578\" is not activated",
-        "GetTransact -\u003e HTTP 404 account_not_found: account \"u10-p1-3578\" is not activated"
+        "CheckBalance -\u003e HTTP 404 account_not_found: account \"u10-p1-488299\" is not activated",
+        "Topup -\u003e HTTP 404 account_not_found: account \"u10-p1-488299\" is not activated",
+        "Transact -\u003e HTTP 404 account_not_found: account \"u10-p1-488299\" is not activated",
+        "GetTransact -\u003e HTTP 404 account_not_found: account \"u10-p1-488299\" is not activated"
       ],
       "expected": "CheckBalance, Topup, Transact, GetTransact -\u003e HTTP 404 account_not_found (pilihan kontrak: 404)",
       "actual": "4/4 panggilan mengembalikan 404 account_not_found",
@@ -960,12 +960,12 @@
       "id": "U10",
       "category": "Akun belum aktif",
       "profile": "p2",
-      "input": "user_id=u10-p2-3578 (tidak pernah diaktifkan)",
+      "input": "user_id=u10-p2-488299 (tidak pernah diaktifkan)",
       "steps": [
-        "CheckBalance -\u003e HTTP 404 account_not_found: account \"u10-p2-3578\" is not activated",
-        "Topup -\u003e HTTP 404 account_not_found: account \"u10-p2-3578\" is not activated",
-        "Transact -\u003e HTTP 404 account_not_found: account \"u10-p2-3578\" is not activated",
-        "GetTransact -\u003e HTTP 404 account_not_found: account \"u10-p2-3578\" is not activated"
+        "CheckBalance -\u003e HTTP 404 account_not_found: account \"u10-p2-488299\" is not activated",
+        "Topup -\u003e HTTP 404 account_not_found: account \"u10-p2-488299\" is not activated",
+        "Transact -\u003e HTTP 404 account_not_found: account \"u10-p2-488299\" is not activated",
+        "GetTransact -\u003e HTTP 404 account_not_found: account \"u10-p2-488299\" is not activated"
       ],
       "expected": "CheckBalance, Topup, Transact, GetTransact -\u003e HTTP 404 account_not_found (pilihan kontrak: 404)",
       "actual": "4/4 panggilan mengembalikan 404 account_not_found",
@@ -991,32 +991,32 @@
         {
           "label": "skalar 400000 (slot 0) pada level 0",
           "expected": "400000.00",
-          "actual_raw": 399999.9999999998,
-          "e_abs": 1.7462298274040222e-10,
-          "e_rel": "4.366e-16",
+          "actual_raw": 399999.9999999988,
+          "e_abs": 1.2223608791828156e-9,
+          "e_rel": "3.056e-15",
           "within_tolerance": true
         },
         {
           "label": "vektor penuh 400000 (4096 slot) pada level 0",
           "expected": "400000.00",
-          "actual_raw": 399999.99999999773,
-          "e_abs": 2.270098775625229e-9,
-          "e_rel": "5.675e-15",
+          "actual_raw": 399999.9999999993,
+          "e_abs": 6.984919309616089e-10,
+          "e_rel": "1.746e-15",
           "within_tolerance": true
         },
         {
           "label": "skalar 600000 (slot 0) pada level 0",
           "expected": "600000.00",
-          "actual_raw": 599999.9999999998,
-          "e_abs": 2.3283064365386963e-10,
-          "e_rel": "3.881e-16",
+          "actual_raw": 599999.9999999962,
+          "e_abs": 3.841705620288849e-9,
+          "e_rel": "6.403e-15",
           "within_tolerance": true
         },
         {
           "label": "vektor penuh 600000 (4096 slot) pada level 0",
           "expected": "600000.00",
-          "actual_raw": -448575.9999999857,
-          "e_abs": 1048575.9999999857,
+          "actual_raw": -448575.999999985,
+          "e_abs": 1048575.999999985,
           "e_rel": "1.748e+00",
           "within_tolerance": false
         },
@@ -1053,32 +1053,32 @@
         {
           "label": "skalar 400000 (slot 0) pada level 0",
           "expected": "400000.00",
-          "actual_raw": 400000.00000000023,
-          "e_abs": 2.3283064365386963e-10,
-          "e_rel": "5.821e-16",
+          "actual_raw": 399999.999999998,
+          "e_abs": 1.979060471057892e-9,
+          "e_rel": "4.948e-15",
           "within_tolerance": true
         },
         {
           "label": "vektor penuh 400000 (8192 slot) pada level 0",
           "expected": "400000.00",
-          "actual_raw": 400000.00000000023,
-          "e_abs": 2.3283064365386963e-10,
-          "e_rel": "5.821e-16",
+          "actual_raw": 399999.9999999993,
+          "e_abs": 6.984919309616089e-10,
+          "e_rel": "1.746e-15",
           "within_tolerance": true
         },
         {
           "label": "skalar 600000 (slot 0) pada level 0",
           "expected": "600000.00",
-          "actual_raw": 599999.9999999981,
-          "e_abs": 1.862645149230957e-9,
-          "e_rel": "3.104e-15",
+          "actual_raw": 599999.9999999988,
+          "e_abs": 1.1641532182693481e-9,
+          "e_rel": "1.940e-15",
           "within_tolerance": true
         },
         {
           "label": "vektor penuh 600000 (8192 slot) pada level 0",
           "expected": "600000.00",
-          "actual_raw": -448575.9999999096,
-          "e_abs": 1048575.9999999097,
+          "actual_raw": -448575.9999999049,
+          "e_abs": 1048575.9999999049,
           "e_rel": "1.748e+00",
           "within_tolerance": false
         },
@@ -1104,15 +1104,15 @@
         "13 permintaan paralel selesai, 0 gagal; server menyerialkan operasi per akun (mutex per user_id) dan menyimpan saldo+riwayat dalam satu transaksi SQL"
       ],
       "expected": "Semua permintaan berhasil; saldo akhir = 20000 + 10000 - 15000 = 15000; riwayat berisi 3 transaksi (tidak ada update yang hilang)",
-      "actual": "gagal 0, saldo 14999.999984, riwayat 3 entri",
+      "actual": "gagal 0, saldo 15000.000020, riwayat 3 entri",
       "pass": true,
       "measures": [
         {
           "label": "saldo akhir",
           "expected": "15000.00",
-          "actual_raw": 14999.999984099617,
-          "e_abs": 0.000015900383004918694,
-          "e_rel": "1.060e-09",
+          "actual_raw": 15000.000020031624,
+          "e_abs": 0.00002003162444452755,
+          "e_rel": "1.335e-09",
           "within_tolerance": true
         }
       ]
@@ -1126,15 +1126,111 @@
         "13 permintaan paralel selesai, 0 gagal; server menyerialkan operasi per akun (mutex per user_id) dan menyimpan saldo+riwayat dalam satu transaksi SQL"
       ],
       "expected": "Semua permintaan berhasil; saldo akhir = 20000 + 10000 - 15000 = 15000; riwayat berisi 3 transaksi (tidak ada update yang hilang)",
-      "actual": "gagal 0, saldo 15000.000021, riwayat 3 entri",
+      "actual": "gagal 0, saldo 15000.000016, riwayat 3 entri",
       "pass": true,
       "measures": [
         {
           "label": "saldo akhir",
           "expected": "15000.00",
-          "actual_raw": 15000.00002114049,
-          "e_abs": 0.000021140489479876123,
-          "e_rel": "1.409e-09",
+          "actual_raw": 15000.000016228962,
+          "e_abs": 0.00001622896161279641,
+          "e_rel": "1.082e-09",
+          "within_tolerance": true
+        }
+      ]
+    },
+    {
+      "id": "U13",
+      "category": "Transaksi batch (SIMD)",
+      "profile": "p1",
+      "input": "topup 200000; keranjang: P001 x2 COMBO (kombinasi); P002 x1 NONE (tanpa diskon); P003 x3 DISC10 (diskon persentase); P004 x1 FLAT500 (potongan tetap); P005 x4 NONE (tanpa diskon); lalu P001 x1 COMBO tunggal",
+      "steps": [
+        "POST /accounts/u13-p1-488299/transactions/batch: 5 item terbuka (product_id, discount_code), kuantitas dalam satu ciphertext vektor, metadata satu log transaksi",
+        "POST /accounts/u13-p1-488299/transactions: P001 x1 COMBO setelah keranjang",
+        "GET /accounts/u13-p1-488299/transactions: 2 entri; entri keranjang memuat 5 item"
+      ],
+      "expected": "Total keranjang = jumlah t_i=(p_i*q_i*(1-d_i))-k_i dan saldo sesuai acuan; GetTransact memuat satu entri berisi semua item; transaksi tunggal sesudahnya tetap benar",
+      "actual": "2 entri riwayat, item keranjang cocok: true, max e_abs 2.478e-05",
+      "pass": true,
+      "measures": [
+        {
+          "label": "total keranjang (5 item)",
+          "expected": "112750.00",
+          "actual_raw": 112749.99999663219,
+          "e_abs": 0.000003367807948961854,
+          "e_rel": "2.987e-11",
+          "within_tolerance": true
+        },
+        {
+          "label": "saldo setelah keranjang",
+          "expected": "87250.00",
+          "actual_raw": 87250.0000033658,
+          "e_abs": 0.0000033657997846603394,
+          "e_rel": "3.858e-11",
+          "within_tolerance": true
+        },
+        {
+          "label": "saldo setelah transaksi tunggal",
+          "expected": "76500.00",
+          "actual_raw": 76500.00002477664,
+          "e_abs": 0.00002477664384059608,
+          "e_rel": "3.239e-10",
+          "within_tolerance": true
+        },
+        {
+          "label": "riwayat: total keranjang",
+          "expected": "112750.00",
+          "actual_raw": 112749.99999663219,
+          "e_abs": 0.000003367807948961854,
+          "e_rel": "2.987e-11",
+          "within_tolerance": true
+        }
+      ]
+    },
+    {
+      "id": "U13",
+      "category": "Transaksi batch (SIMD)",
+      "profile": "p2",
+      "input": "topup 200000; keranjang: P001 x2 COMBO (kombinasi); P002 x1 NONE (tanpa diskon); P003 x3 DISC10 (diskon persentase); P004 x1 FLAT500 (potongan tetap); P005 x4 NONE (tanpa diskon); lalu P001 x1 COMBO tunggal",
+      "steps": [
+        "POST /accounts/u13-p2-488299/transactions/batch: 5 item terbuka (product_id, discount_code), kuantitas dalam satu ciphertext vektor, metadata satu log transaksi",
+        "POST /accounts/u13-p2-488299/transactions: P001 x1 COMBO setelah keranjang",
+        "GET /accounts/u13-p2-488299/transactions: 2 entri; entri keranjang memuat 5 item"
+      ],
+      "expected": "Total keranjang = jumlah t_i=(p_i*q_i*(1-d_i))-k_i dan saldo sesuai acuan; GetTransact memuat satu entri berisi semua item; transaksi tunggal sesudahnya tetap benar",
+      "actual": "2 entri riwayat, item keranjang cocok: true, max e_abs 4.614e-05",
+      "pass": true,
+      "measures": [
+        {
+          "label": "total keranjang (5 item)",
+          "expected": "112750.00",
+          "actual_raw": 112749.99997251295,
+          "e_abs": 0.000027487054467201233,
+          "e_rel": "2.438e-10",
+          "within_tolerance": true
+        },
+        {
+          "label": "saldo setelah keranjang",
+          "expected": "87250.00",
+          "actual_raw": 87250.00002748815,
+          "e_abs": 0.00002748814586084336,
+          "e_rel": "3.151e-10",
+          "within_tolerance": true
+        },
+        {
+          "label": "saldo setelah transaksi tunggal",
+          "expected": "76500.00",
+          "actual_raw": 76500.00004613861,
+          "e_abs": 0.000046138608013279736,
+          "e_rel": "6.031e-10",
+          "within_tolerance": true
+        },
+        {
+          "label": "riwayat: total keranjang",
+          "expected": "112750.00",
+          "actual_raw": 112749.99997251295,
+          "e_abs": 0.000027487054467201233,
+          "e_rel": "2.438e-10",
           "within_tolerance": true
         }
       ]

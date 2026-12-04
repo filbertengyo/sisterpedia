@@ -1,6 +1,6 @@
 //go:build e2e
 
-// Package e2e runs the assignment's test scenarios (U01-U12 and the
+// Package e2e runs the assignment's test scenarios (U01-U13 and the
 // transaction chains) against the real server binary started as a separate
 // process with a temporary SQLite database. The client side (key generation,
 // encryption, decryption) runs in this test process through the same

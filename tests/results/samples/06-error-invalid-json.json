@@ -3,7 +3,7 @@
     "body": "{\"enc_amount\":",
     "body_bytes": 14,
     "method": "POST",
-    "path": "/accounts/u08-p1-3578/topup"
+    "path": "/accounts/u08-p1-488299/topup"
   },
   "response": {
     "body": {

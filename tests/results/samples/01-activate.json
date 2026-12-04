@@ -9,11 +9,11 @@
         "4TUAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAwAAAAAAAAABAAAAAAAAAAIAAAAAAAAAAwAAAAAAAAAAIAAA... [Base64 dipotong: 2097644 karakter, 1573232 byte biner]"
       ],
       "profile": "p1",
-      "public_key": "AgAAAAAAAAADAAAAAAAAAAAgAAAAAAAARez3s/zbjAeXCHnIf3llBxNwLPNX2LcJmLa9sv0/nATEgBU2... [Base64 dipotong: 699192 karakter, 524392 byte biner]",
-      "relin_key": "AAAAAAAAAAADAAAAAAAAAAEAAAAAAAAAAgAAAAAAAAADAAAAAAAAAAAgAAAAAAAAwrrFHA2GLQpafYa+... [Base64 dipotong: 2097624 karakter, 1573216 byte biner]",
-      "user_id": "u01-p1-3578"
+      "public_key": "AgAAAAAAAAADAAAAAAAAAAAgAAAAAAAAsx7Q8MLkGwyOJr6NAAxSAwQnEWPubfUJJXlU66rA6gP2J9/d... [Base64 dipotong: 699192 karakter, 524392 byte biner]",
+      "relin_key": "AAAAAAAAAAADAAAAAAAAAAEAAAAAAAAAAgAAAAAAAAADAAAAAAAAAAAgAAAAAAAAdORq1AKpggmja3Tp... [Base64 dipotong: 2097624 karakter, 1573216 byte biner]",
+      "user_id": "u01-p1-488299"
     },
-    "body_bytes": 11712396,
+    "body_bytes": 11712398,
     "method": "POST",
     "path": "/accounts"
   },
@@ -21,9 +21,9 @@
     "body": {
       "enc_balance": "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1Byb2ZpbGUB/4IAAQpDaXBoZXJ0ZXh0AQoA... [Base64 dipotong: 524888 karakter, 393664 byte biner]",
       "status": "activated",
-      "user_id": "u01-p1-3578"
+      "user_id": "u01-p1-488299"
     },
-    "body_bytes": 524952,
+    "body_bytes": 524954,
     "status": 201
   }
 }

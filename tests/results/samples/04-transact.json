@@ -8,13 +8,13 @@
     },
     "body_bytes": 1049857,
     "method": "POST",
-    "path": "/accounts/u05-p1-3578/transactions"
+    "path": "/accounts/u05-p1-488299/transactions"
   },
   "response": {
     "body": {
       "enc_balance": "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1Byb2ZpbGUB/4IAAQpDaXBoZXJ0ZXh0AQoA... [Base64 dipotong: 175320 karakter, 131488 byte biner]",
       "enc_total": "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1Byb2ZpbGUB/4IAAQpDaXBoZXJ0ZXh0AQoA... [Base64 dipotong: 175320 karakter, 131488 byte biner]",
-      "transaction_id": "01M91GSB7EC42G53SGW4GXFTR1"
+      "transaction_id": "01M91JDETCZ6C9YQRMF06FNR84"
     },
     "body_bytes": 350720,
     "status": 201

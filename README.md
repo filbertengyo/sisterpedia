@@ -8,7 +8,7 @@ Final project for IF4020 Cryptography (2026/2027): a simple online shop where ba
 
 Five services: **Activate**, **CheckBalance**, **Topup**, **Transact**, **GetTransact**.
 
-> Status: all five services work end to end (browser crypto, server, GUI). Unit, end-to-end (U01-U12 + transaction chains, both profiles) and GUI tests pass; remaining work is tracked in the GitHub issues (epic #16).
+> Status: all five services work end to end (browser crypto, server, GUI). Unit, end-to-end (U01-U13 + transaction chains, both profiles) and GUI tests pass; remaining work is tracked in the GitHub issues (epic #16).
 
 ## Architecture
 
@@ -47,7 +47,7 @@ Local development (Linux/WSL for Go):
 make test     # go test (with -race when gcc is available)
 make lint     # golangci-lint
 make wasm     # build web/public/crypto.wasm (GOOS=js GOARCH=wasm)
-make test-e2e   # U01-U12 + transaction chains against the real server (writes tests/results)
+make test-e2e   # U01-U13 + transaction chains against the real server (writes tests/results)
 make test-web   # vitest, including the real WASM bridge
 make run-server
 make web-dev  # builds the wasm bundle, then next dev

@@ -28,6 +28,8 @@ type functionalData struct {
 	U05Transactions []txInput `json:"u05_transactions"`
 	U06Initial      string    `json:"u06_initial_topup"`
 	U06Transaction  txInput   `json:"u06_transaction"`
+	U13Initial      string    `json:"u13_initial_topup"`
+	U13Cart         []txInput `json:"u13_cart"`
 }
 
 func functional(t *testing.T) functionalData {
@@ -307,6 +309,81 @@ func TestU05TransactionsAndHistory(t *testing.T) {
 		r.Pass = r.allWithin() && okMeta
 		if !r.Pass {
 			t.Errorf("U05 %s: %s", profile, r.Actual)
+		}
+	})
+}
+
+// U13: one batch purchase of several items (SIMD): the quantities travel in
+// one ciphertext, the server bills every slot and sums them with rotations.
+// The cart total and the balance (slot 0) must match the reference, the
+// history holds one entry with every item, and a single-product purchase
+// afterwards still debits the right balance.
+func TestU13BatchTransaction(t *testing.T) {
+	data := functional(t)
+	forProfiles(t, func(t *testing.T, profile string) {
+		id := uid("u13", profile)
+		var desc []string
+		cart := make([]shopclient.CartItem, len(data.U13Cart))
+		for i, x := range data.U13Cart {
+			desc = append(desc, fmt.Sprintf("%s x%d %s (%s)", x.ProductID, x.Quantity, x.DiscountCode, x.Kind))
+			cart[i] = shopclient.CartItem{ProductID: x.ProductID, Quantity: x.Quantity, DiscountCode: x.DiscountCode}
+		}
+		r := newRecord("U13", "Transaksi batch (SIMD)", profile, "topup "+data.U13Initial+"; keranjang: "+strings.Join(desc, "; ")+"; lalu P001 x1 COMBO tunggal",
+			"Total keranjang = jumlah t_i=(p_i*q_i*(1-d_i))-k_i dan saldo sesuai acuan; GetTransact memuat satu entri berisi semua item; transaksi tunggal sesudahnya tetap benar")
+		u := activeUser(t, id, profile)
+		if err := u.LoadCatalog(ctx()); err != nil {
+			t.Fatal(err)
+		}
+		bal := rat(data.U13Initial)
+		if _, err := u.Topup(ctx(), amount(data.U13Initial)); err != nil {
+			t.Fatal(err)
+		}
+
+		total := new(big.Rat)
+		for _, x := range data.U13Cart {
+			p, d, k := catalogTerms(t, u.Catalog, x.ProductID, x.DiscountCode)
+			total.Add(total, refBill(p, x.Quantity, d, k))
+		}
+		if profile == env.profiles[0] {
+			samples.expect("09-transact-batch")
+		}
+		res, err := u.TransactBatch(ctx(), cart)
+		if err != nil {
+			t.Fatal(err)
+		}
+		bal.Sub(bal, total)
+		r.measure(fmt.Sprintf("total keranjang (%d item)", len(cart)), total, res.Total)
+		r.measure("saldo setelah keranjang", new(big.Rat).Set(bal), res.Balance)
+		r.step("POST /accounts/%s/transactions/batch: %d item terbuka (product_id, discount_code), kuantitas dalam satu ciphertext vektor, metadata satu log transaksi", id, len(cart))
+
+		p, d, k := catalogTerms(t, u.Catalog, "P001", "COMBO")
+		single := refBill(p, 1, d, k)
+		res, err = u.Transact(ctx(), "P001", 1, "COMBO")
+		if err != nil {
+			t.Fatal(err)
+		}
+		bal.Sub(bal, single)
+		r.measure("saldo setelah transaksi tunggal", new(big.Rat).Set(bal), res.Balance)
+		r.step("POST /accounts/%s/transactions: P001 x1 COMBO setelah keranjang", id)
+
+		h, err := u.History(ctx())
+		if err != nil {
+			t.Fatal(err)
+		}
+		okMeta := len(h) == 2 && len(h[0].Items) == len(cart) && !h[0].Uncertain && len(h[1].Items) == 1
+		if okMeta {
+			for i, x := range data.U13Cart {
+				if h[0].Items[i] != (shopclient.HistoryItem{ProductID: x.ProductID, Quantity: x.Quantity, DiscountCode: x.DiscountCode}) {
+					okMeta = false
+				}
+			}
+			r.measure("riwayat: total keranjang", total, h[0].Total)
+		}
+		r.step("GET /accounts/%s/transactions: %d entri; entri keranjang memuat %d item", id, len(h), len(cart))
+		r.Actual = fmt.Sprintf("%d entri riwayat, item keranjang cocok: %v, max e_abs %s", len(h), okMeta, fmtE(maxAbs(r.Measures)))
+		r.Pass = r.allWithin() && okMeta
+		if !r.Pass {
+			t.Errorf("U13 %s: %s", profile, r.Actual)
 		}
 	})
 }
