@@ -63,6 +63,34 @@ Request:
 ```
 Server menghitung `t = (p * q * (1 - d)) - k` dengan dua perkalian ciphertext x ciphertext (masing-masing diikuti relinearization dan rescaling), lalu `c_b' = c_b (-) c_t`. **Tidak ada pemeriksaan kecukupan saldo**; saldo boleh negatif dan klien yang menampilkannya. `product_id` atau `discount_code` tak dikenal -> `404 product_not_found` / `404 discount_not_found`. Evaluasi gagal (level habis, kunci tidak cocok) -> `400 evaluation_failed`.
 
+### 4b. TransactBatch - `POST /accounts/{user_id}/transactions/batch`
+Satu pembelian berisi beberapa item (keranjang), dihitung sekaligus dengan SIMD: kuantitas semua item dikemas dalam **satu** ciphertext, satu slot per item. Endpoint 4 tetap ada untuk pembelian satu produk.
+
+Request:
+```json
+{
+  "items": [
+    {"product_id": "P001", "discount_code": "COMBO"},
+    {"product_id": "P004"}
+  ],
+  "enc_quantities": "<b64 Enc([q_1, q_2, ..., q_n])>",
+  "enc_metadata": "<b64 Enc(transaction log berisi n item)>"
+}
+```
+- `items` berisi 1 sampai `2^galois_key_count` item (saat ini **16** untuk `p1` dan `p2`). Urutan `items` = urutan slot: item ke-i memakai slot i dari `enc_quantities`. `product_id` dan `discount_code` tetap terbuka seperti di endpoint 4; `discount_code` per item boleh `null`/dihilangkan (`NONE`).
+- `product_id` yang sama tidak boleh muncul dua kali (klien menjumlahkan kuantitasnya sendiri).
+- `enc_quantities` harus ciphertext segar (level teratas) dari profil akun. Slot di luar `0..n-1` tidak dipakai: harga di slot tersebut 0, jadi isinya tidak memengaruhi total.
+- `enc_metadata` adalah log transaksi `pkg/contract` berisi semua item; server tidak membacanya dan menyimpannya untuk riwayat.
+
+Respons `201 Created` (sama dengan endpoint 4, satu entri riwayat untuk seluruh keranjang):
+```json
+{"transaction_id": "01JABC...", "enc_total": "<b64>", "enc_balance": "<b64>"}
+```
+Server mengenkripsi vektor katalog `p`, `(1 - d)`, dan `k` (satu slot per item) dengan public key pengguna, lalu menghitung
+`t_i = p_i * q_i * (1 - d_i) - k_i` untuk semua slot sekaligus (dua perkalian ciphertext x ciphertext, sama seperti endpoint 4), menjumlahkan slot `0..N-1` ke slot 0 dengan rotasi Galois (`N` = pangkat dua terkecil >= n, `log2 N` rotasi), lalu `c_b' = c_b (-) c_t`. Slot 0 `enc_total` = total keranjang. **Slot lain tidak dibersihkan** (berisi jumlah parsial) dan ikut dikurangkan dari saldo: klien hanya membaca slot 0. Akibatnya slot 1+ saldo terus bertambah seiring total belanja dan pada `p1` akhirnya dapat overflow tanpa error (lihat `SIMD_PLAN.md`, batasan yang diterima).
+
+Galat: `items` kosong, lebih dari batas, atau berisi `product_id` ganda -> `400 invalid_cart`. Field hilang/tipe salah -> `400 invalid_json`. `enc_quantities` bukan ciphertext segar profil akun -> `400 context_mismatch`. `product_id`/`discount_code` tak dikenal -> `404 product_not_found` / `404 discount_not_found`. Evaluasi gagal -> `400 evaluation_failed`. **Tidak ada pemeriksaan kecukupan saldo**, sama seperti endpoint 4.
+
 ### 5. GetTransact - `GET /accounts/{user_id}/transactions`
 Respons `200 OK`:
 ```json
@@ -73,7 +101,7 @@ Respons `200 OK`:
   ]
 }
 ```
-Daftar kosong dikembalikan sebagai `[]`. Urutan: terlama ke terbaru.
+Daftar kosong dikembalikan sebagai `[]`. Urutan: terlama ke terbaru. Pembelian dari endpoint 4 dan 4b tampil dengan bentuk yang sama; jumlah item hanya terlihat setelah klien mendekripsi `enc_metadata`.
 
 ### Pendukung - `GET /catalog`
 Data non-sensitif untuk klien (ID produk, nama, harga dasar, aturan diskon):
@@ -90,6 +118,7 @@ Data non-sensitif untuk klien (ID produk, nama, harga dasar, aturan diskon):
 |---|---|---|
 | 200 / 201 | - | berhasil |
 | 400 | `invalid_json` | JSON/tipe/field salah |
+| 400 | `invalid_cart` | `items` kosong, melebihi batas keranjang, atau berisi produk ganda (endpoint 4b) |
 | 400 | `invalid_payload` | Base64 tidak valid, biner tidak dapat dimuat |
 | 400 | `context_mismatch` | parameter/kunci tidak cocok dengan profil atau akun |
 | 400 | `secret_key_rejected` | payload memuat secret key |

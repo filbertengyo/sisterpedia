@@ -516,6 +516,158 @@ paths:
                 fmt.Println(item.ProductNumber, item.Quantity, item.DiscountNumber, log.IsNoisy)
             }
 
+  /accounts/{user_id}/transactions/batch:
+    post:
+      tags: [Transactions]
+      operationId: transactBatch
+      summary: Make a purchase of several items (cart)
+      description: |
+        Buys several products in one purchase. All quantities travel in **one**
+        ciphertext, one slot per item, and the server computes every line at
+        once (CKKS SIMD batching):
+
+        `total_i = price_i × quantity_i × (1 − percent_i) − fixed_i` in slot i,
+        then the slots are summed into slot 0 with Galois rotations and
+        `balance' = balance − total`.
+
+        Prices and discounts come from the catalog and are encrypted by the
+        server as vectors, one slot per item. The bill takes two ciphertext
+        multiplications, like `transact`, plus log2(N) rotations, where N is
+        the smallest power of two ≥ the number of items. **The balance is not
+        checked**. The purchase is one entry in the history, with
+        `enc_metadata` stored unchanged.
+
+        **Slot 0 is the only meaningful slot** of `enc_total` and
+        `enc_balance`. The other slots hold partial sums and are not cleared:
+        they keep growing with the account's total spending and can
+        eventually overflow on `p1` without an error. This is an accepted
+        limitation.
+      parameters:
+        - $ref: "#/components/parameters/UserID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [items, enc_quantities, enc_metadata]
+              properties:
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 16
+                  description: |
+                    The cart, in slot order: item i uses slot i of
+                    `enc_quantities`. At most 2^`galois_key_count` items (16 for
+                    `p1` and `p2`), and each `product_id` at most once (merge
+                    quantities on the client). Otherwise `invalid_cart`.
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [product_id]
+                    properties:
+                      product_id:
+                        type: string
+                        description: Catalog product ID (plaintext, the server needs the price).
+                        examples: [P001]
+                      discount_code:
+                        type: [string, "null"]
+                        description: Catalog discount code for this item. `null`, `""` or omitted means `NONE`.
+                        examples: [COMBO]
+                enc_quantities:
+                  $ref: "#/components/schemas/EncValue"
+                  description: |
+                    Quantities of the items, encrypted as one vector (slot i =
+                    quantity of item i). Must be a fresh ciphertext (top level).
+                    Slots past the last item are ignored: their price is 0.
+                enc_metadata:
+                  $ref: "#/components/schemas/EncValue"
+                  description: |
+                    Encrypted transaction log (Go: `contract.EncryptTransactionLog`)
+                    holding every item of the cart. The server never reads it;
+                    it is stored as-is for the history.
+            example:
+              items:
+                - product_id: P001
+                  discount_code: COMBO
+                - product_id: P004
+              enc_quantities: "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1By…"
+              enc_metadata: "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1By…"
+      responses:
+        "201":
+          description: Purchase recorded as one history entry.
+          headers:
+            Server-Timing:
+              $ref: "#/components/headers/ServerTiming"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [transaction_id, enc_total, enc_balance]
+                properties:
+                  transaction_id:
+                    type: string
+                    description: ULID of the new history entry.
+                  enc_total:
+                    $ref: "#/components/schemas/EncValue"
+                    description: The cart total in slot 0 (other slots hold partial sums).
+                  enc_balance:
+                    $ref: "#/components/schemas/EncValue"
+                    description: The balance after the purchase, in slot 0.
+              example:
+                transaction_id: 01JD8Z4Q3V7T1M2K9X5R6B0C4N
+                enc_total: "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1By…"
+                enc_balance: "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1By…"
+        "400":
+          $ref: "#/components/responses/TransactBatchBadRequest"
+        "404":
+          description: Account, product or discount not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                account_not_found:
+                  value: { error: account_not_found, detail: account "vanessa" is not activated }
+                product_not_found:
+                  value: { error: product_not_found, detail: "items[1]: product \"P099\" is not in the catalog" }
+                discount_not_found:
+                  value: { error: discount_not_found, detail: "items[0]: discount \"HALF\" is not in the catalog" }
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "500":
+          $ref: "#/components/responses/Internal"
+      x-codeSamples:
+        - lang: sh
+          source: |
+            curl -X POST http://localhost:8000/accounts/vanessa/transactions/batch \
+              -H 'Content-Type: application/json' \
+              --data @cart.json
+        - lang: go
+          label: Go (building the body)
+          source: |
+            // 2 × P001 with COMBO and 1 × P004 without discount.
+            quantities, _ := client.EncryptVector([]float64{2, 1})
+            metadata, _ := contract.EncryptTransactionLog(client, contract.TransactionLog{
+                Items: []contract.TransactionItem{
+                    {ProductNumber: "P001", Quantity: 2, DiscountNumber: "COMBO"},
+                    {ProductNumber: "P004", Quantity: 1, DiscountNumber: "NONE"},
+                },
+            })
+            encQuantities, _ := codec.CiphertextToB64(quantities)
+            encMetadata, _ := codec.CiphertextToB64(metadata)
+
+            body, _ := json.Marshal(map[string]any{
+                "items": []map[string]any{
+                    {"product_id": "P001", "discount_code": "COMBO"},
+                    {"product_id": "P004"},
+                },
+                "enc_quantities": encQuantities,
+                "enc_metadata":   encMetadata,
+            })
+            // Slot 0 of enc_total decrypts to 22000 + 9000 = 31000.
+
 components:
   parameters:
     UserID:
@@ -625,6 +777,7 @@ components:
           description: Machine-readable error code (see the table below).
           enum:
             - invalid_json
+            - invalid_cart
             - invalid_payload
             - context_mismatch
             - secret_key_rejected
@@ -644,6 +797,7 @@ components:
         | Status | `error` | When |
         |---|---|---|
         | 400 | `invalid_json` | Wrong Content-Type, malformed JSON, wrong type, unknown or missing field, invalid `user_id` |
+        | 400 | `invalid_cart` | `transactBatch` only: no items, more items than the profile allows, or a product listed twice |
         | 400 | `invalid_payload` | Empty or invalid Base64, or bytes that are not a valid key/ciphertext |
         | 400 | `context_mismatch` | Profile not allowed, or a ciphertext of another profile / non-default scale / not fresh |
         | 400 | `secret_key_rejected` | A field contains a secret key |
@@ -740,5 +894,26 @@ components:
               value: { error: context_mismatch, detail: enc_quantity must be a fresh ciphertext at level 2 (got 1) }
             secret_key_rejected:
               value: { error: secret_key_rejected, detail: enc_quantity contains secret key material; the secret key must never leave the client }
+            evaluation_failed:
+              value: { error: evaluation_failed, detail: ciphertext is exhausted }
+    TransactBatchBadRequest:
+      description: Malformed request, invalid cart or unusable ciphertext.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            invalid_json:
+              value: { error: invalid_json, detail: missing field "enc_quantities" }
+            invalid_cart:
+              value: { error: invalid_cart, detail: "items: 17 items, profile \"p1\" allows at most 16" }
+            invalid_cart_duplicate:
+              value: { error: invalid_cart, detail: "items[2]: product \"P001\" is already in the cart" }
+            invalid_payload:
+              value: { error: invalid_payload, detail: "enc_metadata: invalid base64" }
+            context_mismatch:
+              value: { error: context_mismatch, detail: enc_quantities must be a fresh ciphertext at level 2 (got 1) }
+            secret_key_rejected:
+              value: { error: secret_key_rejected, detail: enc_quantities contains secret key material; the secret key must never leave the client }
             evaluation_failed:
               value: { error: evaluation_failed, detail: ciphertext is exhausted }
