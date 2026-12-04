@@ -32,7 +32,7 @@ if (mismatched) {
 
 const metadata = {
   format: "sisterpedia-keys",
-  version: 1,
+  version: 2,
   user_id: "test-only",
   profile: keyset.profile,
   created_at: new Date().toISOString(),
@@ -46,6 +46,7 @@ zip.file("metadata.json", JSON.stringify(metadata, null, 2));
 zip.file("secret.key", Buffer.from(keyset.sk, "base64"));
 zip.file("public.key", Buffer.from(keyset.pk, "base64"));
 zip.file("relin.key", Buffer.from(keyset.rlk, "base64"));
+keyset.gks.forEach((gk, i) => zip.file(`galois-${i}.key`, Buffer.from(gk, "base64")));
 
 const out = resolve(OUT_DIR, `test-only-${profile}${mismatched ? "-invalid-mismatched" : ""}.zip`);
 writeFileSync(out, await zip.generateAsync({ type: "nodebuffer", compression: "STORE" }));

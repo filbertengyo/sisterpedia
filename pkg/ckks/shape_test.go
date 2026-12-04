@@ -9,7 +9,7 @@ import (
 )
 
 // rawBlobs returns the raw library serialization of the keys of a fresh p1 keyset.
-func rawBlobs(t *testing.T) (p Profile, ks Keyset, sk, pk, rlk []byte) {
+func rawBlobs(t *testing.T) (p Profile, ks Keyset, sk, pk, rlk []byte, gks [][]byte) {
 	t.Helper()
 
 	p, err := GetProfile("p1")
@@ -22,16 +22,16 @@ func rawBlobs(t *testing.T) (p Profile, ks Keyset, sk, pk, rlk []byte) {
 		t.Fatal(err)
 	}
 
-	sk, pk, rlk, err = ks.Parts()
+	sk, pk, rlk, gks, err = ks.Parts()
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	return p, ks, sk, pk, rlk
+	return p, ks, sk, pk, rlk, gks
 }
 
 func TestDecodeRejectsSecretKeyInPublicFields(t *testing.T) {
-	p, ks, sk, _, _ := rawBlobs(t)
+	p, ks, sk, _, _, _ := rawBlobs(t)
 
 	var pub rlwe.PublicKey
 	if err := decodePublicKey(p, sk, &pub); !errors.Is(err, ErrPrivateKeyMaterial) {
@@ -43,26 +43,39 @@ func TestDecodeRejectsSecretKeyInPublicFields(t *testing.T) {
 		t.Errorf("secret key as relinearization key: got %v, want ErrPrivateKeyMaterial", err)
 	}
 
+	var gk rlwe.GaloisKey
+	if err := decodeGaloisKey(p, 0, sk, &gk); !errors.Is(err, ErrPrivateKeyMaterial) {
+		t.Errorf("secret key as galois key: got %v, want ErrPrivateKeyMaterial", err)
+	}
+
 	var ct rlwe.Ciphertext
 	if err := decodeCiphertext(p, sk, &ct); !errors.Is(err, ErrPrivateKeyMaterial) {
 		t.Errorf("secret key as ciphertext: got %v, want ErrPrivateKeyMaterial", err)
 	}
 
 	// through the public constructor the error is wrapped but still detectable
-	_, pk, rlkBin, err := ks.Parts()
+	_, _, rlkBin, gkBins, err := ks.Parts()
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	_ = pk
-
-	if _, err := p.NewPublicKeyset(sk, rlkBin); !errors.Is(err, ErrPrivateKeyMaterial) {
+	if _, err := p.NewPublicKeyset(sk, rlkBin, gkBins); !errors.Is(err, ErrPrivateKeyMaterial) {
 		t.Errorf("NewPublicKeyset with a secret key: got %v, want ErrPrivateKeyMaterial", err)
+	}
+
+	withSecretGK := append([][]byte{sk}, gkBins[1:]...)
+	_, pkBin, _, _, err := ks.Parts()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := p.NewPublicKeyset(pkBin, rlkBin, withSecretGK); !errors.Is(err, ErrPrivateKeyMaterial) {
+		t.Errorf("NewPublicKeyset with a secret key as galois key: got %v, want ErrPrivateKeyMaterial", err)
 	}
 }
 
 func TestDecodeRejectsWrongKindAndMalformedBlobs(t *testing.T) {
-	p, _, sk, pk, rlk := rawBlobs(t)
+	p, _, sk, pk, rlk, _ := rawBlobs(t)
 
 	huge := bytes.Clone(pk)
 	for i := range 16 {
@@ -98,7 +111,7 @@ func TestDecodeRejectsWrongKindAndMalformedBlobs(t *testing.T) {
 }
 
 func TestDecodeCiphertextChecksLevelAndScale(t *testing.T) {
-	p, ks, _, _, _ := rawBlobs(t)
+	p, ks, _, _, _, _ := rawBlobs(t)
 
 	cc, err := ks.NewClientCrypto()
 	if err != nil {
@@ -141,7 +154,7 @@ func TestDecodeCiphertextChecksLevelAndScale(t *testing.T) {
 }
 
 func TestLooksLikePrivateKey(t *testing.T) {
-	_, ks, sk, pk, _ := rawBlobs(t)
+	_, ks, sk, pk, _, _ := rawBlobs(t)
 
 	envelope, err := ks.SK().MarshalBinary()
 	if err != nil {

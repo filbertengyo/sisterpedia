@@ -1,5 +1,6 @@
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
+import JSZip from "jszip";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Handlers from "./handlers";
 import type * as Keystore from "./keystore";
@@ -92,6 +93,46 @@ describe("keys loaded back from the keystore", () => {
     expect(await handlers.decryptScalar("bob", ct)).toBeCloseTo(777.25, 4);
   });
 
+  it("exports the galois keys and refuses bundles without them", async () => {
+    await handlers.createKeys("alice", "p1");
+    const zip = await JSZip.loadAsync(await (await handlers.exportKeys("alice")).arrayBuffer());
+    expect(Object.keys(zip.files).sort()).toEqual([
+      "galois-0.key",
+      "galois-1.key",
+      "galois-2.key",
+      "galois-3.key",
+      "metadata.json",
+      "public.key",
+      "relin.key",
+      "secret.key",
+    ]);
+
+    const without = async (...names: string[]) => {
+      const copy = await JSZip.loadAsync(await zip.generateAsync({ type: "uint8array" }));
+      names.forEach((n) => copy.remove(n));
+      return new Blob([await copy.generateAsync({ type: "arraybuffer" })]);
+    };
+
+    await expect(
+      handlers.importKeys("bob", await without("galois-0.key", "galois-1.key", "galois-2.key", "galois-3.key")),
+    ).rejects.toMatchObject({ code: "keys_corrupt" });
+    await expect(handlers.importKeys("bob", await without("galois-1.key"))).rejects.toMatchObject({
+      code: "keys_corrupt",
+    });
+    await expect(handlers.importKeys("bob", await without("galois-3.key"))).rejects.toMatchObject({
+      code: expect.stringMatching(/^keys_/),
+    });
+
+    const v1 = await JSZip.loadAsync(await zip.generateAsync({ type: "uint8array" }));
+    const metadata = JSON.parse(await v1.file("metadata.json")!.async("string"));
+    v1.file("metadata.json", JSON.stringify({ ...metadata, version: 1 }));
+    await expect(handlers.importKeys("bob", new Blob([await v1.generateAsync({ type: "arraybuffer" })]))).rejects.toMatchObject({
+      code: "keys_corrupt",
+    });
+
+    expect((await handlers.listUsers()).map((u) => u.user_id)).toEqual(["alice"]);
+  });
+
   it("rejects stored keys that were tampered with", async () => {
     await handlers.createKeys("alice", "p1");
     await handlers.createKeys("bob", "p1");
@@ -115,6 +156,8 @@ describe("user isolation", () => {
 
     expect(bob.public_key).not.toBe(alice.public_key);
     expect(bob.relin_key).not.toBe(alice.relin_key);
+    expect(alice.galois_keys).toHaveLength(4);
+    expect(bob.galois_keys[0]).not.toBe(alice.galois_keys[0]);
     expect((await keystore.getRecord("bob"))!.keyset.sk).not.toBe((await keystore.getRecord("alice"))!.keyset.sk);
   });
 

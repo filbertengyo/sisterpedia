@@ -15,7 +15,7 @@ beforeEach(async () => {
 function record(userId: string, profile = "p1"): Keystore.KeyRecord {
   return {
     user_id: userId,
-    keyset: { profile, sk: `sk-${userId}`, pk: `pk-${userId}`, rlk: `rlk-${userId}` },
+    keyset: { profile, sk: `sk-${userId}`, pk: `pk-${userId}`, rlk: `rlk-${userId}`, gks: [`gk0-${userId}`, `gk1-${userId}`] },
     created_at: "2026-12-02T00:00:00.000Z",
   };
 }

@@ -18,7 +18,7 @@ services:
       CATALOG_PATH: /app/data/catalog.json
       ALLOWED_PROFILES: ${ALLOWED_PROFILES:-p1,p2}
       ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:-http://localhost:3000}
-      MAX_BODY_BYTES: ${MAX_BODY_BYTES:-16777216}
+      MAX_BODY_BYTES: ${MAX_BODY_BYTES:-50331648}
     volumes:
       - server_data:/data
       - ./data:/app/data:ro

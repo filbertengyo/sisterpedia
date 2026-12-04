@@ -19,6 +19,7 @@ export async function activate(userId: string, profile: string): Promise<Activat
       profile: artifacts.profile,
       public_key: artifacts.public_key,
       relin_key: artifacts.relin_key,
+      galois_keys: artifacts.galois_keys,
       enc_balance: encZero,
     });
     encBalance = res.enc_balance;
@@ -37,6 +38,7 @@ export async function activate(userId: string, profile: string): Promise<Activat
     artifact_bytes: {
       public_key: b64Bytes(artifacts.public_key),
       relin_key: b64Bytes(artifacts.relin_key),
+      galois_keys: artifacts.galois_keys.reduce((sum, gk) => sum + b64Bytes(gk), 0),
     },
   };
 }

@@ -7,7 +7,7 @@ import type { Runner } from "./runner";
 import { useDev } from "./prefs";
 import s from "./shop.module.css";
 
-/** Export/import of params, secret key, public key and relinearization key (zip). */
+/** Export/import of params, secret key, public key, relinearization key and galois keys (zip). */
 export function KeysPanel({ userId, run, onChanged }: { userId: string; run: Runner; onChanged: (activeUser?: string) => void }) {
   const [confirmExport, setConfirmExport] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -65,7 +65,7 @@ export function KeysPanel({ userId, run, onChanged }: { userId: string; run: Run
       <h2>Kunci akun</h2>
       <p className={s.hint}>
         {!dev && "Unduh cadangan kunci untuk membuka akun di browser lain, atau pulihkan akun dari berkas cadangan."}
-        {dev && <>Berkas zip berisi <code>params.json</code>, <code>secret.key</code>, <code>public.key</code>, dan <code>relin.key</code> (format serialisasi biner Lattigo v6). Dengan berkas ini akun yang sama dapat dibuka kembali tanpa membangkitkan kunci baru.</>}
+        {dev && <>Berkas zip berisi <code>metadata.json</code>, <code>secret.key</code>, <code>public.key</code>, <code>relin.key</code>, dan <code>galois-*.key</code>. Dengan berkas ini akun yang sama dapat dibuka kembali tanpa membangkitkan kunci baru.</>}
       </p>
       {message && (
         <div className={s.success} data-testid="keys-message">

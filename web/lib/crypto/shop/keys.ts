@@ -2,7 +2,7 @@ import { assertUserId } from "../protocol";
 import { deleteLedger } from "./audit/store";
 import { rpc } from "./rpc";
 
-/** Zip bundle with metadata.json, secret.key, public.key, relin.key. CONTAINS THE SECRET KEY. */
+/** Zip bundle with metadata.json, secret.key, public.key, relin.key, galois-<i>.key. CONTAINS THE SECRET KEY. */
 export async function exportKeys(userId: string): Promise<Blob> {
   assertUserId(userId);
   return rpc("exportKeys", userId);

@@ -40,6 +40,7 @@ metadata is uncertain.
 | Ciphertext (`enc_*`, fresh) | ~513 KiB | ~1.3 MiB |
 | `public_key` | ~683 KiB | ~1.7 MiB |
 | `relin_key` | ~2.0 MiB | ~6.7 MiB |
-| `POST /accounts` body | ~3.2 MiB | ~9.7 MiB |
+| `galois_keys` (4 keys, each the size of `relin_key`) | ~8.0 MiB | ~26.7 MiB |
+| `POST /accounts` body | ~11.2 MiB | ~36.3 MiB |
 
-The default body limit (`MAX_BODY_BYTES`) is 16 MiB.
+The default body limit (`MAX_BODY_BYTES`) is 48 MiB.

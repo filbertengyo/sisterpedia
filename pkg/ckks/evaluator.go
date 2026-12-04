@@ -23,10 +23,11 @@ type Evaluator struct {
 	evaluator ckks.Evaluator
 }
 
-// NewEvaluator returns an Evaluator that uses sc's relinearization key.
+// NewEvaluator returns an Evaluator that uses sc's relinearization key and
+// rotation keys.
 func (sc ServerCrypto) NewEvaluator() Evaluator {
 	params := sc.PublicKeyset().Profile().params
-	evks := rlwe.NewMemEvaluationKeySet(&sc.pks.rlk.value)
+	evks := rlwe.NewMemEvaluationKeySet(&sc.pks.rlk.value, galoisKeyValues(sc.pks.gks)...)
 	evaluator := ckks.NewEvaluator(params, evks)
 
 	return Evaluator{

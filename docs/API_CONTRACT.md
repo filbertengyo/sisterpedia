@@ -7,11 +7,11 @@ The "client" is the user's browser: all encryption/decryption runs there (Lattig
 ## Ketentuan umum
 - Base URL dev: `http://localhost:8000`. **CORS**: the server answers preflight (`OPTIONS`) and allows only the origin in `ALLOWED_ORIGIN` (the web GUI), with methods `GET, POST, OPTIONS` and header `Content-Type`. Content-Type request/respons: `application/json; charset=utf-8`.
 - `user_id`: string `^[a-z0-9_-]{3,32}$`.
-- Field tak dikenal ditolak (`400 invalid_json`). Body maksimum `MAX_BODY_BYTES` (default **16 MiB**; Activate on profile p2 is about 8.3 MiB after Base64 because pk 1.25 MiB + relin key 5 MiB are sent).
+- Field tak dikenal ditolak (`400 invalid_json`). Body maksimum `MAX_BODY_BYTES` (default **48 MiB**; Activate on profile p2 is about 36.3 MiB after Base64 because pk 1.25 MiB + relin key 5 MiB + 4 galois keys of 5 MiB each are sent, and about 11.2 MiB on p1).
 - Base64 string kosong atau tidak valid -> `400 invalid_payload`.
 - Penolakan **tidak** mengubah saldo maupun riwayat. Pembaruan saldo + penambahan riwayat disimpan atomik.
 - Waktu memakai RFC 3339 UTC.
-- Format kawat: `public_key` dan `relin_key` berupa serialisasi mentah pustaka (Base64); setiap `enc_*` berupa amplop `ckks.Ciphertext` (nama profil + serialisasi pustaka). Ciphertext profil lain atau berskala bukan default -> `400 context_mismatch`; blob berbentuk secret key di field mana pun -> `400 secret_key_rejected`.
+- Format kawat: `public_key`, `relin_key`, dan setiap elemen `galois_keys` berupa serialisasi mentah pustaka (Base64); setiap `enc_*` berupa amplop `ckks.Ciphertext` (nama profil + serialisasi pustaka). Ciphertext profil lain atau berskala bukan default -> `400 context_mismatch`; blob berbentuk secret key di field mana pun -> `400 secret_key_rejected`.
 
 ## Endpoint
 
@@ -23,6 +23,7 @@ Request:
   "profile": "p1",
   "public_key": "<b64>",
   "relin_key": "<b64>",
+  "galois_keys": ["<b64 rotasi 1>", "<b64 rotasi 2>", ...],
   "enc_balance": "<b64 ciphertext Enc(0)>"
 }
 ```
@@ -30,7 +31,9 @@ Respons `201 Created`:
 ```json
 {"status": "activated", "user_id": "vanessa", "enc_balance": "<b64>"}
 ```
-Catatan: payload **tidak boleh** memuat secret key. Server menolak bila salah satu blob bukan tipe yang diharapkan (`400 secret_key_rejected` bila terdeteksi sebagai sk). `profile` adalah nama profil CKKS (mis. `p1`, `p2`, lihat `config/profiles.yaml`) dan harus salah satu dari `ALLOWED_PROFILES` (`400 context_mismatch`); `public_key`, `relin_key`, dan `enc_balance` harus dibuat dengan profil tersebut (`400 context_mismatch` bila tidak cocok). `user_id` sudah ada -> `409 account_exists`.
+Catatan: payload **tidak boleh** memuat secret key. Server menolak bila salah satu blob bukan tipe yang diharapkan (`400 secret_key_rejected` bila terdeteksi sebagai sk). `profile` adalah nama profil CKKS (mis. `p1`, `p2`, lihat `config/profiles.yaml`) dan harus salah satu dari `ALLOWED_PROFILES` (`400 context_mismatch`); `public_key`, `relin_key`, `galois_keys`, dan `enc_balance` harus dibuat dengan profil tersebut (`400 context_mismatch` bila tidak cocok). `user_id` sudah ada -> `409 account_exists`.
+
+`galois_keys` adalah kunci rotasi (Galois) yang dipakai server untuk menjumlahkan slot ciphertext (transaksi multi-item). Isinya tepat `galois_key_count` kunci dari profil (lihat `config/profiles.yaml`; saat ini 4 untuk `p1` dan `p2`), berurutan: elemen ke-i memutar slot ke kiri sejauh 2^i (1, 2, 4, 8). Jumlah atau urutan yang salah, atau blob yang bukan kunci rotasi profil tersebut -> `400 invalid_payload` (sama seperti `public_key`/`relin_key` yang tidak valid); blob berbentuk secret key -> `400 secret_key_rejected`. Kunci dibuat di level penuh profil.
 
 ### 2. CheckBalance - `GET /accounts/{user_id}/balance`
 Respons `200 OK`:
@@ -107,5 +110,5 @@ Bentuk galat: `{"error": "<kode>", "detail": "<teks tanpa ciphertext>"}`.
 
 ## Pertanyaan terbuka untuk QnA
 1. Tabel 2.4 menulis masukan `Transact` = "ID pengguna dan ciphertext nominal pengisian saldo", sedangkan Algoritma 1 membutuhkan `c_q`, `c_m`, harga, diskon. Kontrak ini mengikuti Algoritma 1.
-2. Apakah serialisasi biner bawaan pustaka untuk `public_key`, `relin_key` terpisah (parameter cukup diidentifikasi lewat nama `profile`) sudah memenuhi Tabel 2.3?
+2. Apakah serialisasi biner bawaan pustaka untuk `public_key`, `relin_key`, `galois_keys` terpisah (parameter cukup diidentifikasi lewat nama `profile`) sudah memenuhi Tabel 2.3?
 3. Apakah `409` untuk aktivasi ganda dapat diterima?

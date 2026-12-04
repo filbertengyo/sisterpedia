@@ -135,8 +135,22 @@ func TestKeysetSaveLoadRoundtrip(t *testing.T) {
 			t.Fatalf("saveKeyset value is missing %s", field)
 		}
 	}
+	if gks := saved.Get("gks"); gks.Type() != js.TypeObject || gks.Length() != 4 || gks.Index(0).Type() != js.TypeString {
+		t.Fatal("saveKeyset value does not carry 4 galois keys in gks")
+	}
 	if !mustCall(t, "validateKeyset", saved).Bool() {
 		t.Fatal("validateKeyset rejected a freshly saved keyset")
+	}
+
+	stripped := js.Global().Get("JSON").Call("parse", js.Global().Get("JSON").Call("stringify", saved))
+	stripped.Delete("gks")
+	if mustCall(t, "validateKeyset", stripped).Bool() {
+		t.Fatal("validateKeyset accepted a keyset without galois keys")
+	}
+	short := js.Global().Get("JSON").Call("parse", js.Global().Get("JSON").Call("stringify", saved))
+	short.Get("gks").Call("pop")
+	if mustCall(t, "validateKeyset", short).Bool() {
+		t.Fatal("validateKeyset accepted a keyset with 3 galois keys")
 	}
 
 	loaded := mustCall(t, "loadKeyset", saved).String()
@@ -150,6 +164,9 @@ func TestExportPublicHasNoSecretKey(t *testing.T) {
 	pub := mustCall(t, "exportPublic", genKeysRef(t, "p1"))
 	if pub.Get("profile").String() != "p1" || pub.Get("pk").Type() != js.TypeString || pub.Get("rlk").Type() != js.TypeString {
 		t.Fatal("exportPublic value is missing profile, pk or rlk")
+	}
+	if gks := pub.Get("gks"); gks.Type() != js.TypeObject || gks.Length() != 4 {
+		t.Fatal("exportPublic value does not carry 4 galois keys in gks")
 	}
 	if !pub.Get("sk").IsUndefined() {
 		t.Fatal("exportPublic value contains sk")

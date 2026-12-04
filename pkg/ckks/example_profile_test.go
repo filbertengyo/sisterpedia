@@ -134,21 +134,21 @@ func ExampleProfile_GenKeys() {
 }
 
 func ExampleProfile_NewPublicKeyset() {
-	// The server receives the raw public key and relinearization key (for
-	// example the public_key and relin_key fields of POST /accounts).
+	// The server receives the raw public key, relinearization key and
+	// rotation keys (for example the fields of POST /accounts).
 	profile, _ := ckks.GetProfile("p1")
 	keys, _ := profile.GenKeys()
-	pkRaw, rlkRaw, _ := keys.ExportPublic().Parts()
+	pkRaw, rlkRaw, gksRaw, _ := keys.ExportPublic().Parts()
 
-	pks, err := profile.NewPublicKeyset(pkRaw, rlkRaw)
+	pks, err := profile.NewPublicKeyset(pkRaw, rlkRaw, gksRaw)
 	if err != nil {
 		log.Fatal(err)
 	}
 	fmt.Println(pks.Profile().Name())
 
 	// A secret key in place of the public key is refused.
-	skRaw, _, _, _ := keys.Parts()
-	_, err = profile.NewPublicKeyset(skRaw, rlkRaw)
+	skRaw, _, _, _, _ := keys.Parts()
+	_, err = profile.NewPublicKeyset(skRaw, rlkRaw, gksRaw)
 	fmt.Println(errors.Is(err, ckks.ErrPrivateKeyMaterial))
 	// Output:
 	// p1
@@ -158,9 +158,9 @@ func ExampleProfile_NewPublicKeyset() {
 func ExampleProfile_NewKeyset() {
 	profile, _ := ckks.GetProfile("p1")
 	keys, _ := profile.GenKeys()
-	sk, pk, rlk, _ := keys.Parts()
+	sk, pk, rlk, gks, _ := keys.Parts()
 
-	restored, err := profile.NewKeyset(sk, pk, rlk)
+	restored, err := profile.NewKeyset(sk, pk, rlk, gks)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -168,8 +168,8 @@ func ExampleProfile_NewKeyset() {
 
 	// Keys of two different key sets do not belong together.
 	other, _ := profile.GenKeys()
-	_, otherPK, otherRLK, _ := other.Parts()
-	_, err = profile.NewKeyset(sk, otherPK, otherRLK)
+	_, otherPK, otherRLK, otherGKs, _ := other.Parts()
+	_, err = profile.NewKeyset(sk, otherPK, otherRLK, otherGKs)
 	fmt.Println(errors.Is(err, ckks.ErrInvalidKeyset))
 	// Output:
 	// <nil>

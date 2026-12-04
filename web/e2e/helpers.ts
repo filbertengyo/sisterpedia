@@ -53,9 +53,10 @@ export function capture(context: BrowserContext): Captured[] {
 const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
 
 // Fields allowed in each request body (docs/API_CONTRACT.md); sensitive ones must be long Base64 strings.
-// `profile` is the public name of the CKKS profile; public_key and relin_key are public artifacts (long Base64).
-const CONTRACT: Record<string, { plain: string[]; cipher: string[]; publicB64?: string[] }> = {
-  "/accounts": { plain: ["user_id", "profile"], cipher: ["public_key", "relin_key", "enc_balance"] },
+// `profile` is the public name of the CKKS profile; public_key, relin_key and galois_keys are public artifacts (long Base64).
+// cipherList fields are non-empty arrays of long Base64 strings.
+const CONTRACT: Record<string, { plain: string[]; cipher: string[]; cipherList?: string[]; publicB64?: string[] }> = {
+  "/accounts": { plain: ["user_id", "profile"], cipher: ["public_key", "relin_key", "enc_balance"], cipherList: ["galois_keys"] },
   topup: { plain: [], cipher: ["enc_amount"] },
   transactions: { plain: ["product_id", "discount_code"], cipher: ["enc_quantity", "enc_metadata"] },
 };
@@ -69,7 +70,7 @@ export function assertOnlyCiphertext(reqs: Captured[]) {
     const p = new URL(r.url).pathname;
     const rule = p === "/accounts" ? CONTRACT["/accounts"] : p.endsWith("/topup") ? CONTRACT.topup : CONTRACT.transactions;
     const body = JSON.parse(r.body ?? "{}") as Record<string, unknown>;
-    const allowed = [...rule.plain, ...rule.cipher, ...(rule.publicB64 ?? [])];
+    const allowed = [...rule.plain, ...rule.cipher, ...(rule.cipherList ?? []), ...(rule.publicB64 ?? [])];
     expect(Object.keys(body).every((k) => allowed.includes(k)), `unexpected field in ${p}: ${Object.keys(body)}`).toBe(true);
     expect("secret_key" in body).toBe(false);
     for (const k of rule.cipher) {
@@ -77,6 +78,15 @@ export function assertOnlyCiphertext(reqs: Captured[]) {
       expect(typeof v, `${p}.${k} must be a Base64 string`).toBe("string");
       expect((v as string).length).toBeGreaterThan(1000);
       expect(B64.test(v as string)).toBe(true);
+    }
+    for (const k of rule.cipherList ?? []) {
+      const list = body[k];
+      expect(Array.isArray(list) && list.length > 0, `${p}.${k} must be a non-empty array`).toBe(true);
+      for (const v of list as unknown[]) {
+        expect(typeof v, `${p}.${k}[] must be Base64 strings`).toBe("string");
+        expect((v as string).length).toBeGreaterThan(1000);
+        expect(B64.test(v as string)).toBe(true);
+      }
     }
     for (const k of rule.publicB64 ?? []) expect(B64.test(String(body[k]))).toBe(true);
     for (const v of Object.values(body)) expect(typeof v).not.toBe("number"); // no plaintext numbers at all

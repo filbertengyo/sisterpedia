@@ -54,6 +54,7 @@ export interface PublicArtifacts {
   profile: string;
   public_key: string; // b64
   relin_key: string; // b64
+  galois_keys: string[]; // b64 each
 }
 
 export interface TransactionPlain {

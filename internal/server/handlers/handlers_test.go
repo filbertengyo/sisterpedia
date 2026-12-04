@@ -25,6 +25,9 @@ import (
 
 const origin = "http://localhost:3000"
 
+// maxBodyBytes matches the server default (internal/server/config).
+const maxBodyBytes = 48 << 20
+
 func newServer(t *testing.T) *httptest.Server {
 	t.Helper()
 	return newServerAt(t, filepath.Join(t.TempDir(), "shop.db"))
@@ -42,8 +45,8 @@ func newServerAt(t *testing.T, dbPath string) *httptest.Server {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := service.New(ckks.Profiles(), st, cat, 16<<20)
-	h := handlers.New(svc, handlers.Options{AllowedOrigins: []string{origin}, MaxBodyBytes: 16 << 20, Logger: log.New(io.Discard, "", 0)})
+	svc := service.New(ckks.Profiles(), st, cat, maxBodyBytes)
+	h := handlers.New(svc, handlers.Options{AllowedOrigins: []string{origin}, MaxBodyBytes: maxBodyBytes, Logger: log.New(io.Discard, "", 0)})
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
 	return srv
@@ -177,6 +180,11 @@ func TestActivateRejectsPrivateKeyAndForeignProfile(t *testing.T) {
 	if _, err := api.Activate(ctx, withSK); !shopclient.IsCode(err, 400, "secret_key_rejected") {
 		t.Errorf("sk as relin_key: %v", err)
 	}
+	withSK = req
+	withSK.GaloisKeys = append([]string{sk}, req.GaloisKeys[1:]...)
+	if _, err := api.Activate(ctx, withSK); !shopclient.IsCode(err, 400, "secret_key_rejected") {
+		t.Errorf("sk as galois key: %v", err)
+	}
 	bad := req
 	bad.Profile = "p9"
 	if _, err := api.Activate(ctx, bad); !shopclient.IsCode(err, 400, "context_mismatch") {
@@ -203,6 +211,94 @@ func TestActivateRejectsPrivateKeyAndForeignProfile(t *testing.T) {
 	status, body := post(t, srv.URL+"/accounts", "application/json", `{"user_id":"carol","secret_key":"AAAA"}`)
 	if status != 400 || !strings.Contains(body, "invalid_json") {
 		t.Errorf("secret_key field: %d %s", status, body)
+	}
+}
+
+func TestActivateRejectsBadGaloisKeys(t *testing.T) {
+	srv := newServer(t)
+	ctx := context.Background()
+	api := apiclient.New(srv.URL)
+	u, _ := shopclient.New(api, "dave", "p1")
+	req, err := u.ActivateRequest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(req.GaloisKeys) != 4 {
+		t.Fatalf("activate request carries %d galois keys, want 4", len(req.GaloisKeys))
+	}
+
+	missing := req
+	missing.GaloisKeys = nil
+	if _, err := api.Activate(ctx, missing); !shopclient.IsCode(err, 400, "invalid_json") {
+		t.Errorf("missing galois_keys: %v", err)
+	}
+
+	swapped := req
+	swapped.GaloisKeys = append([]string{}, req.GaloisKeys...)
+	swapped.GaloisKeys[0], swapped.GaloisKeys[1] = swapped.GaloisKeys[1], swapped.GaloisKeys[0]
+
+	u2, _ := shopclient.New(api, "dave", "p2")
+	req2, err := u2.ActivateRequest()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		name string
+		gks  []string
+	}{
+		{"empty list", []string{}},
+		{"one short", req.GaloisKeys[:3]},
+		{"one extra", append(append([]string{}, req.GaloisKeys...), req.GaloisKeys[0])},
+		{"out of order", swapped.GaloisKeys},
+		{"empty string", append([]string{""}, req.GaloisKeys[1:]...)},
+		{"invalid base64", append([]string{"not base64!"}, req.GaloisKeys[1:]...)},
+		{"relinearization key", append([]string{req.RelinKey}, req.GaloisKeys[1:]...)},
+		{"p2 galois key", append([]string{req2.GaloisKeys[0]}, req.GaloisKeys[1:]...)},
+	}
+	for _, c := range cases {
+		bad := req
+		bad.GaloisKeys = c.gks
+		if _, err := api.Activate(ctx, bad); !shopclient.IsCode(err, 400, "invalid_payload") {
+			t.Errorf("%s: %v", c.name, err)
+		}
+	}
+	if _, err := api.Balance(ctx, "dave"); !shopclient.IsCode(err, 404, "account_not_found") {
+		t.Errorf("rejected activation must not create the account: %v", err)
+	}
+
+	if _, err := api.Activate(ctx, req); err != nil {
+		t.Fatalf("valid activation: %v", err)
+	}
+	if b, err := u.Topup(ctx, 1000); err != nil || !near(b, 1000) {
+		t.Fatalf("topup after activation: %v %v", b, err)
+	}
+}
+
+func TestActivateP2FitsBodyLimit(t *testing.T) {
+	srv := newServer(t)
+	ctx := context.Background()
+	api := apiclient.New(srv.URL)
+	u, err := shopclient.New(api, "erin", "p2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, err := u.ActivateRequest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := json.Marshal(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(body) <= 16<<20 || len(body) > maxBodyBytes {
+		t.Fatalf("p2 activate body is %d bytes, expected between 16 MiB and %d", len(body), maxBodyBytes)
+	}
+	if _, err := api.Activate(ctx, req); err != nil {
+		t.Fatalf("p2 activation: %v", err)
+	}
+	if b, err := u.Topup(ctx, 5000); err != nil || !near(b, 5000) {
+		t.Fatalf("p2 topup: %v %v", b, err)
 	}
 }
 

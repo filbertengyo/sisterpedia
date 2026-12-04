@@ -92,11 +92,12 @@ func (c *Client) doJSON(ctx context.Context, method, path string, in, out any) (
 
 // ActivateRequest is the body of POST /accounts.
 type ActivateRequest struct {
-	UserID     string `json:"user_id"`
-	Profile    string `json:"profile"`
-	PublicKey  string `json:"public_key"`
-	RelinKey   string `json:"relin_key"`
-	EncBalance string `json:"enc_balance"`
+	UserID     string   `json:"user_id"`
+	Profile    string   `json:"profile"`
+	PublicKey  string   `json:"public_key"`
+	RelinKey   string   `json:"relin_key"`
+	GaloisKeys []string `json:"galois_keys"`
+	EncBalance string   `json:"enc_balance"`
 }
 
 // ActivateResponse is the 201 body of POST /accounts.

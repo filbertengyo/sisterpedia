@@ -192,11 +192,12 @@ func (a *api) catalog(w http.ResponseWriter, _ *http.Request) {
 }
 
 type activateReq struct {
-	UserID     *string `json:"user_id"`
-	Profile    *string `json:"profile"`
-	PublicKey  *string `json:"public_key"`
-	RelinKey   *string `json:"relin_key"`
-	EncBalance *string `json:"enc_balance"`
+	UserID     *string   `json:"user_id"`
+	Profile    *string   `json:"profile"`
+	PublicKey  *string   `json:"public_key"`
+	RelinKey   *string   `json:"relin_key"`
+	GaloisKeys *[]string `json:"galois_keys"`
+	EncBalance *string   `json:"enc_balance"`
 }
 
 func (a *api) activate(w http.ResponseWriter, r *http.Request) {
@@ -212,13 +213,18 @@ func (a *api) activate(w http.ResponseWriter, r *http.Request) {
 		a.badRequest(w, err)
 		return
 	}
+	if req.GaloisKeys == nil {
+		writeError(w, http.StatusBadRequest, service.CodeInvalidJSON, `missing field "galois_keys"`)
+		return
+	}
 	if !service.ValidUserID(*req.UserID) {
 		writeError(w, http.StatusBadRequest, service.CodeInvalidJSON, "user_id must match ^[a-z0-9_-]{3,32}$")
 		return
 	}
 	setUser(r, *req.UserID)
 	bal, err := a.svc.Activate(r.Context(), service.ActivateInput{
-		UserID: *req.UserID, Profile: *req.Profile, PublicKey: *req.PublicKey, RelinKey: *req.RelinKey, EncBalance: *req.EncBalance,
+		UserID: *req.UserID, Profile: *req.Profile, PublicKey: *req.PublicKey, RelinKey: *req.RelinKey,
+		GaloisKeys: *req.GaloisKeys, EncBalance: *req.EncBalance,
 	})
 	if err != nil {
 		a.fail(w, err)

@@ -181,6 +181,8 @@ func (s *Service) marshal(ct ckks.Ciphertext) ([]byte, error) {
 // ActivateInput is the Activate request (Base64 fields).
 type ActivateInput struct {
 	UserID, Profile, PublicKey, RelinKey, EncBalance string
+	// GaloisKeys holds the profile's rotation keys in order (2^0, 2^1, ...).
+	GaloisKeys []string
 }
 
 // Activate registers an account with its public artifacts and Enc(0).
@@ -212,11 +214,23 @@ func (s *Service) Activate(ctx context.Context, in ActivateInput) (string, error
 		return "", err
 	}
 
+	if len(in.GaloisKeys) != profile.GaloisKeyCount() {
+		return "", fail(CodeInvalidPayload, "galois_keys: profile %q needs %d keys, got %d", profile.Name(), profile.GaloisKeyCount(), len(in.GaloisKeys))
+	}
+
+	gkBins := make([][]byte, len(in.GaloisKeys))
+	for i, gk := range in.GaloisKeys {
+		gkBins[i], err = s.decodeBlob(fmt.Sprintf("galois_keys[%d]", i), gk)
+		if err != nil {
+			return "", err
+		}
+	}
+
 	// The shape check inside NewPublicKeyset also rejects a secret key sent
-	// in either field.
-	_, err = profile.NewPublicKeyset(pkBin, rlkBin)
+	// in any key field.
+	_, err = profile.NewPublicKeyset(pkBin, rlkBin, gkBins)
 	if err != nil {
-		return "", mapLoadErr("public_key/relin_key", err)
+		return "", mapLoadErr("public_key/relin_key/galois_keys", err)
 	}
 
 	ct, err := s.loadCiphertext(profile, "enc_balance", in.EncBalance, false)
@@ -231,7 +245,7 @@ func (s *Service) Activate(ctx context.Context, in ActivateInput) (string, error
 
 	err = s.store.CreateAccount(ctx, store.Account{
 		UserID: in.UserID, Profile: profile.Name(),
-		PublicKey: pkBin, RelinKey: rlkBin, EncBalance: balBin, CreatedAt: s.now(),
+		PublicKey: pkBin, RelinKey: rlkBin, GaloisKeys: gkBins, EncBalance: balBin, CreatedAt: s.now(),
 	})
 	if errors.Is(err, store.ErrExists) {
 		return "", fail(CodeAccountExists, "account %q is already activated", in.UserID)
@@ -276,7 +290,7 @@ func (s *Service) account(ctx context.Context, userID string) (*account, error) 
 		return &account{profile: profile, eval: e, rec: rec}, nil
 	}
 
-	pks, err := profile.NewPublicKeyset(rec.PublicKey, rec.RelinKey)
+	pks, err := profile.NewPublicKeyset(rec.PublicKey, rec.RelinKey, rec.GaloisKeys)
 	if err != nil {
 		return nil, fail(CodeInternal, "stored public artifacts: %v", err)
 	}

@@ -107,7 +107,7 @@ func TestU02PersistenceRestart(t *testing.T) {
 	forProfiles(t, func(t *testing.T, profile string) {
 		id := uid("u02", profile)
 		r := newRecord("U02", "Persistensi kunci dan sesi", profile,
-			fmt.Sprintf("user_id=%s; topup 75000; beli P001 x2 COMBO; ekspor kunci ke params.json/secret.key/public.key/relin.key", id),
+			fmt.Sprintf("user_id=%s; topup 75000; beli P001 x2 COMBO; ekspor kunci ke metadata.json/secret.key/public.key/relin.key/galois-*.key", id),
 			"Setelah server dan klien dijalankan ulang serta kunci lama diimpor: saldo 53000 dan 1 riwayat tetap terdekripsi; tidak ada pembangkitan kunci baru")
 		u := activeUser(t, id, profile)
 		if _, err := u.Topup(ctx(), 75000); err != nil {

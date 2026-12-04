@@ -239,9 +239,9 @@ func countOK(steps []string) int {
 // U09: relinearization key of another key pair in an isolated evaluation,
 // plus the same mistake made through the server.
 // billWith evaluates the bill of P001 x2 COMBO (reference 22000) on the
-// public keyset (pk, rlk) and decrypts the total with cli.
-func billWith(p ckks.Profile, cli ckks.ClientCrypto, pk, rlk []byte) (float64, error) {
-	pks, err := p.NewPublicKeyset(pk, rlk)
+// public keyset (pk, rlk, gks) and decrypts the total with cli.
+func billWith(p ckks.Profile, cli ckks.ClientCrypto, pk, rlk []byte, gks [][]byte) (float64, error) {
+	pks, err := p.NewPublicKeyset(pk, rlk, gks)
 	if err != nil {
 		return 0, err
 	}
@@ -285,14 +285,14 @@ func TestU09ForeignRelinKey(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		pkA, rlkA, _ := a.ExportPublic().Parts()
-		_, rlkB, _ := b.ExportPublic().Parts()
-		vRight, err := billWith(p, cli, pkA, rlkA)
+		pkA, rlkA, gksA, _ := a.ExportPublic().Parts()
+		_, rlkB, _, _ := b.ExportPublic().Parts()
+		vRight, err := billWith(p, cli, pkA, rlkA, gksA)
 		if err != nil {
 			t.Fatal(err)
 		}
 		r.measure("kontrol: rlk A", rat("22000"), vRight)
-		vWrong, err := billWith(p, cli, pkA, rlkB)
+		vWrong, err := billWith(p, cli, pkA, rlkB, gksA)
 		libErr := err != nil
 		e := errOf(rat("22000"), vWrong)
 		r.step("Evaluasi terisolasi dengan rlk B: galat pustaka=%v; hasil dekripsi sk A = %.6g (e_abs %s)", libErr, vWrong, fmtE(e.Abs))
@@ -517,7 +517,7 @@ func wrongScaleB64(t *testing.T, u *shopclient.User) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pkBin, _, err := u.Keys.ExportPublic().Parts()
+	pkBin, _, _, err := u.Keys.ExportPublic().Parts()
 	if err != nil {
 		t.Fatal(err)
 	}

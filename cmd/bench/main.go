@@ -447,7 +447,7 @@ func newLibCrypto(p ckks.Profile, ks ckks.Keyset) (*libCrypto, error) {
 	if err != nil {
 		return nil, err
 	}
-	skBin, pkBin, _, err := ks.Parts()
+	skBin, pkBin, _, _, err := ks.Parts()
 	if err != nil {
 		return nil, err
 	}
@@ -500,15 +500,21 @@ func (l *libCrypto) rawCiphertext(ct ckks.Ciphertext) (*rlwe.Ciphertext, error) 
 func b64Size(n int) int { return base64.StdEncoding.EncodedLen(n) }
 
 func sizes(raw, profile string, ks ckks.Keyset, cc ckks.ClientCrypto, res transact.Result, cmeta, amt, cq ckks.Ciphertext) error {
-	skBin, pkBin, rlkBin, err := ks.Parts()
+	skBin, pkBin, rlkBin, gkBins, err := ks.Parts()
 	if err != nil {
 		return err
+	}
+	gkSize, gkB64Size := 0, 0
+	for _, gk := range gkBins {
+		gkSize += len(gk)
+		gkB64Size += b64Size(len(gk))
 	}
 	rows := []bench.SizeRow{
 		{Profile: profile, Artifact: "profile (name)", Binary: len(profile), Base64: b64Size(len(profile))},
 		{Profile: profile, Artifact: "secret_key", Binary: len(skBin), Base64: b64Size(len(skBin))},
 		{Profile: profile, Artifact: "public_key", Binary: len(pkBin), Base64: b64Size(len(pkBin))},
 		{Profile: profile, Artifact: "relin_key", Binary: len(rlkBin), Base64: b64Size(len(rlkBin))},
+		{Profile: profile, Artifact: "galois_keys (all)", Binary: gkSize, Base64: gkB64Size},
 	}
 	fresh, err := cc.EncryptScalar(0)
 	if err != nil {

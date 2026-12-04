@@ -123,7 +123,7 @@ func LoadKeys(api *apiclient.Client, id, dir string) (*User, error) {
 
 // ActivateRequest builds the Activate payload (no secret key in it).
 func (u *User) ActivateRequest() (apiclient.ActivateRequest, error) {
-	pk, rlk, err := u.Keys.ExportPublic().Parts()
+	pk, rlk, gks, err := u.Keys.ExportPublic().Parts()
 	if err != nil {
 		return apiclient.ActivateRequest{}, err
 	}
@@ -138,11 +138,17 @@ func (u *User) ActivateRequest() (apiclient.ActivateRequest, error) {
 		return apiclient.ActivateRequest{}, err
 	}
 
+	galoisKeys := make([]string, len(gks))
+	for i, gk := range gks {
+		galoisKeys[i] = base64.StdEncoding.EncodeToString(gk)
+	}
+
 	return apiclient.ActivateRequest{
 		UserID:     u.ID,
 		Profile:    u.Profile,
 		PublicKey:  base64.StdEncoding.EncodeToString(pk),
 		RelinKey:   base64.StdEncoding.EncodeToString(rlk),
+		GaloisKeys: galoisKeys,
 		EncBalance: zb,
 	}, nil
 }

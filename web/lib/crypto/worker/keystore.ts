@@ -7,6 +7,7 @@ export interface StoredKeyset {
   sk: string; // b64
   pk: string; // b64
   rlk: string; // b64
+  gks: string[]; // b64 each
 }
 
 export interface KeyRecord {

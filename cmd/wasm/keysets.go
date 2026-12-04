@@ -14,7 +14,7 @@ import (
 
 const (
 	maxCiphertextB64Len = 4 << 20
-	maxKeysetJSONLen    = 16 << 20
+	maxKeysetJSONLen = 48 << 20
 )
 
 type loadedKeyset struct {
@@ -111,11 +111,16 @@ func decodeKeyset(raw json.RawMessage) (keyset ckks.Keyset, err error) {
 }
 
 func validateKeysComponents(keyset ckks.Keyset) error {
-	for _, validate := range []func() error{
+	validators := []func() error{
 		keyset.SK().Validate,
 		keyset.PK().Validate,
 		keyset.RLK().Validate,
-	} {
+	}
+	for _, gk := range keyset.GaloisKeys() {
+		validators = append(validators, gk.Validate)
+	}
+
+	for _, validate := range validators {
 		err := safeValidate(validate)
 		if err != nil {
 			return err

@@ -26,10 +26,10 @@ Every function is synchronous and returns `{ "ok": true, "value": ... }` or `{ "
 |---|---|---|
 | `profiles()` | - | `[{name, logN, maxLevel, slots, logDefaultScale, logQP, maxValue}]` (`maxValue` = largest |x| that does not overflow at level 0) |
 | `genKeys(profile)` | `"p1"\|"p2"` | `ref` |
-| `saveKeyset(ref)` | `ref` | `{profile, sk, pk, rlk}` |
-| `loadKeyset(keyset)` | `{profile, sk, pk, rlk}` | `ref` |
-| `validateKeyset(keyset)` | `{profile, sk, pk, rlk}` | `bool` |
-| `exportPublic(ref)` | `ref` | `{profile, pk, rlk}` |
+| `saveKeyset(ref)` | `ref` | `{profile, sk, pk, rlk, gks}` (`gks`: array of Galois keys, element i rotates by 2^i) |
+| `loadKeyset(keyset)` | `{profile, sk, pk, rlk, gks}` | `ref` |
+| `validateKeyset(keyset)` | `{profile, sk, pk, rlk, gks}` | `bool` |
+| `exportPublic(ref)` | `ref` | `{profile, pk, rlk, gks}` |
 | `encryptScalar(ref, x)` | `ref`, `number` | `ciphertext` (b64) |
 | `encryptVector(ref, values)` | `ref`, `number[]` | `ciphertext` (b64) |
 | `encryptTransaction(ref, {pid, qty, dsc})` | `ref`, `{string, int, string}` | `ciphertext` (b64) |
@@ -104,7 +104,8 @@ activate(userId: string, profile: string): Promise<BalanceView & {
   profile: string;
   artifact_bytes: {
     public_key: number;
-    relin_key: number
+    relin_key: number;
+    galois_keys: number // all keys together
   }
 }>
 
@@ -144,9 +145,9 @@ Behavior:
 - `max_value` default 500000 (silent overflow beyond that, see `PARAMS.md`).
 
 ## 3. Keystore (IndexedDB, `web/lib/crypto/worker/keystore.ts`)
-- DB `sisterpedia-keys`, object store `users`, key `user_id` (`^[a-z0-9_-]{3,32}$`), record `{user_id, keyset: {profile, sk, pk, rlk}, created_at}`.
+- DB `sisterpedia-keys`, object store `users`, key `user_id` (`^[a-z0-9_-]{3,32}$`), record `{user_id, keyset: {profile, sk, pk, rlk, gks}, created_at}`.
 - **Only the worker reads/writes this store.** The main thread never receives `secret_key` except as the blob returned by `exportKeys`.
-- Export/import bundle = zip with `metadata.json`, `secret.key`, `public.key`, `relin.key`. Import validates names, size (max 16 MiB), then `validateKeys` before saving. Zip-slip is prevented by accepting only these four names.
+- Export/import bundle (format version 2) = zip with `metadata.json`, `secret.key`, `public.key`, `relin.key` and `galois-0.key` … `galois-(n-1).key`. Import validates names (the Galois files must be numbered without gaps), size (max 48 MiB; a p2 bundle is about 28 MB), then `validateKeys` before saving. Zip-slip is prevented by accepting only these names. Version 1 bundles (without Galois keys) are rejected.
 - Browser data loss (clearing site data) loses the secret key: the GUI must warn and offer export.
 
 ## 4. Security notes specific to the browser
@@ -188,10 +189,10 @@ How the nonce reaches the scripts: the proxy also puts the policy on the **reque
 | encrypt | 3.9 ms | 9.7 ms | 9.0 ms | 30 ms |
 | 2x mul+relin+rescale | 6.6 ms | 17 ms | 20 ms | 54 ms |
 | decrypt | 0.4 ms | 0.95 ms | 7.7 ms | 32 ms |
-Artifact sizes (binary): pk 512 / 1280 KiB, relin key 1536 / 5120 KiB, ciphertext 384 / 1024 KiB (p1 / p2). WASM binary 12 MB raw, about 2.9 MB gzip. Max error vs reference (12500 x 2 x 0.9 = 22500): 8.5e-5 (p1), 1.4e-4 (p2). Not yet measured in a real browser.
+Artifact sizes (binary): pk 512 / 1280 KiB, relin key 1536 / 5120 KiB, each of the 4 Galois keys 1536 / 5120 KiB, ciphertext 384 / 1024 KiB (p1 / p2). WASM binary 12 MB raw, about 2.9 MB gzip. Max error vs reference (12500 x 2 x 0.9 = 22500): 8.5e-5 (p1), 1.4e-4 (p2). Not yet measured in a real browser.
 
 ## 6. Wire format notes
-- `public_key` and `relin_key` sent to the server are the raw library serialization (Base64) of the public key and the relinearization key; `POST /accounts` also carries the profile **name** (`p1`, `p2`), not serialized parameters.
+- `public_key`, `relin_key` and each element of `galois_keys` sent to the server are the raw library serialization (Base64) of the public key, the relinearization key and the rotation keys; `POST /accounts` also carries the profile **name** (`p1`, `p2`), not serialized parameters.
 - Every ciphertext (`enc_*`) is the `ckks.Ciphertext` envelope (profile name + library serialization). The server refuses a ciphertext of another profile (`context_mismatch`), one that is not at the default scale (`context_mismatch`), and any blob shaped like a secret key (`secret_key_rejected`).
 - Before a blob reaches the library's deserializer, `pkg/ckks/shape.go` checks that it has exactly the binary structure of an object of that kind for the profile. Lattigo allocates slices from lengths it reads in the input, so this prevents a small payload from forcing a huge allocation.
 - `enc_metadata` is the encrypted transaction log of `pkg/contract` (product ID, quantity, discount code). Decryption flags `metadata_uncertain` when a decrypted slot is more than 0.25 from an integer.

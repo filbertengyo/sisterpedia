@@ -15,7 +15,7 @@ vi.mock("../rpc", () => ({
   rpc: async (method: string, _userId: string, arg?: unknown) => {
     switch (method) {
       case "createKeys":
-        return { profile: arg, public_key: "pk", relin_key: "rlk" };
+        return { profile: arg, public_key: "pk", relin_key: "rlk", galois_keys: ["gk0", "gk1", "gk2", "gk3"] };
       case "deleteKeys":
         return undefined;
       case "encryptScalar":

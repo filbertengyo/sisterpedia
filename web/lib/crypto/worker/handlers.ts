@@ -16,11 +16,12 @@ type Handlers = {
 };
 
 async function publicArtifacts(ref: string): Promise<PublicArtifacts> {
-  const pub = await call<{ profile: string; pk: string; rlk: string }>("exportPublic", ref);
+  const pub = await call<{ profile: string; pk: string; rlk: string; gks: string[] }>("exportPublic", ref);
   return {
     profile: pub.profile,
     public_key: pub.pk,
     relin_key: pub.rlk,
+    galois_keys: pub.gks,
   };
 }
 

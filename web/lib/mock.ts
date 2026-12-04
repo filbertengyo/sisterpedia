@@ -146,7 +146,11 @@ export function createMockShop(): Shop {
         ...b,
         status: "activated",
         profile,
-        artifact_bytes: { public_key: big ? 524_350 : 1_310_830, relin_key: big ? 1_573_150 : 5_243_170 },
+        artifact_bytes: {
+          public_key: big ? 524_350 : 1_310_830,
+          relin_key: big ? 1_573_150 : 5_243_170,
+          galois_keys: big ? 4 * 1_573_150 : 4 * 5_243_170,
+        },
       };
     },
     async getBalance(userId) {

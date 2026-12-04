@@ -141,7 +141,16 @@ test("key export, browser restart and import", async ({ page, context, browser }
   const zipPath = testInfo.outputPath("dave-keys.zip");
   await download.saveAs(zipPath);
   const zip = await JSZip.loadAsync(fs.readFileSync(zipPath));
-  expect(Object.keys(zip.files).sort()).toEqual(["metadata.json", "public.key", "relin.key", "secret.key"]);
+  expect(Object.keys(zip.files).sort()).toEqual([
+    "galois-0.key",
+    "galois-1.key",
+    "galois-2.key",
+    "galois-3.key",
+    "metadata.json",
+    "public.key",
+    "relin.key",
+    "secret.key",
+  ]);
   const skB64 = (await zip.file("secret.key")!.async("nodebuffer")).toString("base64");
   for (const r of reqs) expect(r.body?.includes(skB64.slice(0, 256)) ?? false).toBe(false);
   assertOnlyCiphertext(reqs);

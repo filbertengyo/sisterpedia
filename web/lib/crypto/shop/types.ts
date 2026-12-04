@@ -54,7 +54,7 @@ export interface ShopConfig {
 export interface ActivateResult extends BalanceView {
   status: "activated";
   profile: string;
-  artifact_bytes: { public_key: number; relin_key: number };
+  artifact_bytes: { public_key: number; relin_key: number; galois_keys: number };
 }
 
 export interface TransactInput {

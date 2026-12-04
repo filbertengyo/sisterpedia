@@ -5,8 +5,8 @@ Anything encrypted under them can be decrypted by anyone with this repository.
 
 | File | Profile | Contents |
 |---|---|---|
-| `test-only-p1.zip` | `p1` | Key bundle in the export format (`metadata.json`, `secret.key`, `public.key`, `relin.key`) |
-| `test-only-p2.zip` | `p2` | Same, for the `p2` profile (about 7 MB) |
+| `test-only-p1.zip` | `p1` | Key bundle in the export format, version 2 (`metadata.json`, `secret.key`, `public.key`, `relin.key`, `galois-0.key` … `galois-3.key`), about 8.7 MB |
+| `test-only-p2.zip` | `p2` | Same, for the `p2` profile (about 28 MB) |
 | `test-only-p1-invalid-mismatched.zip` | `p1` | **Invalid on purpose.** Every file is well formed, but `public.key` belongs to a different keyset. Importing it must fail with `keys_mismatch`. |
 
 Each bundle is the same format the browser writes for `exportKeys` and accepts
