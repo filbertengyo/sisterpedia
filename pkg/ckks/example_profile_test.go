@@ -65,6 +65,12 @@ func ExampleProfile_LogDefaultScale() {
 	// Output: 40
 }
 
+func ExampleProfile_GaloisKeyCount() {
+	profile, _ := ckks.GetProfile("p1")
+	fmt.Println(profile.GaloisKeyCount())
+	// Output: 4
+}
+
 func ExampleProfile_MaxLevel() {
 	profile, _ := ckks.GetProfile("p1")
 	fmt.Println(profile.MaxLevel())
