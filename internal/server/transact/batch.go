@@ -27,7 +27,7 @@ func MaxCartItems(p ckks.Profile) int {
 // in the unused quantity slots does not reach the total. The other slots of
 // the total are not cleared: they hold partial sums and are subtracted from
 // the balance too, so only slot 0 of either result is meaningful (accepted
-// limitation, docs/SIMD_PLAN.md). Scales and levels work as in Transact.
+// limitation). Scales and levels work as in Transact.
 func TransactBatch(sc ckks.ServerCrypto, ev ckks.Evaluator, balance, quantities ckks.Ciphertext, terms []BillTerms) (Result, error) {
 	n := len(terms)
 	limit := MaxCartItems(sc.PublicKeyset().Profile())

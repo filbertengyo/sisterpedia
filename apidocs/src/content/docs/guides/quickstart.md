@@ -1,6 +1,6 @@
 ---
 title: Quickstart
-description: Activate an account, top up, buy and read the history from Go.
+description: Activate an account, top up, buy one product and a cart, and read the history from Go.
 ---
 
 This program runs the whole protocol against a local server using the public
@@ -140,7 +140,32 @@ func main() {
 	fmt.Printf("total: %.2f, balance: %.2f\n",
 		dec(client, purchase.EncTotal, 1)[0], dec(client, purchase.EncBalance, 1)[0])
 
-	// 5. Read the history back.
+	// 5. Buy a cart in one request: 1 x P004 (no discount) and 1 x P002 with
+	// DISC10. Slot i of enc_quantities is the quantity of items[i]; the server
+	// bills every line at once and sums them into slot 0 with rotations.
+	cartMeta, err := contract.EncryptTransactionLog(client, contract.TransactionLog{
+		Items: []contract.TransactionItem{
+			{ProductNumber: "P004", Quantity: 1, DiscountNumber: "NONE"},
+			{ProductNumber: "P002", Quantity: 1, DiscountNumber: "DISC10"},
+		},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	encCartMeta, _ := codec.CiphertextToB64(cartMeta)
+	call("POST", "/accounts/vanessa/transactions/batch", map[string]any{
+		"items": []map[string]string{
+			{"product_id": "P004"},
+			{"product_id": "P002", "discount_code": "DISC10"},
+		},
+		"enc_quantities": enc(client, 1, 1),
+		"enc_metadata":   encCartMeta,
+	}, &purchase)
+	// only slot 0 of enc_total and enc_balance is meaningful
+	fmt.Printf("cart total: %.2f, balance: %.2f\n",
+		dec(client, purchase.EncTotal, 1)[0], dec(client, purchase.EncBalance, 1)[0])
+
+	// 6. Read the history back.
 	var history struct {
 		Transactions []struct {
 			EncMetadata string `json:"enc_metadata"`
@@ -167,11 +192,15 @@ Expected output:
 activate: activated
 balance after top-up: 50000.00
 total: 22000.00, balance: 28000.00
+cart total: 22500.00, balance: 5500.00
 product P001, quantity 2, discount COMBO
+product P004, quantity 1, discount NONE
+product P002, quantity 1, discount DISC10
 ```
 
 The total is `12500 × 2 × (1 − 0.1) − 500 = 22000`: product `P001` costs
-12 500, and `COMBO` takes 10 % off and then 500. Running it a second time fails
+12 500, and `COMBO` takes 10 % off and then 500. The cart costs
+`9000 + 15000 × (1 − 0.1) = 22500`. Running it a second time fails
 with `409 account_exists`. Use another `user_id` or delete `server_data/`.
 
 ## What happened
@@ -181,15 +210,18 @@ with `409 account_exists`. Use another `user_id` or delete `server_data/`.
 | Activate | [`POST /accounts`](../../api/operations/activate/) | starting balance | balance |
 | Top up | [`POST /accounts/{user_id}/topup`](../../api/operations/topup/) | amount | new balance |
 | Buy | [`POST /accounts/{user_id}/transactions`](../../api/operations/transact/) | quantity, metadata | bill, new balance |
+| Buy a cart | [`POST /accounts/{user_id}/transactions/batch`](../../api/operations/transactbatch/) | quantities (one per slot), metadata | cart total, new balance |
 | History | [`GET /accounts/{user_id}/transactions`](../../api/operations/listtransactions/) | – | metadata and bill per entry |
 
-The product ID and discount code are sent in plaintext because the server
-needs them to look up prices. Everything else is encrypted.
+The product IDs and discount codes are sent in plaintext because the server
+needs them to look up prices. Everything else is encrypted. A cart holds at
+most 16 products, each at most once (see
+[CKKS profiles and limits](../profiles/#carts)).
 
 ## Helpers used
 
 - [`ckks.Profile.GenKeys`](../../go/pkg/ckks/#Profile.GenKeys) creates the key set.
-- [`ckks.PublicKeyset.Parts`](../../go/pkg/ckks/#PublicKeyset.Parts) gives the raw `public_key` and `relin_key`.
+- [`ckks.PublicKeyset.Parts`](../../go/pkg/ckks/#PublicKeyset.Parts) gives the raw `public_key`, `relin_key` and `galois_keys`.
 - [`ckks.ServerCrypto.EncryptVector`](../../go/pkg/ckks/#ServerCrypto.EncryptVector) and
   [`codec.CiphertextToB64`](../../go/pkg/codec/#CiphertextToB64) produce `enc_*` values.
 - [`codec.CiphertextFromB64`](../../go/pkg/codec/#CiphertextFromB64) and

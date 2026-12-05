@@ -17,11 +17,29 @@ The **level** is how many multiplications a ciphertext can still take. A purchas
 uses two (`quantity × price`, then `× (1 − percent)`), so `enc_quantity` must be
 fresh (at the top level).
 
+## Carts
+
+A cart purchase ([`POST /accounts/{user_id}/transactions/batch`](../../api/operations/transactbatch/))
+puts every quantity in one ciphertext, slot `i` for item `i`, and the server sums
+the line totals into slot 0 with rotations. Rotations use the account's
+`galois_keys`: both profiles have `galois_key_count: 4` (rotations 1, 2, 4, 8),
+so a cart holds **at most 16 products**, each at most once. Rotations do not use
+a level, so `enc_quantities` must be fresh, as for a single purchase, and the
+balance stays at the same level.
+
+Only slot 0 of `enc_total` and `enc_balance` is meaningful. The other slots of
+the total hold partial sums that are subtracted from the balance as well and
+never added back, so slots 1+ of the balance shrink with every cart purchase.
+On `p1` they overflow, and corrupt slot 0 without an error, once the account's
+total cart spending passes about 5.2 × 10^5 (see Value limits). Single-product
+purchases and top-ups only touch slot 0.
+
 ## Value limits
 
 At level 0, a value must satisfy `|value| × 2^40 < q0 / 2`. With a 60-bit `q0`,
 that is about **5.2 × 10^5**. Larger values overflow **without an error** and
 decrypt to garbage. Clients should refuse top-ups and purchases above 500 000.
+This applies to every slot, which matters for carts (see above).
 
 ## Precision
 
