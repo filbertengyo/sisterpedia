@@ -1,0 +1,181 @@
+profile,metric,operation,run,ns
+p2,batch_e2e,batch,1,276729558
+p2,batch_e2e,batch.client_encrypt,1,49085392
+p2,batch_e2e,batch.client_decrypt,1,24537303
+p2,batch_e2e,single (8x),1,1865406178
+p2,batch_e2e,single (8x).client_encrypt,1,394541912
+p2,batch_e2e,single (8x).client_decrypt,1,288874788
+p2,batch_e2e,batch,2,245335260
+p2,batch_e2e,batch.client_encrypt,2,45134634
+p2,batch_e2e,batch.client_decrypt,2,25501212
+p2,batch_e2e,single (8x),2,1500567880
+p2,batch_e2e,single (8x).client_encrypt,2,315514541
+p2,batch_e2e,single (8x).client_decrypt,2,198602296
+p2,batch_e2e,batch,3,233673250
+p2,batch_e2e,batch.client_encrypt,3,33246977
+p2,batch_e2e,batch.client_decrypt,3,25165137
+p2,batch_e2e,single (8x),3,1566477479
+p2,batch_e2e,single (8x).client_encrypt,3,312110730
+p2,batch_e2e,single (8x).client_decrypt,3,215051739
+p2,batch_e2e,batch,4,244729187
+p2,batch_e2e,batch.client_encrypt,4,50220004
+p2,batch_e2e,batch.client_decrypt,4,26636457
+p2,batch_e2e,single (8x),4,1723259484
+p2,batch_e2e,single (8x).client_encrypt,4,349570298
+p2,batch_e2e,single (8x).client_decrypt,4,246310546
+p2,batch_e2e,batch,5,252481324
+p2,batch_e2e,batch.client_encrypt,5,34363446
+p2,batch_e2e,batch.client_decrypt,5,26403870
+p2,batch_e2e,single (8x),5,1388799463
+p2,batch_e2e,single (8x).client_encrypt,5,268886140
+p2,batch_e2e,single (8x).client_decrypt,5,186396126
+p2,batch_e2e,batch,6,510024039
+p2,batch_e2e,batch.client_encrypt,6,39599894
+p2,batch_e2e,batch.client_decrypt,6,23637137
+p2,batch_e2e,single (8x),6,2295785130
+p2,batch_e2e,single (8x).client_encrypt,6,271295097
+p2,batch_e2e,single (8x).client_decrypt,6,181827824
+p2,batch_e2e,batch,7,237609314
+p2,batch_e2e,batch.client_encrypt,7,32635793
+p2,batch_e2e,batch.client_decrypt,7,25189149
+p2,batch_e2e,single (8x),7,1600628593
+p2,batch_e2e,single (8x).client_encrypt,7,326659749
+p2,batch_e2e,single (8x).client_decrypt,7,226321465
+p2,batch_e2e,batch,8,335267017
+p2,batch_e2e,batch.client_encrypt,8,49485176
+p2,batch_e2e,batch.client_decrypt,8,53723998
+p2,batch_e2e,single (8x),8,1800413965
+p2,batch_e2e,single (8x).client_encrypt,8,378200675
+p2,batch_e2e,single (8x).client_decrypt,8,269780204
+p2,batch_e2e,batch,9,503998855
+p2,batch_e2e,batch.client_encrypt,9,30315437
+p2,batch_e2e,batch.client_decrypt,9,24330079
+p2,batch_e2e,single (8x),9,1605239353
+p2,batch_e2e,single (8x).client_encrypt,9,279807825
+p2,batch_e2e,single (8x).client_decrypt,9,185098119
+p2,batch_e2e,batch,10,542204969
+p2,batch_e2e,batch.client_encrypt,10,42407282
+p2,batch_e2e,batch.client_decrypt,10,23577569
+p2,batch_e2e,single (8x),10,1979805306
+p2,batch_e2e,single (8x).client_encrypt,10,263777347
+p2,batch_e2e,single (8x).client_decrypt,10,173913934
+p2,batch_e2e,batch,11,244184346
+p2,batch_e2e,batch.client_encrypt,11,47997054
+p2,batch_e2e,batch.client_decrypt,11,32165469
+p2,batch_e2e,single (8x),11,2128679014
+p2,batch_e2e,single (8x).client_encrypt,11,325551349
+p2,batch_e2e,single (8x).client_decrypt,11,210076859
+p2,batch_e2e,batch,12,280635931
+p2,batch_e2e,batch.client_encrypt,12,51135024
+p2,batch_e2e,batch.client_decrypt,12,28944614
+p2,batch_e2e,single (8x),12,1462902644
+p2,batch_e2e,single (8x).client_encrypt,12,308097174
+p2,batch_e2e,single (8x).client_decrypt,12,191635909
+p2,batch_e2e,batch,13,236102951
+p2,batch_e2e,batch.client_encrypt,13,33258015
+p2,batch_e2e,batch.client_decrypt,13,22582347
+p2,batch_e2e,single (8x),13,1727372014
+p2,batch_e2e,single (8x).client_encrypt,13,353560629
+p2,batch_e2e,single (8x).client_decrypt,13,254283034
+p2,batch_e2e,batch,14,316950089
+p2,batch_e2e,batch.client_encrypt,14,49768419
+p2,batch_e2e,batch.client_decrypt,14,24999250
+p2,batch_e2e,single (8x),14,2126659112
+p2,batch_e2e,single (8x).client_encrypt,14,310439023
+p2,batch_e2e,single (8x).client_decrypt,14,193896407
+p2,batch_e2e,batch,15,186823751
+p2,batch_e2e,batch.client_encrypt,15,33363957
+p2,batch_e2e,batch.client_decrypt,15,18898948
+p2,batch_e2e,single (8x),15,1578617860
+p2,batch_e2e,single (8x).client_encrypt,15,290614456
+p2,batch_e2e,single (8x).client_decrypt,15,221967309
+p2,batch_e2e,batch,16,249721521
+p2,batch_e2e,batch.client_encrypt,16,41355500
+p2,batch_e2e,batch.client_decrypt,16,30549204
+p2,batch_e2e,single (8x),16,1823391677
+p2,batch_e2e,single (8x).client_encrypt,16,376600208
+p2,batch_e2e,single (8x).client_decrypt,16,242360994
+p2,batch_e2e,batch,17,250370497
+p2,batch_e2e,batch.client_encrypt,17,34526543
+p2,batch_e2e,batch.client_decrypt,17,28565851
+p2,batch_e2e,single (8x),17,1519374449
+p2,batch_e2e,single (8x).client_encrypt,17,255342514
+p2,batch_e2e,single (8x).client_decrypt,17,167731907
+p2,batch_e2e,batch,18,307616487
+p2,batch_e2e,batch.client_encrypt,18,42258193
+p2,batch_e2e,batch.client_decrypt,18,39147864
+p2,batch_e2e,single (8x),18,1798374314
+p2,batch_e2e,single (8x).client_encrypt,18,372611852
+p2,batch_e2e,single (8x).client_decrypt,18,236059541
+p2,batch_e2e,batch,19,274044630
+p2,batch_e2e,batch.client_encrypt,19,44177439
+p2,batch_e2e,batch.client_decrypt,19,29482519
+p2,batch_e2e,single (8x),19,1268359446
+p2,batch_e2e,single (8x).client_encrypt,19,253512323
+p2,batch_e2e,single (8x).client_decrypt,19,160657488
+p2,batch_e2e,batch,20,325797924
+p2,batch_e2e,batch.client_encrypt,20,58498411
+p2,batch_e2e,batch.client_decrypt,20,44665575
+p2,batch_e2e,single (8x),20,1745695307
+p2,batch_e2e,single (8x).client_encrypt,20,354540183
+p2,batch_e2e,single (8x).client_decrypt,20,228177898
+p2,batch_e2e,batch,21,322701870
+p2,batch_e2e,batch.client_encrypt,21,43898941
+p2,batch_e2e,batch.client_decrypt,21,42059958
+p2,batch_e2e,single (8x),21,1446347359
+p2,batch_e2e,single (8x).client_encrypt,21,289833952
+p2,batch_e2e,single (8x).client_decrypt,21,184179132
+p2,batch_e2e,batch,22,230607931
+p2,batch_e2e,batch.client_encrypt,22,30269971
+p2,batch_e2e,batch.client_decrypt,22,22140199
+p2,batch_e2e,single (8x),22,1689425484
+p2,batch_e2e,single (8x).client_encrypt,22,349728552
+p2,batch_e2e,single (8x).client_decrypt,22,214414315
+p2,batch_e2e,batch,23,253392755
+p2,batch_e2e,batch.client_encrypt,23,50125396
+p2,batch_e2e,batch.client_decrypt,23,29773974
+p2,batch_e2e,single (8x),23,1666019975
+p2,batch_e2e,single (8x).client_encrypt,23,325860776
+p2,batch_e2e,single (8x).client_decrypt,23,214144883
+p2,batch_e2e,batch,24,245266079
+p2,batch_e2e,batch.client_encrypt,24,33859376
+p2,batch_e2e,batch.client_decrypt,24,27690456
+p2,batch_e2e,single (8x),24,1425195934
+p2,batch_e2e,single (8x).client_encrypt,24,277292999
+p2,batch_e2e,single (8x).client_decrypt,24,217109455
+p2,batch_e2e,batch,25,313120591
+p2,batch_e2e,batch.client_encrypt,25,52470362
+p2,batch_e2e,batch.client_decrypt,25,25404753
+p2,batch_e2e,single (8x),25,2168324110
+p2,batch_e2e,single (8x).client_encrypt,25,350098207
+p2,batch_e2e,single (8x).client_decrypt,25,233580123
+p2,batch_e2e,batch,26,286654147
+p2,batch_e2e,batch.client_encrypt,26,34592560
+p2,batch_e2e,batch.client_decrypt,26,22386615
+p2,batch_e2e,single (8x),26,1403892262
+p2,batch_e2e,single (8x).client_encrypt,26,263129301
+p2,batch_e2e,single (8x).client_decrypt,26,186917754
+p2,batch_e2e,batch,27,308562327
+p2,batch_e2e,batch.client_encrypt,27,66860951
+p2,batch_e2e,batch.client_decrypt,27,29907638
+p2,batch_e2e,single (8x),27,1737829443
+p2,batch_e2e,single (8x).client_encrypt,27,364774271
+p2,batch_e2e,single (8x).client_decrypt,27,241863313
+p2,batch_e2e,batch,28,192483682
+p2,batch_e2e,batch.client_encrypt,28,33370796
+p2,batch_e2e,batch.client_decrypt,28,20905141
+p2,batch_e2e,single (8x),28,1286151095
+p2,batch_e2e,single (8x).client_encrypt,28,250168045
+p2,batch_e2e,single (8x).client_decrypt,28,167057543
+p2,batch_e2e,batch,29,292813199
+p2,batch_e2e,batch.client_encrypt,29,50287634
+p2,batch_e2e,batch.client_decrypt,29,26099402
+p2,batch_e2e,single (8x),29,1907270312
+p2,batch_e2e,single (8x).client_encrypt,29,371160729
+p2,batch_e2e,single (8x).client_decrypt,29,228901996
+p2,batch_e2e,batch,30,323576157
+p2,batch_e2e,batch.client_encrypt,30,63964367
+p2,batch_e2e,batch.client_decrypt,30,30607381
+p2,batch_e2e,single (8x),30,1369179675
+p2,batch_e2e,single (8x).client_encrypt,30,255509888
+p2,batch_e2e,single (8x).client_decrypt,30,170573863

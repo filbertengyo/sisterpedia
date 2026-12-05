@@ -14,10 +14,14 @@ Status: **p1 and p2 verified in a spike** (Lattigo v6.2.0, native and WebAssembl
 
 Total bit modulus `p1` = 60+40+40+61 = 201 dan `p2` = 60+40+40+40+61 = 241; keduanya di bawah batas 128-bit yang umum (LogN=13: 218; LogN=14: 438) untuk parameter ini. **Perlu dikonfirmasi** oleh pemeriksaan pustaka.
 
+Setiap profil juga punya `galois_key_count: 4` di `config/profiles.yaml`: pengguna membuat 4 Galois key (rotasi 1, 2, 4, 8) agar server bisa menjumlahkan slot pada pembelian keranjang. Keranjang paling banyak `2^4 = 16` produk (`maxCartItems` di bridge WASM).
+
 ## Alasan
 - Minimal **dua perkalian beruntun tanpa bootstrapping**: `(p x q)` lalu `x (1-d)`. Setiap perkalian memakai satu level (relinearization + rescaling), sehingga dibutuhkan >= 3 prime Q (`p1`).
 - `q0 = 60 bit` agar nilai pada level terendah muat: `|nilai| * 2^40 < q0/2` -> |nilai| maks sekitar 5,2 x 10^5. Dengan q0 = 55 bit batasnya hanya 16.384 (saldo 100000 akan overflow).
 - `p2` dengan LogN lebih besar untuk perbandingan presisi, latensi, dan ukuran data di benchmark (C3).
+- `galois_key_count = 4`: setiap Galois key dibuat pada level penuh dan berukuran sama dengan relinearization key (1536 / 5120 KiB biner untuk p1 / p2), jadi 4 key menambah sekitar 8 / 27 MiB Base64 pada Activate. 16 produk per keranjang dianggap cukup; menaikkannya menambah satu key per penggandaan. Rotasi tidak memakai level, jadi jumlah level tidak berubah.
+- Tanpa masking slot: masking butuh perkalian ketiga, yang tidak tersedia di p1. Akibatnya slot 1 dan seterusnya pada saldo berkurang setiap pembelian keranjang dan bisa overflow (batas sekitar 5,2 x 10^5 per slot di level 0); lihat `CKKS_NOTES.md`, bagian "Known limitation".
 
 ## Rencana level
 | Langkah | Level hasil |
@@ -26,7 +30,8 @@ Total bit modulus `p1` = 60+40+40+61 = 201 dan `p2` = 60+40+40+40+61 = 241; kedu
 | `c_u = c_p (x) c_q` | L-1 |
 | `c_v = c_u (x) c_d` | L-2 |
 | `c_t = c_v (-) c_k`, `c_b' = c_b (-) c_t` | L-2 |
-Setelah transaksi pertama saldo tetap di level L-2; topup dan pengurangan tidak menambah kedalaman perkalian. Perlu `L >= 2`.
+| keranjang: `InnerSum` (rotasi + tambah) | L-2 |
+Setelah transaksi pertama saldo tetap di level L-2; topup, pengurangan, dan rotasi tidak menambah kedalaman perkalian. Perlu `L >= 2`.
 
 ## Measured (spike, median of 5; WASM executed under Node, not yet in a real browser)
 | | p1 native | p1 WASM | p2 native | p2 WASM |

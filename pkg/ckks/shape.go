@@ -100,6 +100,16 @@ func fillQP(p ringqp.Poly, v uint64) {
 	fillPoly(p.P, v)
 }
 
+func fillEvaluationKey(evk *rlwe.EvaluationKey, v uint64) {
+	for i := range evk.Value {
+		for j := range evk.Value[i] {
+			for k := range evk.Value[i][j] {
+				fillQP(evk.Value[i][j][k], v)
+			}
+		}
+	}
+}
+
 const (
 	patternA = 0x0101010101010101
 	patternB = 0x0202020202020202
@@ -127,6 +137,7 @@ type shapes struct {
 	sk  *shape
 	pk  *shape
 	rlk *shape
+	glk []*shape       // by key index -> shape (Galois element is structure)
 	ct  map[int]*shape // by binary size -> shape (degree-1 ciphertext)
 	lvl map[int]int    // by binary size -> level
 }
@@ -167,17 +178,21 @@ func (p Profile) shapes() (*shapes, error) {
 
 	rlk := rlwe.NewRelinearizationKey(params)
 
-	s.rlk, err = shapeOf(func(v uint64) {
-		for i := range rlk.Value {
-			for j := range rlk.Value[i] {
-				for k := range rlk.Value[i][j] {
-					fillQP(rlk.Value[i][j][k], v)
-				}
-			}
-		}
-	}, rlk.MarshalBinary, 0, 0)
+	s.rlk, err = shapeOf(func(v uint64) { fillEvaluationKey(&rlk.EvaluationKey, v) }, rlk.MarshalBinary, 0, 0)
 	if err != nil {
 		return nil, err
+	}
+
+	for _, galEl := range galoisElements(p) {
+		gk := rlwe.NewGaloisKey(params)
+		gk.GaloisElement = galEl
+
+		sh, err := shapeOf(func(v uint64) { fillEvaluationKey(&gk.EvaluationKey, v) }, gk.MarshalBinary, 0, 0)
+		if err != nil {
+			return nil, err
+		}
+
+		s.glk = append(s.glk, sh)
 	}
 
 	for level := 0; level <= params.MaxLevel(); level++ {
@@ -260,6 +275,42 @@ func decodeRelinKey(p Profile, b []byte, dst *rlwe.RelinearizationKey) error {
 	}
 
 	return guard(func() error { return dst.UnmarshalBinary(b) })
+}
+
+func decodeGaloisKey(p Profile, index int, b []byte, dst *rlwe.GaloisKey) error {
+	s, err := p.shapes()
+	if err != nil {
+		return err
+	}
+
+	if s.sk.matches(b) {
+		return ErrPrivateKeyMaterial
+	}
+
+	if index < 0 || index >= len(s.glk) || !s.glk[index].matches(b) {
+		return errWrongShape
+	}
+
+	return guard(func() error { return dst.UnmarshalBinary(b) })
+}
+
+func decodeAnyGaloisKey(p Profile, b []byte, dst *rlwe.GaloisKey) error {
+	s, err := p.shapes()
+	if err != nil {
+		return err
+	}
+
+	if s.sk.matches(b) {
+		return ErrPrivateKeyMaterial
+	}
+
+	for index, sh := range s.glk {
+		if sh.matches(b) {
+			return decodeGaloisKey(p, index, b, dst)
+		}
+	}
+
+	return errWrongShape
 }
 
 // decodeCiphertext loads a degree-1 ciphertext after a structural check and

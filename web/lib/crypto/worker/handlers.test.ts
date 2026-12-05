@@ -1,5 +1,6 @@
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
+import JSZip from "jszip";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Handlers from "./handlers";
 import type * as Keystore from "./keystore";
@@ -48,16 +49,37 @@ describe("keys loaded back from the keystore", () => {
 
   it("round-trips transaction metadata after the restart", async () => {
     await handlers.createKeys("alice", "p1");
-    const ct = await handlers.encryptTransaction("alice", { pid: "P001", qty: 3, dsc: "COMBO" });
+    const ct = await handlers.encryptTransaction("alice", {
+      items: [
+        { pid: "P001", qty: 3, dsc: "COMBO" },
+        { pid: "P004", qty: 1, dsc: "" },
+      ],
+    });
 
     await restartWorker();
 
     expect(await handlers.decryptTransaction("alice", ct)).toEqual({
-      productId: "P001",
-      quantity: 3,
-      discountId: "COMBO",
+      items: [
+        { productId: "P001", quantity: 3, discountId: "COMBO" },
+        { productId: "P004", quantity: 1, discountId: "" },
+      ],
       warning: null,
     });
+  });
+
+  it("encrypts a vector, one value per slot", async () => {
+    await handlers.createKeys("alice", "p1");
+    const ct = await handlers.encryptVector("alice", [2, 1, 3]);
+
+    await restartWorker();
+
+    expect(await handlers.decryptScalar("alice", ct)).toBeCloseTo(2, 4);
+    await expect(handlers.encryptVector("alice", [1, Number.NaN])).rejects.toMatchObject({ code: "value_out_of_range" });
+  });
+
+  it("refuses a transaction without items", async () => {
+    await handlers.createKeys("alice", "p1");
+    await expect(handlers.encryptTransaction("alice", { items: [] })).rejects.toMatchObject({ code: "invalid_payload" });
   });
 
   it("works for the p2 profile", async () => {
@@ -92,6 +114,46 @@ describe("keys loaded back from the keystore", () => {
     expect(await handlers.decryptScalar("bob", ct)).toBeCloseTo(777.25, 4);
   });
 
+  it("exports the galois keys and refuses bundles without them", async () => {
+    await handlers.createKeys("alice", "p1");
+    const zip = await JSZip.loadAsync(await (await handlers.exportKeys("alice")).arrayBuffer());
+    expect(Object.keys(zip.files).sort()).toEqual([
+      "galois-0.key",
+      "galois-1.key",
+      "galois-2.key",
+      "galois-3.key",
+      "metadata.json",
+      "public.key",
+      "relin.key",
+      "secret.key",
+    ]);
+
+    const without = async (...names: string[]) => {
+      const copy = await JSZip.loadAsync(await zip.generateAsync({ type: "uint8array" }));
+      names.forEach((n) => copy.remove(n));
+      return new Blob([await copy.generateAsync({ type: "arraybuffer" })]);
+    };
+
+    await expect(
+      handlers.importKeys("bob", await without("galois-0.key", "galois-1.key", "galois-2.key", "galois-3.key")),
+    ).rejects.toMatchObject({ code: "keys_corrupt" });
+    await expect(handlers.importKeys("bob", await without("galois-1.key"))).rejects.toMatchObject({
+      code: "keys_corrupt",
+    });
+    await expect(handlers.importKeys("bob", await without("galois-3.key"))).rejects.toMatchObject({
+      code: expect.stringMatching(/^keys_/),
+    });
+
+    const v1 = await JSZip.loadAsync(await zip.generateAsync({ type: "uint8array" }));
+    const metadata = JSON.parse(await v1.file("metadata.json")!.async("string"));
+    v1.file("metadata.json", JSON.stringify({ ...metadata, version: 1 }));
+    await expect(handlers.importKeys("bob", new Blob([await v1.generateAsync({ type: "arraybuffer" })]))).rejects.toMatchObject({
+      code: "keys_corrupt",
+    });
+
+    expect((await handlers.listUsers()).map((u) => u.user_id)).toEqual(["alice"]);
+  });
+
   it("rejects stored keys that were tampered with", async () => {
     await handlers.createKeys("alice", "p1");
     await handlers.createKeys("bob", "p1");
@@ -108,6 +170,72 @@ describe("keys loaded back from the keystore", () => {
   });
 });
 
+describe("cart stored with the keys", () => {
+  const cart = [
+    { productId: "P001", quantity: 2, discountCode: "COMBO" },
+    { productId: "P004", quantity: 1 },
+  ];
+
+  it("keeps each user's cart in their keystore record, across restarts", async () => {
+    await handlers.createKeys("alice", "p1");
+    await handlers.createKeys("bob", "p1");
+    expect(await handlers.getCart("alice")).toEqual([]);
+
+    expect(await handlers.saveCart("alice", cart)).toEqual(cart);
+    await restartWorker();
+
+    expect(await handlers.getCart("alice")).toEqual(cart);
+    expect(await handlers.getCart("bob")).toEqual([]);
+    expect((await keystore.getRecord("alice"))!.cart).toEqual(cart);
+    const ct = await handlers.encryptScalar("alice", 5);
+    expect(await handlers.decryptScalar("alice", ct)).toBeCloseTo(5, 4);
+  });
+
+  it("is deleted with the keys and is not part of the key bundle", async () => {
+    await handlers.createKeys("alice", "p1");
+    await handlers.saveCart("alice", cart);
+    const bundle = await handlers.exportKeys("alice");
+    const zip = await JSZip.loadAsync(await bundle.arrayBuffer());
+    expect(JSON.stringify(Object.keys(zip.files))).not.toMatch(/cart/);
+    expect(await zip.file("metadata.json")!.async("string")).not.toMatch(/P001/);
+
+    await handlers.deleteKeys("alice");
+    expect(await keystore.getRecord("alice")).toBeUndefined();
+    await expect(handlers.getCart("alice")).rejects.toMatchObject({ code: "keys_not_found" });
+    await expect(handlers.saveCart("alice", cart)).rejects.toMatchObject({ code: "keys_not_found" });
+    expect(await keystore.getRecord("alice")).toBeUndefined(); // saving did not recreate the record
+
+    await handlers.importKeys("alice", bundle);
+    expect(await handlers.getCart("alice")).toEqual([]);
+  });
+
+  it("checks every cart against the user's profile before storing it", async () => {
+    await handlers.createKeys("alice", "p1");
+    await handlers.saveCart("alice", cart);
+    const many = Array.from({ length: 17 }, (_, i) => ({ productId: `P${String(i + 1).padStart(3, "0")}`, quantity: 1 }));
+
+    for (const bad of [
+      many,
+      [{ productId: "P001", quantity: 1 }, { productId: "P001", quantity: 2 }],
+      [{ productId: "P001", quantity: 0 }],
+      "P001",
+    ]) {
+      await expect(handlers.saveCart("alice", bad as typeof cart)).rejects.toMatchObject({ code: "invalid_input" });
+    }
+    expect(await handlers.saveCart("alice", many.slice(0, 16))).toHaveLength(16);
+    expect(await handlers.saveCart("alice", [])).toEqual([]);
+  });
+
+  it("drops a damaged stored cart instead of failing", async () => {
+    await handlers.createKeys("alice", "p1");
+    const record = (await keystore.getRecord("alice"))!;
+    await keystore.deleteRecord("alice");
+    await keystore.addRecord({ ...record, cart: [{ productId: "P001", quantity: 2 }, { productId: "P002", quantity: "x" }, 7] });
+
+    expect(await handlers.getCart("alice")).toEqual([{ productId: "P001", quantity: 2 }]);
+  });
+});
+
 describe("user isolation", () => {
   it("gives every user their own keys", async () => {
     const alice = await handlers.createKeys("alice", "p1");
@@ -115,6 +243,8 @@ describe("user isolation", () => {
 
     expect(bob.public_key).not.toBe(alice.public_key);
     expect(bob.relin_key).not.toBe(alice.relin_key);
+    expect(alice.galois_keys).toHaveLength(4);
+    expect(bob.galois_keys[0]).not.toBe(alice.galois_keys[0]);
     expect((await keystore.getRecord("bob"))!.keyset.sk).not.toBe((await keystore.getRecord("alice"))!.keyset.sk);
   });
 
@@ -134,7 +264,7 @@ describe("user isolation", () => {
   it("does not read another user's transaction metadata", async () => {
     await handlers.createKeys("alice", "p1");
     await handlers.createKeys("bob", "p1");
-    const ct = await handlers.encryptTransaction("alice", { pid: "P001", qty: 3, dsc: "COMBO" });
+    const ct = await handlers.encryptTransaction("alice", { items: [{ pid: "P001", qty: 3, dsc: "COMBO" }] });
 
     await expect(handlers.decryptTransaction("bob", ct)).rejects.toMatchObject({ code: "invalid_payload" });
   });

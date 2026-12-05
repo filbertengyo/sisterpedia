@@ -66,10 +66,15 @@ func WriteSamples(dir string, samples []Sample) error {
 
 // WriteSizes writes raw/<profile>_sizes.csv.
 func WriteSizes(dir, profile string, rows []SizeRow) error {
+	return WriteSizesFile(dir, profile+"_sizes.csv", rows)
+}
+
+// WriteSizesFile writes size rows to raw/<name>.
+func WriteSizesFile(dir, name string, rows []SizeRow) error {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return err
 	}
-	f, err := os.Create(filepath.Join(dir, profile+"_sizes.csv")) // #nosec G304 -- benchmark output directory
+	f, err := os.Create(filepath.Join(dir, name)) // #nosec G304 -- benchmark output directory
 	if err != nil {
 		return err
 	}

@@ -11,11 +11,23 @@ import type * as Shop from "..";
 
 const NOISE = 3e-7;
 
+const fakeUsers = new Map<string, string>();
+
 vi.mock("../rpc", () => ({
-  rpc: async (method: string, _userId: string, arg?: unknown) => {
+  rpc: async (method: string, userId: string, arg?: unknown) => {
     switch (method) {
+      case "listUsers":
+        return [...fakeUsers].map(([user_id, profile]) => ({ user_id, profile }));
+      case "profiles":
+        return [
+          { name: "p1", maxCartItems: 16 },
+          { name: "p2", maxCartItems: 16 },
+        ];
+      case "encryptVector":
+        return `vec:${JSON.stringify(arg)}`;
       case "createKeys":
-        return { profile: arg, public_key: "pk", relin_key: "rlk" };
+        fakeUsers.set(userId, String(arg));
+        return { profile: arg, public_key: "pk", relin_key: "rlk", galois_keys: ["gk0", "gk1", "gk2", "gk3"] };
       case "deleteKeys":
         return undefined;
       case "encryptScalar":
@@ -25,8 +37,11 @@ vi.mock("../rpc", () => ({
       case "encryptTransaction":
         return `meta:${JSON.stringify(arg)}`;
       case "decryptTransaction": {
-        const m = JSON.parse(String(arg).slice(5)) as { pid: string; qty: number; dsc: string };
-        return { productId: m.pid, quantity: m.qty, discountId: m.dsc, warning: null };
+        const m = JSON.parse(String(arg).slice(5)) as { items: { pid: string; qty: number; dsc: string }[] };
+        return {
+          items: m.items.map((i) => ({ productId: i.pid, quantity: i.qty, discountId: i.dsc })),
+          warning: null,
+        };
       }
       default:
         throw new Error(`unexpected rpc ${method}`);
@@ -53,6 +68,7 @@ function fakeServer() {
   const cheat = {
     topupExtra: 0,
     totalFactor: 1,
+    dropLines: 0,
     history: (txs: Tx[]) => txs,
   };
   const log: string[] = [];
@@ -74,7 +90,7 @@ function fakeServer() {
       accounts.set(user, { balance: val(body!.enc_balance), txs: [] });
       return json(201, { status: "activated", user_id: user, enc_balance: body!.enc_balance });
     }
-    const m = url.pathname.match(/^\/accounts\/([^/]+)\/(balance|topup|transactions)$/);
+    const m = url.pathname.match(/^\/accounts\/([^/]+)\/(balance|topup|transactions|transactions\/batch)$/);
     const acc = m ? accounts.get(m[1]) : undefined;
     if (!m || !acc) return json(404, { error: "account_not_found" });
 
@@ -84,9 +100,21 @@ function fakeServer() {
       return json(200, { user_id: m[1], enc_balance: `ct:${acc.balance}` });
     }
     if (method === "POST") {
-      const p = CATALOG.products.find((x) => x.product_id === body!.product_id)!;
-      const d = CATALOG.discounts.find((x) => x.code === (body!.discount_code ?? "NONE"))!;
-      const total = (p.base_price * val(body!.enc_quantity) * (1 - d.percent) - d.fixed) * cheat.totalFactor;
+      const lineBill = (productId: unknown, code: unknown, quantity: number) => {
+        const p = CATALOG.products.find((x) => x.product_id === productId)!;
+        const d = CATALOG.discounts.find((x) => x.code === (code ?? "NONE"))!;
+        return p.base_price * quantity * (1 - d.percent) - d.fixed;
+      };
+      let total: number;
+      if (m[2] === "transactions/batch") {
+        const items = body!.items as { product_id: string; discount_code: string | null }[];
+        const quantities = JSON.parse(String(body!.enc_quantities).slice(4)) as number[];
+        const billed = items.slice(0, items.length - cheat.dropLines);
+        total = billed.reduce((sum, it, i) => sum + lineBill(it.product_id, it.discount_code, quantities[i]), 0);
+      } else {
+        total = lineBill(body!.product_id, body!.discount_code, val(body!.enc_quantity));
+      }
+      total *= cheat.totalFactor;
       acc.balance -= total;
       const tx = {
         transaction_id: `tx${++ids}`,
@@ -108,6 +136,7 @@ let server: ReturnType<typeof fakeServer>;
 
 beforeEach(async () => {
   globalThis.indexedDB = new IDBFactory();
+  fakeUsers.clear();
   server = fakeServer();
   vi.stubGlobal("fetch", vi.fn(server.handle));
   vi.resetModules();
@@ -138,7 +167,7 @@ describe("audit mode", () => {
     expect(r.origin).toBe("declared");
     // 0.1 + 0.2 + 123456.78 - 22000 - 24300, exactly (floats would give ...0.0800000001)
     expect(r.balance).toBe("77157.08");
-    expect(r.transactions.map((t) => [t.product_id, t.total])).toEqual([
+    expect(r.transactions.map((t) => [t.lines[0].product_id, t.total])).toEqual([
       ["P001", "22000"],
       ["P004", "24300"],
     ]);
@@ -196,7 +225,7 @@ describe("audit mode", () => {
     await shop.transact({ userId: "alice", productId: "P001", quantity: 1 });
     await shop.transact({ userId: "alice", productId: "P002", quantity: 1 });
     server.cheat.history = (txs) => [
-      { ...txs[0], enc_metadata: `meta:${JSON.stringify({ pid: "P005", qty: 1, dsc: "" })}` }, // altered
+      { ...txs[0], enc_metadata: `meta:${JSON.stringify({ items: [{ pid: "P005", qty: 1, dsc: "" }] })}` }, // altered
       // txs[1] dropped
       { transaction_id: "forged", enc_metadata: txs[0].enc_metadata, enc_total: "ct:1", created_at: new Date().toISOString() },
     ];
@@ -322,5 +351,149 @@ describe("audit mode", () => {
     expect(await shop.audit.report("dave")).toEqual(r); // same ledger as the core API
     await gui.audit.deactivate("dave");
     expect(await shop.audit.isActive("dave")).toBe(false);
+  });
+});
+
+describe("batch purchases", () => {
+  const CART = [
+    { productId: "P001", quantity: 2, discountCode: "COMBO" },
+    { productId: "P004", quantity: 1 },
+    { productId: "P003", quantity: 3, discountCode: "DISC10" },
+  ];
+
+  it("sends the cart to the batch endpoint and audits it as one purchase", async () => {
+    await newAuditedAccount("alice");
+    await shop.topup("alice", 200000);
+    const res = await shop.transactBatch({ userId: "alice", items: CART });
+
+    // 22000 + 9000 + 47250
+    expect(res.total).toBe(78250);
+    expect(res.balance).toBe(121750);
+
+    const sent = server.log.find((l) => l.startsWith("POST /accounts/alice/transactions/batch"))!;
+    const body = JSON.parse(sent.slice(sent.indexOf("{"))) as Record<string, unknown>;
+    expect(body.items).toEqual([
+      { product_id: "P001", discount_code: "COMBO" },
+      { product_id: "P004", discount_code: null },
+      { product_id: "P003", discount_code: "DISC10" },
+    ]);
+    expect(body.enc_quantities).toBe("vec:[2,1,3]");
+
+    const history = await shop.getHistory("alice");
+    expect(history).toHaveLength(1);
+    expect(history[0].lines).toEqual([
+      { product_id: "P001", quantity: 2, discount_code: "COMBO" },
+      { product_id: "P004", quantity: 1, discount_code: "NONE" },
+      { product_id: "P003", quantity: 3, discount_code: "DISC10" },
+    ]);
+
+    const r = (await shop.audit.report("alice"))!;
+    expect(r.failures).toBe(0);
+    expect(r.balance).toBe("121750");
+    expect(r.transactions).toEqual([
+      {
+        transaction_id: "tx1",
+        lines: [
+          { product_id: "P001", quantity: 2, discount_code: "COMBO" },
+          { product_id: "P004", quantity: 1, discount_code: "NONE" },
+          { product_id: "P003", quantity: 3, discount_code: "DISC10" },
+        ],
+        total: "78250",
+      },
+    ]);
+    expect(r.checks.slice(-2).map((c) => `${c.op}:${c.field}:${c.ok}`)).toEqual([
+      "history:total:true",
+      "history:metadata:true",
+    ]);
+  });
+
+  it("keeps batch and single purchases in one exact reference", async () => {
+    await newAuditedAccount("alice");
+    await shop.topup("alice", 100000);
+    await shop.transactBatch({ userId: "alice", items: CART });
+    await shop.transact({ userId: "alice", productId: "P005", quantity: 1 });
+    await shop.getBalance("alice");
+    await shop.getHistory("alice");
+
+    const r = (await shop.audit.report("alice"))!;
+    expect(r.failures).toBe(0);
+    expect(r.balance).toBe("16750"); // 100000 - 78250 - 5000
+    expect(r.transactions.map((t) => t.lines.length)).toEqual([3, 1]);
+  });
+
+  it("catches an item left out of the bill and an altered cart in the history", async () => {
+    await newAuditedAccount("alice");
+    await shop.topup("alice", 100000);
+    server.cheat.dropLines = 1; // P003 is not billed
+    await shop.transactBatch({ userId: "alice", items: CART });
+    server.cheat.dropLines = 0;
+    server.cheat.history = (txs) => [
+      {
+        ...txs[0],
+        enc_metadata: `meta:${JSON.stringify({
+          items: [
+            { pid: "P001", qty: 2, dsc: "COMBO" },
+            { pid: "P004", qty: 1, dsc: "" },
+          ],
+        })}`,
+      },
+    ];
+    await shop.getHistory("alice");
+
+    const failed = (await shop.audit.report("alice"))!.checks.filter((c) => !c.ok);
+    expect(failed.map((c) => `${c.op}:${c.field}:${c.issue}`)).toEqual([
+      "transact:total:mismatch",
+      "transact:balance:mismatch",
+      "history:total:mismatch",
+      "history:metadata:metadata_mismatch",
+    ]);
+    expect(failed[0].error).toBeCloseTo(-47250, 3);
+    expect(failed[3].detail).toBe(
+      "expected P001 x2 COMBO, P004 x1 NONE, P003 x3 DISC10, got P001 x2 COMBO, P004 x1 NONE",
+    );
+  });
+
+  it("refuses bad carts before encrypting or sending anything", async () => {
+    await newAuditedAccount("alice");
+    await shop.topup("alice", 100000);
+    const sentBefore = server.log.length;
+    const many = Array.from({ length: 17 }, (_, i) => ({ productId: `P${String(i + 1).padStart(3, "0")}`, quantity: 1 }));
+
+    const cases: [Parameters<typeof shop.transactBatch>[0]["items"], string, RegExp][] = [
+      [[], "invalid_input", /the cart is empty/],
+      [many, "invalid_input", /at most 16 items, got 17/],
+      [[CART[0], CART[1], { productId: "P001", quantity: 1 }], "invalid_input", /items\[2\]: product P001 is already in the cart/],
+      [[CART[0], { productId: "P099", quantity: 1 }], "product_not_found", /items\[1\]: unknown product P099/],
+      [[{ productId: "P002", quantity: 1, discountCode: "HALF" }], "discount_not_found", /items\[0\]: unknown discount HALF/],
+      [[{ productId: "P002", quantity: 0 }], "invalid_input", /items\[0\]: quantity must be an integer >= 1/],
+      // 35000 x 10 + 30000 x 6 = 530000 before discounts
+      [[{ productId: "P006", quantity: 10 }, { productId: "P010", quantity: 6 }], "value_out_of_range", /total must not exceed 500000/],
+    ];
+    for (const [items, code, message] of cases) {
+      await expect(shop.transactBatch({ userId: "alice", items })).rejects.toMatchObject({ code, message: expect.stringMatching(message) });
+    }
+    await expect(shop.transactBatch({ userId: "nobody", items: CART })).rejects.toMatchObject({ code: "keys_not_found" });
+
+    expect(server.log.slice(sentBefore).filter((l) => l.startsWith("POST"))).toEqual([]);
+    expect((await shop.audit.report("alice"))!.transactions).toEqual([]);
+  });
+
+  it("reads ledgers saved before purchases had several lines", async () => {
+    await newAuditedAccount("alice");
+    await shop.topup("alice", 100000);
+    await shop.transact({ userId: "alice", productId: "P001", quantity: 2, discountCode: "COMBO" });
+
+    const store = await import("./store");
+    const ledger = (await store.getLedger("alice"))!;
+    const legacy = {
+      ...ledger,
+      transactions: [{ transaction_id: "tx1", product_id: "P001", quantity: 2, discount_code: "COMBO", total: "22000" }],
+    };
+    await store.putLedger(legacy as unknown as typeof ledger);
+
+    await shop.getHistory("alice");
+    const r = (await shop.audit.report("alice"))!;
+    expect(r.transactions[0].lines).toEqual([{ product_id: "P001", quantity: 2, discount_code: "COMBO" }]);
+    expect(r.failures).toBe(0);
   });
 });

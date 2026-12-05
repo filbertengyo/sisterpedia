@@ -3,8 +3,9 @@
 // shapes its results for the GUI: it builds ciphertext previews (and keeps the
 // full Base64 so the GUI can copy it) and records the requests and timings of
 // each operation for the log panel. It never touches keys or the raw bridge.
+import { checkoutWith } from "./checkout";
 import * as core from "./crypto/shop";
-import { checkBillBound, checkTopupBound, DEFAULT_MAX_VALUE } from "./validate";
+import { checkBillBound, checkCartBound, checkTopupBound, DEFAULT_MAX_VALUE } from "./validate";
 import type {
   ActivateResult,
   BalanceView,
@@ -17,6 +18,7 @@ import type {
   RequestLog,
   Shop,
   ShopConfig,
+  TransactBatchResult,
   TransactResult,
 } from "./types";
 
@@ -105,7 +107,7 @@ export function createShop(options: ShopOptions): Shop {
     return remember({ ...b, enc_balance: view(field(exchanges, "enc_balance")), meta });
   }
 
-  return {
+  const shop: Shop = {
     init: () => core.init(),
 
     async getConfig(): Promise<ShopConfig> {
@@ -166,6 +168,34 @@ export function createShop(options: ShopOptions): Shop {
       };
     },
 
+    checkout: (userId, items) => checkoutWith(shop, userId, items),
+
+    async transactBatch(userId, items): Promise<TransactBatchResult> {
+      const catalog = await core.getCatalog();
+      const priced = (Array.isArray(items) ? items : []).flatMap((it) => {
+        const product = catalog.products.find((p) => p.product_id === it.productId);
+        return product ? [{ price: product.base_price, quantity: it.quantity }] : [];
+      });
+      const bound = checkCartBound(priced, lastBalance.get(userId), DEFAULT_MAX_VALUE);
+      if (!bound.ok) throw new core.ShopError("value_out_of_range", bound.message);
+      const { value, exchanges, meta } = await tracked(() => core.transactBatch({ userId, items }));
+      return {
+        ...balanceOf(value, exchanges, meta),
+        transaction_id: value.transaction_id,
+        lines: items.map((it) => ({
+          product_id: it.productId,
+          quantity: it.quantity,
+          discount_code: it.discountCode || "NONE",
+        })),
+        total: value.total,
+        total_raw: value.total_raw,
+        enc_total: view(field(exchanges, "enc_total")),
+        enc_quantities: view(field(exchanges, "enc_quantities", "requestBody")),
+        enc_metadata: view(field(exchanges, "enc_metadata", "requestBody")),
+        warnings: value.warnings,
+      };
+    },
+
     async getHistory(userId): Promise<HistoryResult> {
       const { value, exchanges, meta } = await tracked(() => core.getHistory(userId));
       const wire = new Map<string, { enc_metadata: string; enc_total: string }>();
@@ -196,6 +226,9 @@ export function createShop(options: ShopOptions): Shop {
 
     deleteLocalKeys: (userId) => core.deleteLocalKeys(userId),
 
+    getCart: (userId) => core.getCart(userId),
+    saveCart: (userId, items) => core.saveCart(userId, items),
+
     async getCiphertext(ref): Promise<string> {
       const b64 = remembered.get(ref);
       if (b64 === undefined) throw new core.ShopError("invalid_input", "ciphertext is no longer available");
@@ -210,4 +243,5 @@ export function createShop(options: ShopOptions): Shop {
       report: (userId) => core.audit.report(userId),
     },
   };
+  return shop;
 }

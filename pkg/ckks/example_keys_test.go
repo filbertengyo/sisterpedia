@@ -81,12 +81,12 @@ func ExampleKeyset_Parts() {
 	profile, _ := ckks.GetProfile("p1")
 	keys, _ := profile.GenKeys()
 
-	sk, pk, rlk, err := keys.Parts()
+	sk, pk, rlk, gks, err := keys.Parts()
 	if err != nil {
 		log.Fatal(err)
 	}
-	fmt.Println(len(sk) > 0, len(pk) > 0, len(rlk) > 0)
-	// Output: true true true
+	fmt.Println(len(sk) > 0, len(pk) > 0, len(rlk) > 0, len(gks))
+	// Output: true true true 4
 }
 
 func ExampleKeyset_NewClientCrypto() {
@@ -189,14 +189,14 @@ func ExamplePublicKeyset_Parts() {
 	profile, _ := ckks.GetProfile("p1")
 	keys, _ := profile.GenKeys()
 
-	// pk and rlk are the raw blobs sent as public_key and relin_key
-	// (after Base64) in POST /accounts.
-	pk, rlk, err := keys.ExportPublic().Parts()
+	// pk, rlk and gks are the raw blobs sent (after Base64) in
+	// POST /accounts.
+	pk, rlk, gks, err := keys.ExportPublic().Parts()
 	if err != nil {
 		log.Fatal(err)
 	}
-	fmt.Println(len(pk) > 0, len(rlk) > 0)
-	// Output: true true
+	fmt.Println(len(pk) > 0, len(rlk) > 0, len(gks))
+	// Output: true true 4
 }
 
 func ExamplePublicKeyset_NewServerCrypto() {
@@ -476,7 +476,7 @@ func ExampleRelinKey_UnmarshalJSON() {
 func ExampleLooksLikePrivateKey() {
 	profile, _ := ckks.GetProfile("p1")
 	keys, _ := profile.GenKeys()
-	skRaw, pkRaw, _, _ := keys.Parts()
+	skRaw, pkRaw, _, _, _ := keys.Parts()
 
 	fmt.Println(ckks.LooksLikePrivateKey(skRaw))
 	fmt.Println(ckks.LooksLikePrivateKey(pkRaw))

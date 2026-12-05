@@ -15,7 +15,7 @@ beforeEach(async () => {
 function record(userId: string, profile = "p1"): Keystore.KeyRecord {
   return {
     user_id: userId,
-    keyset: { profile, sk: `sk-${userId}`, pk: `pk-${userId}`, rlk: `rlk-${userId}` },
+    keyset: { profile, sk: `sk-${userId}`, pk: `pk-${userId}`, rlk: `rlk-${userId}`, gks: [`gk0-${userId}`, `gk1-${userId}`] },
     created_at: "2026-12-02T00:00:00.000Z",
   };
 }
@@ -29,6 +29,17 @@ function openRaw(name: string): Promise<IDBDatabase> {
 }
 
 describe("keystore", () => {
+  it("replaces the cart of a record and keeps its keys", async () => {
+    await keystore.addRecord(record("alice"));
+    expect(await keystore.putCart("alice", [{ productId: "P001", quantity: 1 }])).toBe(true);
+    expect(await keystore.getRecord("alice")).toEqual({ ...record("alice"), cart: [{ productId: "P001", quantity: 1 }] });
+  });
+
+  it("does not create a record when saving the cart of an unknown user", async () => {
+    expect(await keystore.putCart("ghost", [{ productId: "P001", quantity: 1 }])).toBe(false);
+    expect(await keystore.getRecord("ghost")).toBeUndefined();
+  });
+
   it("returns undefined for a user with no keys", async () => {
     expect(await keystore.getRecord("alice")).toBeUndefined();
   });

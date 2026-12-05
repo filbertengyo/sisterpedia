@@ -230,7 +230,7 @@
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 
@@ -1283,5 +1283,198 @@
   }
   .brand {
     padding-right: 72px;
+  }
+}
+
+/* ---------- Cart ---------- */
+
+/* Header: a hand-drawn basket with a strawberry count sticker. */
+.cartTag {
+  position: relative;
+  font: inherit;
+  padding: 4px 6px 2px;
+  border: none;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+  transform: rotate(-4deg);
+  transition: transform 120ms ease;
+}
+
+.cartTag:hover {
+  transform: rotate(0deg);
+}
+
+.cartTag[aria-current="page"] {
+  background: linear-gradient(transparent 62%, var(--marker) 62%);
+}
+
+.cartIcon {
+  display: block;
+  width: 44px;
+  height: 36px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: url(#rough);
+}
+
+.cartCount {
+  position: absolute;
+  top: -8px;
+  right: -10px;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--font-hand), cursive;
+  font-size: 19px;
+  line-height: 22px;
+  text-align: center;
+  transform: rotate(8deg);
+}
+
+.cartHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.cartHead h2 {
+  margin: 0;
+}
+
+/* A handwritten shopping list: one product per dashed row. */
+.cartList {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+}
+
+.cartLine {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "thumb name remove"
+    "thumb controls controls";
+  gap: 8px 16px;
+  padding: 16px 0;
+  border-bottom: 2px dashed var(--border);
+}
+
+.cartLine:first-child {
+  border-top: 2px dashed var(--border);
+}
+
+.cartLine > :first-child {
+  grid-area: thumb;
+  align-self: start;
+}
+
+.cartLine:nth-child(even) > :first-child {
+  transform: rotate(3deg);
+}
+
+.cartLineName {
+  grid-area: name;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cartLineName b {
+  font-family: var(--font-hand), cursive;
+  font-size: 24px;
+  line-height: 1.1;
+}
+
+.cartRemove {
+  grid-area: remove;
+  align-self: start;
+}
+
+.cartControls {
+  grid-area: controls;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px 20px;
+}
+
+.cartControls .field {
+  min-width: 0;
+}
+
+.cartEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.cartEmpty h2 {
+  margin: 0;
+}
+
+/* The till prints every line before the totals. */
+.receiptLines {
+  list-style: none;
+  margin: 10px 0 10px;
+  padding: 0 0 10px;
+  border-bottom: 2px dashed var(--border);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 13.5px;
+}
+
+.receiptLines li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  padding: 3px 0;
+}
+
+.receiptLines li > span:nth-child(even) {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.receiptSub {
+  color: var(--muted);
+  padding-left: 2ch;
+}
+
+.receiptItems {
+  margin: 8px 0 4px;
+  padding-left: 20px;
+}
+
+.receiptItems li {
+  padding: 2px 0;
+}
+
+@media (max-width: 760px) {
+  .cartLine {
+    grid-template-areas:
+      "thumb name"
+      "controls controls"
+      "remove remove";
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .cartRemove {
+    justify-self: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cartTag,
+  .cartLine:nth-child(even) > :first-child {
+    transform: none;
   }
 }

@@ -19,6 +19,7 @@ Lattigo has explicit relinearization and rescaling but the ckks implementation d
 | `c_u = c_p (x) c_q` | L-1 |
 | `c_v = c_u (x) c_d` | L-2 |
 | `c_t = c_v (-) c_k`, `c_b' = c_b (-) c_t` | L-2 |
+| keranjang: `InnerSum(c_v (-) c_k, N)` (rotasi + tambah) | L-2 (rotasi tidak memakai level) |
 Setelah transaksi pertama saldo tetap di level L-2;
 
 ## Limits
@@ -36,3 +37,15 @@ The server avoids this in `internal/server/transact`: each constant that is mult
 - For a ciphertext whose slots are all filled the limit is about 5.2e5 (`q0 / 2 / 2^40`), see `PARAMS.md`. The browser and `shopclient` refuse values above 500 000.
 - On p2 a balance sits at level 1 after a transaction (modulus about 100 bits), so it stays correct far above 3e11 (checked up to 2.9e11).
 - `TestP1OverflowLimit` / `TestP2OverflowLimit` start from a balance that is already above both limits, so their loop never runs and they cannot fail. The numbers above come from direct probes, not from those tests.
+
+## Batch purchases (SIMD)
+A cart of up to 16 products is billed in one evaluation (`TransactBatch`, `POST /accounts/{user_id}/transactions/batch`): slot i of the client's quantity ciphertext is the quantity of item i, the server encrypts prices, discount factors and fixed discounts as vectors in the same slot order, computes every line with the same two multiplications as a single purchase, and adds the lines into slot 0 with `Evaluator.InnerSum` (log2(N) rotate-and-add steps, N the smallest power of two >= the number of items). Step-by-step levels and scales are in `EVAL_FLOW.md`.
+
+- Rotations need **Galois keys**: one per power of two, `galois_key_count = 4` per profile (rotations 1, 2, 4, 8), so a cart holds at most 2^4 = 16 products. The keys are generated at the full level, each as large as the relinearization key, which makes Activate about 11.2 MiB (p1) / 36.3 MiB (p2) of Base64.
+- Rotation and addition change neither level nor scale, so the batch path keeps the scale handling above: the multiplied constant vectors use `EncryptVectorForMul`, the vector form of `EncryptScalarForMul`.
+- Measured on a three-product cart: total 64750.0000 (p1) and 64749.9999 (p2), expected 64750.
+
+### Known limitation: slots 1+ of the balance
+Rotations are cyclic over all slots, so after the inner sum slots 1+ of the total hold partial sums of the lines (in the example above slot 1 = 31500, slot 2 = 13500). The server does not mask them, so they are subtracted from the balance as well, and nothing ever adds them back: top-ups and single-product purchases only touch slot 0. Slots 1+ of a balance therefore drift downwards by the user's lifetime batch spending.
+
+On p1 the balance sits at level 0, where each slot is safe up to about 2^19 (~5.2e5, see "Value limits, corrected" above). Once any slot overflows, the decryption of slot 0 is silently wrong too. The client's overflow guard only checks slot 0 and does not catch this. Masking (multiplying the total by `[1, 0, 0, ...]`) would need a third level on p1.

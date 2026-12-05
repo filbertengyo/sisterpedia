@@ -24,18 +24,18 @@ Every function is synchronous and returns `{ "ok": true, "value": ... }` or `{ "
 
 | Function | Arguments | `value` |
 |---|---|---|
-| `profiles()` | - | `[{name, logN, maxLevel, slots, logDefaultScale, logQP, maxValue}]` (`maxValue` = largest |x| that does not overflow at level 0) |
+| `profiles()` | - | `[{name, logN, maxLevel, slots, logDefaultScale, logQP, maxValue, maxCartItems}]` |
 | `genKeys(profile)` | `"p1"\|"p2"` | `ref` |
-| `saveKeyset(ref)` | `ref` | `{profile, sk, pk, rlk}` |
-| `loadKeyset(keyset)` | `{profile, sk, pk, rlk}` | `ref` |
-| `validateKeyset(keyset)` | `{profile, sk, pk, rlk}` | `bool` |
-| `exportPublic(ref)` | `ref` | `{profile, pk, rlk}` |
+| `saveKeyset(ref)` | `ref` | `{profile, sk, pk, rlk, gks}` |
+| `loadKeyset(keyset)` | `{profile, sk, pk, rlk, gks}` | `ref` |
+| `validateKeyset(keyset)` | `{profile, sk, pk, rlk, gks}` | `bool` |
+| `exportPublic(ref)` | `ref` | `{profile, pk, rlk, gks}` |
 | `encryptScalar(ref, x)` | `ref`, `number` | `ciphertext` (b64) |
-| `encryptVector(ref, values)` | `ref`, `number[]` | `ciphertext` (b64) |
-| `encryptTransaction(ref, {pid, qty, dsc})` | `ref`, `{string, int, string}` | `ciphertext` (b64) |
+| `encryptVector(ref, values)` | `ref`, `number[]` (at most `slots` finite values) | `ciphertext` (b64) |
+| `encryptTransaction(ref, {items: [{pid, qty, dsc}, ...]})` | `ref`, at least one item | `ciphertext` (b64) |
 | `decryptScalar(ref, ciphertext)` | `ref`, `ciphertext` | `number` (slot 0, raw) |
 | `decryptVector(ref, ciphertext, n)` | `ref`, `ciphertext`, `int` | `number[]` (first `n` slots) |
-| `decryptTransaction(ref, ciphertext)` | `ref`, `ciphertext` | `{productId, quantity, discountId, warning}` |
+| `decryptTransaction(ref, ciphertext)` | `ref`, `ciphertext` | `{items: [{productId, quantity, discountId}, ...], warning}` |
 | `ciphertextInfo(ciphertext)` | `ciphertext` | `{level, log2Scale, bytes}` |
 | `version()` | - | build/library version string |
 
@@ -43,7 +43,9 @@ Note: The keyset objects' fields should mostly be treated as opaque with the pro
 
 Error codes: `invalid_payload` (bad Base64 or unloadable binary), `params_mismatch`, `keys_mismatch`, `value_out_of_range`, `unknown_profile`, `internal_error`.
 
-Rules: no secret material in error messages; no logging of arguments; limit accepted Base64 size per call.
+Rules: no secret material in error messages; no logging of arguments; limit accepted Base64 size per call. Array and object arguments are checked before decoding: a non-finite number anywhere (`NaN`, `±Infinity`) is `value_out_of_range`, and a `null`, `undefined` or missing array element is `invalid_payload`, instead of being turned into `0` as `JSON.stringify` would.
+
+The crypto worker (`WorkerApi` in `web/lib/crypto/protocol.ts`) exposes these by `user_id` instead of `ref`: `encryptScalar(userId, x)`, `encryptVector(userId, values)`, `encryptTransaction(userId, {items})`, `decryptScalar`, `decryptTransaction`, plus key management (`createKeys`, `deleteKeys`, `exportKeys`, `importKeys`, `listUsers`, `profiles`) and the cart kept with the keys (`getCart`, `saveCart`).
 
 ## 2. Shop module (`web/lib/crypto/shop/`, main thread)
 The GUI imports this async API directly. It calls the server itself (ciphertext only) and sends every operation that needs keys to the crypto worker (`worker/`) by `user_id` through a `postMessage` proxy, so secret keys never reach the main thread. Result shapes keep the fields the GUI needs: the decrypted value **and** a ciphertext preview to display side by side.
@@ -68,12 +70,15 @@ interface TransactResult extends BalanceView {
   enc_total: CipherView;
   warnings: ("insufficient_balance")[];
 }
-interface HistoryItem {
-  transaction_id: string;
-  created_at: string;
+interface HistoryLine {
   product_id: string;
   quantity: number;
   discount_code: string;
+}
+interface HistoryItem {
+  transaction_id: string;
+  created_at: string;
+  lines: HistoryLine[];
   total: number;
   total_raw: number;
   enc_total: CipherView;
@@ -104,7 +109,8 @@ activate(userId: string, profile: string): Promise<BalanceView & {
   profile: string;
   artifact_bytes: {
     public_key: number;
-    relin_key: number
+    relin_key: number;
+    galois_keys: number // all keys together
   }
 }>
 
@@ -119,11 +125,19 @@ transact({
   discountCode?: string
 }): Promise<TransactResult>
 
+transactBatch({
+  userId: string,
+  items: { productId: string; quantity: number; discountCode?: string }[] // the cart, in slot order
+}): Promise<TransactResult>
+
 getHistory(userId: string): Promise<HistoryItem[]>
 
 exportKeys(userId: string): Promise<Blob> // zip, CONTAINS THE SECRET KEY
 
-deleteLocalKeys(userId: string): Promise<void> // removes the keys from this browser
+deleteLocalKeys(userId: string): Promise<void> // removes the keys from this browser, with the user's cart
+
+getCart(userId: string): Promise<CartLine[]> // the cart stored with the user's keys
+saveCart(userId: string, lines: CartLine[]): Promise<CartLine[]> // replaces it (checked by the worker)
 
 onExchange(listener: (e: Exchange) => void): () => void // every request to the server (method, path, status, ms, byte sizes, Server-Timing eval ms, bodies)
 onRpc(listener: (c: {method: string; ms: number}) => void): () => void // duration of every call into the crypto worker
@@ -138,15 +152,18 @@ Errors are thrown as `ShopError{ code, message }`. Codes: `invalid_input`, `valu
 Behavior:
 - `activate`: generate keys -> validate -> store in IndexedDB -> encrypt `0` -> `POST /accounts`. If the server rejects, delete the new local keys.
 - `topup` / `transact`: validate input (`amount > 0`, integer `quantity >= 1`, `|value| <= max_value`) -> encrypt -> server -> decrypt the returned ciphertexts.
-- `transact` sends `product_id`/`discount_code` in the clear and `enc_quantity` + `enc_metadata = Enc([product_num, quantity, discount_num])` as ciphertext (`API_CONTRACT.md`).
-- `getHistory`: decrypt metadata, round each slot to the nearest integer, map back through the catalog; `warning = "metadata_uncertain"` if a slot is more than 0.25 from an integer.
+- `transact` sends `product_id`/`discount_code` in the clear and `enc_quantity` + `enc_metadata` as ciphertext, where `enc_metadata` is the encrypted transaction log of `pkg/contract` holding the order's items (`API_CONTRACT.md`).
+- `transactBatch`: validate the cart (1..`maxCartItems` of the user's profile, each product once, every line like `transact`, subtotal `Σ price × quantity <= max_value`) -> `encryptVector` of the quantities (slot i = item i) + one transaction log of every item -> `POST /accounts/{id}/transactions/batch` -> decrypt slot 0 of the total and the balance. A bad cart is refused (`invalid_input`, `product_not_found`, ... with an `items[i]: ` prefix) before anything is encrypted or sent.
+- Both report one `transact` operation with every line (`onOperation`); the audit reference adds the exact bill of each line, keeps the lines in the ledger and compares them with the decrypted history. Ledgers saved before (one product per transaction) are read as one-line purchases.
+- `getHistory`: decrypt each transaction log into its item lines (`lines`); `warning = "metadata_uncertain"` if a slot is more than 0.25 from an integer.
 - Rounded display: `balance`/`total` rounded to 2 decimals; `*_raw` is the raw decrypted CKKS value.
 - `max_value` default 500000 (silent overflow beyond that, see `PARAMS.md`).
 
 ## 3. Keystore (IndexedDB, `web/lib/crypto/worker/keystore.ts`)
-- DB `sisterpedia-keys`, object store `users`, key `user_id` (`^[a-z0-9_-]{3,32}$`), record `{user_id, keyset: {profile, sk, pk, rlk}, created_at}`.
+- DB `sisterpedia-keys`, object store `users`, key `user_id` (`^[a-z0-9_-]{3,32}$`), record `{user_id, keyset: {profile, sk, pk, rlk, gks}, created_at, cart?}`.
+- `cart` is the user's shopping cart (`[{productId, quantity, discountCode?}]`, one line per product, at most `maxCartItems` of the profile), kept in the same record so **deleting the user's keys deletes the cart**. The worker checks every cart before saving it (`saveCart`) and replaces it in one read-write transaction, so saving never recreates a deleted record; a damaged stored cart is read back without its bad lines. The cart is not part of the export bundle: an imported account starts with an empty cart.
 - **Only the worker reads/writes this store.** The main thread never receives `secret_key` except as the blob returned by `exportKeys`.
-- Export/import bundle = zip with `metadata.json`, `secret.key`, `public.key`, `relin.key`. Import validates names, size (max 16 MiB), then `validateKeys` before saving. Zip-slip is prevented by accepting only these four names.
+- Export/import bundle (format version 2) = zip with `metadata.json`, `secret.key`, `public.key`, `relin.key` and `galois-0.key` … `galois-(n-1).key`. Import validates names (the Galois files must be numbered without gaps), size (max 48 MiB; a p2 bundle is about 28 MB), then `validateKeys` before saving. Zip-slip is prevented by accepting only these names. Version 1 bundles (without Galois keys) are rejected.
 - Browser data loss (clearing site data) loses the secret key: the GUI must warn and offer export.
 
 ## 4. Security notes specific to the browser
@@ -188,10 +205,10 @@ How the nonce reaches the scripts: the proxy also puts the policy on the **reque
 | encrypt | 3.9 ms | 9.7 ms | 9.0 ms | 30 ms |
 | 2x mul+relin+rescale | 6.6 ms | 17 ms | 20 ms | 54 ms |
 | decrypt | 0.4 ms | 0.95 ms | 7.7 ms | 32 ms |
-Artifact sizes (binary): pk 512 / 1280 KiB, relin key 1536 / 5120 KiB, ciphertext 384 / 1024 KiB (p1 / p2). WASM binary 12 MB raw, about 2.9 MB gzip. Max error vs reference (12500 x 2 x 0.9 = 22500): 8.5e-5 (p1), 1.4e-4 (p2). Not yet measured in a real browser.
+Artifact sizes (binary): pk 512 / 1280 KiB, relin key 1536 / 5120 KiB, each of the 4 Galois keys 1536 / 5120 KiB, ciphertext 384 / 1024 KiB (p1 / p2). WASM binary 12 MB raw, about 2.9 MB gzip. Max error vs reference (12500 x 2 x 0.9 = 22500): 8.5e-5 (p1), 1.4e-4 (p2). Not yet measured in a real browser.
 
 ## 6. Wire format notes
-- `public_key` and `relin_key` sent to the server are the raw library serialization (Base64) of the public key and the relinearization key; `POST /accounts` also carries the profile **name** (`p1`, `p2`), not serialized parameters.
+- `public_key`, `relin_key` and each element of `galois_keys` sent to the server are the raw library serialization (Base64) of the public key, the relinearization key and the rotation keys; `POST /accounts` also carries the profile **name** (`p1`, `p2`), not serialized parameters.
 - Every ciphertext (`enc_*`) is the `ckks.Ciphertext` envelope (profile name + library serialization). The server refuses a ciphertext of another profile (`context_mismatch`), one that is not at the default scale (`context_mismatch`), and any blob shaped like a secret key (`secret_key_rejected`).
 - Before a blob reaches the library's deserializer, `pkg/ckks/shape.go` checks that it has exactly the binary structure of an object of that kind for the profile. Lattigo allocates slices from lengths it reads in the input, so this prevents a small payload from forcing a huge allocation.
-- `enc_metadata` is the encrypted transaction log of `pkg/contract` (product ID, quantity, discount code). Decryption flags `metadata_uncertain` when a decrypted slot is more than 0.25 from an integer.
+- `enc_metadata` is the encrypted transaction log of `pkg/contract`: every item of the order (product ID, quantity, discount code) in one ciphertext. Decryption flags `metadata_uncertain` when a decrypted slot is more than 0.25 from an integer.

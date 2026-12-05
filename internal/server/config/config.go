@@ -26,7 +26,7 @@ func FromEnv() (Config, error) {
 		CatalogPath:     get("CATALOG_PATH", "data/catalog.json"),
 		AllowedProfiles: list(get("ALLOWED_PROFILES", "p1,p2")),
 		AllowedOrigins:  list(get("ALLOWED_ORIGIN", "http://localhost:3000")),
-		MaxBodyBytes:    16 << 20,
+		MaxBodyBytes:    48 << 20,
 	}
 	if v := os.Getenv("MAX_BODY_BYTES"); v != "" {
 		n, err := strconv.ParseInt(v, 10, 64)

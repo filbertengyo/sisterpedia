@@ -3,6 +3,7 @@ package bench
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -20,6 +21,7 @@ type Report struct {
 	sizes    map[string]map[string]SizeRow // artifact -> profile -> row
 	sizeOrd  []string
 	profiles []string
+	batchEnv *Environment // environment of the batch comparison (may differ from the rest)
 }
 
 // BuildReport loads the raw data.
@@ -46,7 +48,9 @@ func BuildReport(rawDir string) (*Report, error) {
 	for _, z := range sizes {
 		if r.sizes[z.Artifact] == nil {
 			r.sizes[z.Artifact] = map[string]SizeRow{}
-			r.sizeOrd = append(r.sizeOrd, z.Artifact)
+			if !isBatchSize(z.Artifact) {
+				r.sizeOrd = append(r.sizeOrd, z.Artifact)
+			}
 		}
 		r.sizes[z.Artifact][z.Profile] = z
 		if !seenProfile[z.Profile] && z.Profile != "all" {
@@ -56,6 +60,140 @@ func BuildReport(rawDir string) (*Report, error) {
 	}
 	sort.Strings(r.profiles)
 	return r, nil
+}
+
+func isBatchSize(artifact string) bool {
+	return strings.HasPrefix(artifact, "batch: ") || strings.HasPrefix(artifact, "single: ")
+}
+
+func (r *Report) findOp(metric, prefix string) string {
+	for _, op := range r.order[metric] {
+		if strings.HasPrefix(op, prefix) {
+			return op
+		}
+	}
+	return ""
+}
+
+func (r *Report) batchSize(profile, artifact string) (int, bool) {
+	z, ok := r.sizes[artifact][profile]
+	return z.Binary, ok
+}
+
+func (r *Report) batchSection(b *strings.Builder) {
+	if len(r.order["batch_server"]) == 0 && len(r.order["batch_e2e"]) == 0 {
+		return
+	}
+	lines := 0
+	for _, p := range r.profiles {
+		if n, ok := r.batchSize(p, "batch: cart lines"); ok {
+			lines = n
+		}
+	}
+	fmt.Fprintf(b, "\n## Batch (SIMD) vs satu per satu: keranjang %d baris\n\n", lines)
+	fmt.Fprintf(b, "Keranjang yang sama (`K8` di `tests/data/functional.json`, juga diuji kebenarannya di U14) dibeli sebagai **satu permintaan batch** (`POST .../transactions/batch`: satu ciphertext kuantitas, InnerSum dengan rotasi) dan **satu per satu** (%d × `POST .../transactions`). ", lines)
+	b.WriteString("Rasio = satu per satu ÷ batch (lebih dari 1 berarti batch lebih hemat). Waktu = median dari 30 pengukuran setelah 5 pemanasan. ")
+	b.WriteString("Setiap pembelian batch yang diukur memakai **akun baru** (aktivasi dan topup tidak diukur), karena slot 1+ saldo tidak di-mask dan akan overflow bila keranjang dibeli berulang kali pada satu akun; saldo hasil dekripsi setiap run diperiksa. ")
+	b.WriteString("Ukuran dihitung dari badan permintaan/respons HTTP yang sebenarnya (JSON dengan ciphertext Base64). ")
+	fmt.Fprintf(b, "Hasilnya bergantung pada ukuran keranjang: waktu batch hampir tidak bertambah dengan jumlah baris, sedangkan cara satu per satu tumbuh linear, sehingga rasionya kira-kira sebanding dengan jumlah baris (di sini %d).\n\n", lines)
+
+	b.WriteString("| Besaran |")
+	for _, p := range r.profiles {
+		fmt.Fprintf(b, " %s batch | %s satu per satu | %s rasio |", p, p, p)
+	}
+	b.WriteString("\n|---|")
+	for range r.profiles {
+		b.WriteString("---|---|---|")
+	}
+	b.WriteString("\n")
+
+	timeRow := func(label, metric, batchOp, singlePrefix string) {
+		fmt.Fprintf(b, "| %s |", label)
+		for _, p := range r.profiles {
+			x, okX := r.stat(p, metric, batchOp)
+			y, okY := r.stat(p, metric, r.findOp(metric, singlePrefix))
+			if okX && okY && x.Median > 0 {
+				fmt.Fprintf(b, " %s | %s | %.2fx |", ms(x.Median), ms(y.Median), y.Median/x.Median)
+			} else {
+				b.WriteString(" - | - | - |")
+			}
+		}
+		b.WriteString("\n")
+	}
+	timeRowOp := func(label, metric, batchOp, singlePrefix, suffix string) {
+		single := ""
+		for _, op := range r.order[metric] {
+			if strings.HasPrefix(op, singlePrefix) && strings.HasSuffix(op, suffix) {
+				single = op
+			}
+		}
+		fmt.Fprintf(b, "| %s |", label)
+		for _, p := range r.profiles {
+			x, okX := r.stat(p, metric, batchOp)
+			y, okY := r.stat(p, metric, single)
+			if okX && okY && x.Median > 0 {
+				fmt.Fprintf(b, " %s | %s | %.2fx |", ms(x.Median), ms(y.Median), y.Median/x.Median)
+			} else {
+				b.WriteString(" - | - | - |")
+			}
+		}
+		b.WriteString("\n")
+	}
+	timeRow("evaluasi server, tanpa jaringan/DB (ms)", "batch_server", "batch.total", "single.total")
+	timeRow("end-to-end per keranjang (ms)", "batch_e2e", "batch", "single (")
+	timeRowOp("enkripsi klien per keranjang (ms)", "batch_e2e", "batch.client_encrypt", "single (", ".client_encrypt")
+	timeRowOp("dekripsi klien per keranjang (ms)", "batch_e2e", "batch.client_decrypt", "single (", ".client_decrypt")
+	sizeRow := func(label string, f func(p, mode string) (float64, bool), format func(float64) string) {
+		fmt.Fprintf(b, "| %s |", label)
+		for _, p := range r.profiles {
+			x, okX := f(p, "batch")
+			y, okY := f(p, "single")
+			if okX && okY && x > 0 {
+				fmt.Fprintf(b, " %s | %s | %.2fx |", format(x), format(y), y/x)
+			} else {
+				b.WriteString(" - | - | - |")
+			}
+		}
+		b.WriteString("\n")
+	}
+	get := func(name string) func(p, mode string) (float64, bool) {
+		return func(p, mode string) (float64, bool) {
+			v, ok := r.batchSize(p, mode+": "+name)
+			return float64(v), ok
+		}
+	}
+	both := func(p, mode string) (float64, bool) {
+		a, okA := r.batchSize(p, mode+": request bytes")
+		c, okC := r.batchSize(p, mode+": response bytes")
+		return float64(a + c), okA && okC
+	}
+	count := func(v float64) string { return fmt.Sprintf("%.0f", v) }
+	kibF := func(v float64) string { return kib(int(v)) }
+	sizeRow("permintaan HTTP per keranjang", get("requests"), count)
+	sizeRow("data dikirim per keranjang (KiB)", get("request bytes"), kibF)
+	sizeRow("data diterima per keranjang (KiB)", get("response bytes"), kibF)
+	sizeRow("total data per keranjang (KiB)", both, kibF)
+	sizeRow("riwayat tersimpan: respons GetTransact (KiB)", get("history bytes"), kibF)
+
+	if r.batchEnv != nil {
+		fmt.Fprintf(b, "\nDiukur pada %s (UTC) di %s, %d core logis, %s, %s.\n", r.batchEnv.Timestamp, r.batchEnv.CPU, r.batchEnv.Cores, r.batchEnv.OSVersion, r.batchEnv.GoVersion)
+	}
+
+	b.WriteString("\n**Biaya sekali per akun.** Batch membutuhkan Galois key, yang dikirim sekali saat Activate. Titik impas = berapa keranjang sampai penghematan data per keranjang menutup biaya itu:\n\n")
+	b.WriteString("| Profil | `galois_keys` di Activate (KiB) | hemat per keranjang (KiB) | impas setelah |\n|---|---|---|---|\n")
+	for _, p := range r.profiles {
+		g, okG := r.batchSize(p, "batch: galois_keys bytes (Activate, once)")
+		x, okX := both(p, "batch")
+		y, okY := both(p, "single")
+		if !okG || !okX || !okY || y <= x {
+			continue
+		}
+		saved := y - x
+		fmt.Fprintf(b, "| %s | %s | %s | %.0f keranjang |\n", p, kib(g), kib(int(saved)), math.Ceil(float64(g)/saved))
+	}
+
+	r.table(b, "batch_server", "Rincian evaluasi server batch (tanpa jaringan dan basis data)", "Langkah yang sama dengan `transact.TransactBatch`, diukur satu per satu; `batch.total` = satu panggilan `TransactBatch`, `single.total` = baris yang sama lewat `Transact` berturut-turut (saldo diteruskan). `inner_sum` = log2(lebar) rotasi + penjumlahan.")
+	r.table(b, "batch_e2e", "Rincian end-to-end batch vs satu per satu", "Klien Go native terhadap biner server nyata melalui HTTP lokal; termasuk enkripsi klien, HTTP, evaluasi + SQLite, dan dekripsi. Baris `single` = seluruh baris keranjang berturut-turut (waktu enkripsi/dekripsi klien dijumlahkan).")
 }
 
 func (r *Report) stat(profile, metric, op string) (Summary, bool) {
@@ -194,6 +332,8 @@ func (r *Report) Markdown(env *Environment, wasmEnv map[string]any) string {
 		}
 	}
 
+	r.batchSection(&b)
+
 	if len(r.profiles) >= 2 {
 		p1, p2 := r.profiles[0], r.profiles[1]
 		b.WriteString("\n## Perbandingan otomatis " + p2 + " terhadap " + p1 + " (rasio median)\n\n| Besaran | Rasio |\n|---|---|\n")
@@ -281,6 +421,7 @@ func WriteReport(resultsDir, benchDir string) error {
 		return err
 	}
 	env, _ := ReadEnv(filepath.Join(resultsDir, "raw", "environment_native.json"))
+	r.batchEnv, _ = ReadEnv(filepath.Join(resultsDir, "raw", "environment_batch.json"))
 	wasmEnv := ReadAny(filepath.Join(resultsDir, "raw", "environment_wasm.json"))
 	if err := os.WriteFile(filepath.Join(resultsDir, "summary.md"), []byte(r.Markdown(env, wasmEnv)), 0o600); err != nil {
 		return err

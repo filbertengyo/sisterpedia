@@ -12,8 +12,8 @@ info:
 
     **Encodings**
     - Every binary field is standard Base64 (RFC 4648, with padding).
-    - `public_key` and `relin_key` are the raw Lattigo serializations, as
-      returned by Go's `ckks.PublicKeyset.Parts`.
+    - `public_key`, `relin_key` and each element of `galois_keys` are the raw
+      Lattigo serializations, as returned by Go's `ckks.PublicKeyset.Parts`.
     - Every `enc_*` field is a ciphertext envelope as produced by Go's
       `codec.CiphertextToB64` (profile name + library serialization).
       Ciphertexts are large: about 513 KiB of Base64 each on profile `p1` and 1.3 MiB on `p2`.
@@ -21,7 +21,7 @@ info:
     **Rules for every request**
     - Bodies are `application/json` and must hold exactly one JSON object.
       Unknown fields are rejected (`400 invalid_json`).
-    - Body size is limited by `MAX_BODY_BYTES` (default 16 MiB) → `413 payload_too_large`.
+    - Body size is limited by `MAX_BODY_BYTES` (default 48 MiB) → `413 payload_too_large`.
     - A rejected request changes nothing. A balance update and its history
       entry are stored atomically.
     - Times are RFC 3339 in UTC.
@@ -87,8 +87,7 @@ paths:
       summary: Get the product and discount catalog
       description: |
         Returns the plaintext (non-sensitive) catalog. Clients need it to show
-        prices and to map `product_id` and discount `code` to the numeric IDs
-        they pack into `enc_metadata`.
+        prices, names and discounts.
       responses:
         "200":
           description: The catalog.
@@ -126,7 +125,7 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [user_id, profile, public_key, relin_key, enc_balance]
+              required: [user_id, profile, public_key, relin_key, galois_keys, enc_balance]
               properties:
                 user_id:
                   $ref: "#/components/schemas/UserID"
@@ -141,7 +140,23 @@ paths:
                 relin_key:
                   type: string
                   contentEncoding: base64
-                  description: Raw relinearization key for `profile`. About 2 MiB of Base64 on `p1` and 6.7 MiB on `p2` (the whole request is about 9.7 MiB on `p2`).
+                  description: Raw relinearization key for `profile`. About 2 MiB of Base64 on `p1` and 6.7 MiB on `p2`.
+                galois_keys:
+                  type: array
+                  description: |
+                    Raw rotation (Galois) keys for `profile`, used by the server to
+                    sum the slots of a ciphertext. Exactly `galois_key_count` keys
+                    of the profile, in order: element i rotates the slots left by
+                    2^i (1, 2, 4, 8). A wrong count or order, or a blob that is not
+                    a rotation key of `profile`, is rejected with
+                    `invalid_payload`, like an invalid `public_key` or
+                    `relin_key`. Each key is about 2 MiB of Base64 on `p1`
+                    and 6.7 MiB on `p2`.
+                  minItems: 4
+                  maxItems: 4
+                  items:
+                    type: string
+                    contentEncoding: base64
                 enc_balance:
                   $ref: "#/components/schemas/EncValue"
                   description: Starting balance, normally `Enc(0)`.
@@ -150,6 +165,11 @@ paths:
               profile: p1
               public_key: "AgAAAAAAAAADAAAAAAAAAAAgAAAAAAAA4g5y64XxHAtE7e0/…"
               relin_key: "AAAAAAAAAAADAAAAAAAAAAEAAAAAAAAAAgAAAAAAAAADAAAA…"
+              galois_keys:
+                - "BQAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAwAAAAAAAAABAAAA…"
+                - "GQAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAwAAAAAAAAABAAAA…"
+                - "cQIAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAwAAAAAAAAABAAAA…"
+                - "4TUAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAwAAAAAAAAABAAAA…"
               enc_balance: "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1By…"
       responses:
         "201":
@@ -202,15 +222,21 @@ paths:
             keys, _ := profile.GenKeys() // keep keys on the client
             client, _ := keys.NewClientCrypto()
 
-            pk, rlk, _ := keys.ExportPublic().Parts()
+            pk, rlk, gks, _ := keys.ExportPublic().Parts()
             zero, _ := client.EncryptScalar(0)
             encBalance, _ := codec.CiphertextToB64(zero)
 
-            body, _ := json.Marshal(map[string]string{
+            galoisKeys := make([]string, len(gks))
+            for i, gk := range gks {
+                galoisKeys[i] = base64.StdEncoding.EncodeToString(gk)
+            }
+
+            body, _ := json.Marshal(map[string]any{
                 "user_id":     "vanessa",
                 "profile":     profile.Name(),
                 "public_key":  base64.StdEncoding.EncodeToString(pk),
                 "relin_key":   base64.StdEncoding.EncodeToString(rlk),
+                "galois_keys": galoisKeys,
                 "enc_balance": encBalance,
             })
 
@@ -350,8 +376,10 @@ paths:
                 enc_metadata:
                   $ref: "#/components/schemas/EncValue"
                   description: |
-                    Encrypted vector `[product_num, quantity, discount_num]` in slots 0..2,
-                    using the catalog's `numeric_id` values. Stored as-is for the history.
+                    Encrypted transaction log (Go: `contract.EncryptTransactionLog`) holding
+                    every item of the order as product ID, quantity and discount code.
+                    The server never reads it; it is stored as-is for the history.
+                    This endpoint takes one product, so the log holds one item.
             example:
               product_id: P001
               discount_code: COMBO
@@ -410,9 +438,11 @@ paths:
         - lang: go
           label: Go (building the body)
           source: |
-            // 2 × P001 (numeric_id 1) with COMBO (numeric_id 3).
+            // 2 × P001 with COMBO.
             quantity, _ := client.EncryptScalar(2)
-            metadata, _ := client.EncryptVector([]float64{1, 2, 3})
+            metadata, _ := contract.EncryptTransactionLog(client, contract.TransactionLog{
+                Items: []contract.TransactionItem{{ProductNumber: "P001", Quantity: 2, DiscountNumber: "COMBO"}},
+            })
             encQuantity, _ := codec.CiphertextToB64(quantity)
             encMetadata, _ := codec.CiphertextToB64(metadata)
 
@@ -481,8 +511,162 @@ paths:
           label: Go (reading an entry)
           source: |
             ct, _ := codec.CiphertextFromB64(entry.EncMetadata)
-            meta, _ := client.DecryptVector(ct, 3)
-            product, qty, discount := math.Round(meta[0]), math.Round(meta[1]), math.Round(meta[2])
+            log, _ := contract.DecryptTransactionLog(client, ct)
+            for _, item := range log.Items {
+                fmt.Println(item.ProductNumber, item.Quantity, item.DiscountNumber, log.IsNoisy)
+            }
+
+  /accounts/{user_id}/transactions/batch:
+    post:
+      tags: [Transactions]
+      operationId: transactBatch
+      summary: Make a purchase of several items (cart)
+      description: |
+        Buys several products in one purchase. All quantities travel in **one**
+        ciphertext, one slot per item, and the server computes every line at
+        once (CKKS SIMD batching):
+
+        `total_i = price_i × quantity_i × (1 − percent_i) − fixed_i` in slot i,
+        then the slots are summed into slot 0 with Galois rotations and
+        `balance' = balance − total`.
+
+        Prices and discounts come from the catalog and are encrypted by the
+        server as vectors, one slot per item. The bill takes two ciphertext
+        multiplications, like `transact`, plus log2(N) rotations, where N is
+        the smallest power of two ≥ the number of items. **The balance is not
+        checked**. The purchase is one entry in the history, with
+        `enc_metadata` stored unchanged.
+
+        **Slot 0 is the only meaningful slot** of `enc_total` and
+        `enc_balance`. The other slots hold partial sums and are not cleared:
+        they keep growing with the account's total spending and can
+        eventually overflow on `p1` without an error. This is an accepted
+        limitation.
+      parameters:
+        - $ref: "#/components/parameters/UserID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [items, enc_quantities, enc_metadata]
+              properties:
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 16
+                  description: |
+                    The cart, in slot order: item i uses slot i of
+                    `enc_quantities`. At most 2^`galois_key_count` items (16 for
+                    `p1` and `p2`), and each `product_id` at most once (merge
+                    quantities on the client). Otherwise `invalid_cart`.
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [product_id]
+                    properties:
+                      product_id:
+                        type: string
+                        description: Catalog product ID (plaintext, the server needs the price).
+                        examples: [P001]
+                      discount_code:
+                        type: [string, "null"]
+                        description: Catalog discount code for this item. `null`, `""` or omitted means `NONE`.
+                        examples: [COMBO]
+                enc_quantities:
+                  $ref: "#/components/schemas/EncValue"
+                  description: |
+                    Quantities of the items, encrypted as one vector (slot i =
+                    quantity of item i). Must be a fresh ciphertext (top level).
+                    Slots past the last item are ignored: their price is 0.
+                enc_metadata:
+                  $ref: "#/components/schemas/EncValue"
+                  description: |
+                    Encrypted transaction log (Go: `contract.EncryptTransactionLog`)
+                    holding every item of the cart. The server never reads it;
+                    it is stored as-is for the history.
+            example:
+              items:
+                - product_id: P001
+                  discount_code: COMBO
+                - product_id: P004
+              enc_quantities: "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1By…"
+              enc_metadata: "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1By…"
+      responses:
+        "201":
+          description: Purchase recorded as one history entry.
+          headers:
+            Server-Timing:
+              $ref: "#/components/headers/ServerTiming"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [transaction_id, enc_total, enc_balance]
+                properties:
+                  transaction_id:
+                    type: string
+                    description: ULID of the new history entry.
+                  enc_total:
+                    $ref: "#/components/schemas/EncValue"
+                    description: The cart total in slot 0 (other slots hold partial sums).
+                  enc_balance:
+                    $ref: "#/components/schemas/EncValue"
+                    description: The balance after the purchase, in slot 0.
+              example:
+                transaction_id: 01JD8Z4Q3V7T1M2K9X5R6B0C4N
+                enc_total: "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1By…"
+                enc_balance: "PX8DAQEUc2VyaWFsaXplZENpcGhlcnRleHQB/4AAAQIBB1By…"
+        "400":
+          $ref: "#/components/responses/TransactBatchBadRequest"
+        "404":
+          description: Account, product or discount not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                account_not_found:
+                  value: { error: account_not_found, detail: account "vanessa" is not activated }
+                product_not_found:
+                  value: { error: product_not_found, detail: "items[1]: product \"P099\" is not in the catalog" }
+                discount_not_found:
+                  value: { error: discount_not_found, detail: "items[0]: discount \"HALF\" is not in the catalog" }
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "500":
+          $ref: "#/components/responses/Internal"
+      x-codeSamples:
+        - lang: sh
+          source: |
+            curl -X POST http://localhost:8000/accounts/vanessa/transactions/batch \
+              -H 'Content-Type: application/json' \
+              --data @cart.json
+        - lang: go
+          label: Go (building the body)
+          source: |
+            // 2 × P001 with COMBO and 1 × P004 without discount.
+            quantities, _ := client.EncryptVector([]float64{2, 1})
+            metadata, _ := contract.EncryptTransactionLog(client, contract.TransactionLog{
+                Items: []contract.TransactionItem{
+                    {ProductNumber: "P001", Quantity: 2, DiscountNumber: "COMBO"},
+                    {ProductNumber: "P004", Quantity: 1, DiscountNumber: "NONE"},
+                },
+            })
+            encQuantities, _ := codec.CiphertextToB64(quantities)
+            encMetadata, _ := codec.CiphertextToB64(metadata)
+
+            body, _ := json.Marshal(map[string]any{
+                "items": []map[string]any{
+                    {"product_id": "P001", "discount_code": "COMBO"},
+                    {"product_id": "P004"},
+                },
+                "enc_quantities": encQuantities,
+                "enc_metadata":   encMetadata,
+            })
+            // Slot 0 of enc_total decrypts to 22000 + 9000 = 31000.
 
 components:
   parameters:
@@ -593,6 +777,7 @@ components:
           description: Machine-readable error code (see the table below).
           enum:
             - invalid_json
+            - invalid_cart
             - invalid_payload
             - context_mismatch
             - secret_key_rejected
@@ -612,6 +797,7 @@ components:
         | Status | `error` | When |
         |---|---|---|
         | 400 | `invalid_json` | Wrong Content-Type, malformed JSON, wrong type, unknown or missing field, invalid `user_id` |
+        | 400 | `invalid_cart` | `transactBatch` only: no items, more items than the profile allows, or a product listed twice |
         | 400 | `invalid_payload` | Empty or invalid Base64, or bytes that are not a valid key/ciphertext |
         | 400 | `context_mismatch` | Profile not allowed, or a ciphertext of another profile / non-default scale / not fresh |
         | 400 | `secret_key_rejected` | A field contains a secret key |
@@ -651,7 +837,7 @@ components:
             $ref: "#/components/schemas/Error"
           example:
             error: payload_too_large
-            detail: body exceeds 16777216 bytes
+            detail: body exceeds 50331648 bytes
     Internal:
       description: Unexpected server failure. Details are only logged.
       content:
@@ -669,7 +855,7 @@ components:
             $ref: "#/components/schemas/Error"
           examples:
             invalid_json:
-              value: { error: invalid_json, detail: missing field "relin_key" }
+              value: { error: invalid_json, detail: missing field "galois_keys" }
             invalid_payload:
               value: { error: invalid_payload, detail: "public_key: invalid base64" }
             context_mismatch:
@@ -708,5 +894,26 @@ components:
               value: { error: context_mismatch, detail: enc_quantity must be a fresh ciphertext at level 2 (got 1) }
             secret_key_rejected:
               value: { error: secret_key_rejected, detail: enc_quantity contains secret key material; the secret key must never leave the client }
+            evaluation_failed:
+              value: { error: evaluation_failed, detail: ciphertext is exhausted }
+    TransactBatchBadRequest:
+      description: Malformed request, invalid cart or unusable ciphertext.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            invalid_json:
+              value: { error: invalid_json, detail: missing field "enc_quantities" }
+            invalid_cart:
+              value: { error: invalid_cart, detail: "items: 17 items, profile \"p1\" allows at most 16" }
+            invalid_cart_duplicate:
+              value: { error: invalid_cart, detail: "items[2]: product \"P001\" is already in the cart" }
+            invalid_payload:
+              value: { error: invalid_payload, detail: "enc_metadata: invalid base64" }
+            context_mismatch:
+              value: { error: context_mismatch, detail: enc_quantities must be a fresh ciphertext at level 2 (got 1) }
+            secret_key_rejected:
+              value: { error: secret_key_rejected, detail: enc_quantities contains secret key material; the secret key must never leave the client }
             evaluation_failed:
               value: { error: evaluation_failed, detail: ciphertext is exhausted }

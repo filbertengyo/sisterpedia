@@ -2,7 +2,21 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import JSZip from "jszip";
-import { activate, assertOnlyCiphertext, capture, checkBalance, loadHistory, nav, ready, shot, switchUser, topup, transact } from "./helpers";
+import {
+  activate,
+  addToCart,
+  assertOnlyCiphertext,
+  capture,
+  checkBalance,
+  loadHistory,
+  nav,
+  ready,
+  setCartDiscount,
+  shot,
+  switchUser,
+  topup,
+  transact,
+} from "./helpers";
 
 // Scenario 1: the five services end to end (activate -> balance -> topup ->
 // transact -> history) with the spec's reference example 12500 x 2, COMBO
@@ -141,7 +155,16 @@ test("key export, browser restart and import", async ({ page, context, browser }
   const zipPath = testInfo.outputPath("dave-keys.zip");
   await download.saveAs(zipPath);
   const zip = await JSZip.loadAsync(fs.readFileSync(zipPath));
-  expect(Object.keys(zip.files).sort()).toEqual(["metadata.json", "public.key", "relin.key", "secret.key"]);
+  expect(Object.keys(zip.files).sort()).toEqual([
+    "galois-0.key",
+    "galois-1.key",
+    "galois-2.key",
+    "galois-3.key",
+    "metadata.json",
+    "public.key",
+    "relin.key",
+    "secret.key",
+  ]);
   const skB64 = (await zip.file("secret.key")!.async("nodebuffer")).toString("base64");
   for (const r of reqs) expect(r.body?.includes(skB64.slice(0, 256)) ?? false).toBe(false);
   assertOnlyCiphertext(reqs);
@@ -218,10 +241,11 @@ test("shopper screens and phone layout", async ({ page }) => {
   await page.getByRole("button", { name: "Tambah" }).click();
   await expect(page.getByTestId("transact-qty")).toHaveValue("2");
   await expect(page.getByTestId("product-detail")).toContainText("Rp 35.000,00");
-  await shot(page, "16-product-detail.png", [page.getByTestId("crumb-catalog"), page.getByTestId("product-checkout")]);
-
-  // checkout without an account points to account creation
-  await page.getByTestId("product-checkout").click();
+  // without an account there is no cart: the product page points to account creation
+  await expect(page.getByTestId("add-to-cart")).toHaveCount(0);
+  await expect(page.getByTestId("cart-need-account")).toContainText("perlu akun");
+  await shot(page, "16-product-detail.png", [page.getByTestId("crumb-catalog"), page.getByTestId("cart-need-account")]);
+  await nav(page, "cart");
   await expect(page.getByTestId("panel-transact")).toContainText("perlu akun");
   await shot(page, "17-checkout-no-account.png", page.getByTestId("panel-transact"));
 
@@ -242,12 +266,13 @@ test("shopper screens and phone layout", async ({ page }) => {
   await expect(page.getByTestId("balance-value")).toHaveText("Rp 100.000,00");
   await shot(page, "19-wallet.png", [page.getByTestId("panel-topup"), page.getByTestId("panel-balance")]);
 
-  // catalog -> product -> checkout with a discount code -> receipt
-  await nav(page, "transact");
-  await page.getByTestId("product-P003").click();
-  await page.getByTestId("transact-qty").fill("2");
-  await page.getByTestId("product-checkout").click();
-  await page.getByTestId("transact-discount").selectOption("COMBO");
+  // empty cart, then catalog -> product -> cart with a discount code -> receipt
+  await nav(page, "cart");
+  await expect(page.getByTestId("panel-transact")).toContainText("Keranjang masih kosong");
+  await addToCart(page, "P003", "2");
+  await expect(page.getByTestId("cart-count")).toHaveText("1");
+  await page.getByTestId("go-cart").click();
+  await setCartDiscount(page, "P003", "COMBO");
   await expect(page.getByTestId("panel-transact")).toContainText("Rp 31.000,00"); // local estimate
   await shot(page, "20-checkout.png", page.getByTestId("panel-transact"));
   await page.getByTestId("transact-submit").click();
@@ -266,7 +291,75 @@ test("shopper screens and phone layout", async ({ page }) => {
   await nav(page, "transact");
   await shot(page, "23-phone-catalog.png");
   await page.getByTestId("product-P001").click();
-  await shot(page, "24-phone-product.png", page.getByTestId("product-checkout"));
-  await page.getByTestId("product-checkout").click();
+  await shot(page, "24-phone-product.png", page.getByTestId("add-to-cart"));
+  await page.getByTestId("add-to-cart").click();
+  await addToCart(page, "P004", "1");
+  await nav(page, "cart");
+  await expect(page.getByTestId("cart-line-P004")).toBeVisible();
   await shot(page, "25-phone-checkout.png", page.getByTestId("panel-transact"));
+});
+
+// Scenario 5: the cart. One line per product (adding again adds to it), a
+// discount per line, editing and removing lines; checkout of a cart of several
+// products uses /transactions/batch and one of a single product /transactions.
+// The cart is kept with the user's keys (survives a reload, one per user).
+test("cart checkout picks the endpoint", async ({ page, context }) => {
+  const reqs = capture(context);
+  await ready(page);
+  await activate(page, "gina", "p1");
+  await topup(page, "200000");
+
+  await addToCart(page, "P001", "2");
+  await addToCart(page, "P004", "1");
+  await addToCart(page, "P002", "1");
+  await addToCart(page, "P001", "1"); // same product: 3 in one line
+  await expect(page.getByTestId("cart-count")).toHaveText("3");
+
+  // kept with the keys: still there after a reload, and only for this user
+  await page.reload();
+  await expect(page.getByTestId("wasm-status")).toContainText("siap");
+  await expect(page.getByTestId("cart-count")).toHaveText("3");
+  await activate(page, "hana", "p1");
+  await expect(page.getByTestId("cart-count")).toHaveText("0");
+  await switchUser(page, "gina");
+  await expect(page.getByTestId("cart-count")).toHaveText("3");
+
+  await nav(page, "cart");
+  await expect(page.getByTestId("cart-qty-P001")).toHaveValue("3");
+  await expect(page.getByTestId("cart-capacity")).toHaveText("3 dari 16 produk");
+  await setCartDiscount(page, "P001", "COMBO");
+  await page.getByRole("button", { name: /^Tambah .*/ }).nth(1).click(); // P004: 1 -> 2
+  await expect(page.getByTestId("cart-qty-P004")).toHaveValue("2");
+  await page.getByTestId("cart-remove-P002").click();
+  await expect(page.getByTestId("cart-line-P002")).toHaveCount(0);
+  // P001 3 x 12500 with COMBO (10% + 500) = 33250, P004 2 x 9000 = 18000
+  await expect(page.getByTestId("cart-estimate")).toHaveText("Rp 51.250,00");
+  await shot(page, "26-cart.png");
+
+  await page.getByTestId("transact-submit").click();
+  await expect(page.getByTestId("transact-endpoint")).toContainText("/transactions/batch");
+  await expect(page.getByTestId("transact-total-value")).toHaveText("Rp 51.250,00");
+  await expect(page.getByTestId("transact-balance-value")).toHaveText("Rp 148.750,00");
+  await expect(page.getByTestId("receipt-lines")).toContainText("P001");
+  await expect(page.getByTestId("receipt-lines")).toContainText("P004");
+  await expect(page.getByTestId("cart-count")).toHaveText("0");
+  await shot(page, "27-cart-receipt.png", page.getByTestId("panel-transact"));
+
+  const batch = reqs.filter((r) => r.method === "POST" && r.url.endsWith("/accounts/gina/transactions/batch"));
+  expect(batch).toHaveLength(1);
+  expect(JSON.parse(batch[0].body!).items).toEqual([{ product_id: "P001", discount_code: "COMBO" }, { product_id: "P004", discount_code: null }]);
+
+  // a cart of one product goes through the single endpoint
+  await transact(page, "P002", "1", "DISC10");
+  await expect(page.getByTestId("transact-endpoint")).toContainText("/transactions:");
+  await expect(page.getByTestId("transact-total-value")).toHaveText("Rp 13.500,00");
+  await expect(page.getByTestId("transact-balance-value")).toHaveText("Rp 135.250,00");
+  expect(reqs.filter((r) => r.method === "POST" && r.url.endsWith("/accounts/gina/transactions"))).toHaveLength(1);
+
+  await loadHistory(page);
+  const rows = page.getByTestId("history-row");
+  await expect(rows).toHaveCount(2);
+  await expect(page.getByTestId("history-line")).toHaveCount(3);
+
+  assertOnlyCiphertext(reqs);
 });

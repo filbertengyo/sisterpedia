@@ -47,6 +47,7 @@ func New(svc *service.Service, opts Options) http.Handler {
 	r.Get("/accounts/{user_id}/balance", a.balance)
 	r.Post("/accounts/{user_id}/topup", a.topup)
 	r.Post("/accounts/{user_id}/transactions", a.transact)
+	r.Post("/accounts/{user_id}/transactions/batch", a.transactBatch)
 	r.Get("/accounts/{user_id}/transactions", a.history)
 
 	r.NotFound(func(w http.ResponseWriter, _ *http.Request) {
@@ -78,6 +79,7 @@ func writeError(w http.ResponseWriter, status int, code, detail string) {
 var statusOf = map[string]int{
 	service.CodeInvalidJSON:        http.StatusBadRequest,
 	service.CodeInvalidPayload:     http.StatusBadRequest,
+	service.CodeInvalidCart:        http.StatusBadRequest,
 	service.CodeContextMismatch:    http.StatusBadRequest,
 	service.CodePrivateKeyRejected: http.StatusBadRequest,
 	service.CodeEvaluationFailed:   http.StatusBadRequest,
@@ -192,11 +194,12 @@ func (a *api) catalog(w http.ResponseWriter, _ *http.Request) {
 }
 
 type activateReq struct {
-	UserID     *string `json:"user_id"`
-	Profile    *string `json:"profile"`
-	PublicKey  *string `json:"public_key"`
-	RelinKey   *string `json:"relin_key"`
-	EncBalance *string `json:"enc_balance"`
+	UserID     *string   `json:"user_id"`
+	Profile    *string   `json:"profile"`
+	PublicKey  *string   `json:"public_key"`
+	RelinKey   *string   `json:"relin_key"`
+	GaloisKeys *[]string `json:"galois_keys"`
+	EncBalance *string   `json:"enc_balance"`
 }
 
 func (a *api) activate(w http.ResponseWriter, r *http.Request) {
@@ -212,13 +215,18 @@ func (a *api) activate(w http.ResponseWriter, r *http.Request) {
 		a.badRequest(w, err)
 		return
 	}
+	if req.GaloisKeys == nil {
+		writeError(w, http.StatusBadRequest, service.CodeInvalidJSON, `missing field "galois_keys"`)
+		return
+	}
 	if !service.ValidUserID(*req.UserID) {
 		writeError(w, http.StatusBadRequest, service.CodeInvalidJSON, "user_id must match ^[a-z0-9_-]{3,32}$")
 		return
 	}
 	setUser(r, *req.UserID)
 	bal, err := a.svc.Activate(r.Context(), service.ActivateInput{
-		UserID: *req.UserID, Profile: *req.Profile, PublicKey: *req.PublicKey, RelinKey: *req.RelinKey, EncBalance: *req.EncBalance,
+		UserID: *req.UserID, Profile: *req.Profile, PublicKey: *req.PublicKey, RelinKey: *req.RelinKey,
+		GaloisKeys: *req.GaloisKeys, EncBalance: *req.EncBalance,
 	})
 	if err != nil {
 		a.fail(w, err)
@@ -302,10 +310,68 @@ func (a *api) transact(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, err)
 		return
 	}
+	writeTransaction(w, out)
+}
+
+// writeTransaction writes the 201 response shared by transact and
+// transactBatch.
+func writeTransaction(w http.ResponseWriter, out service.TransactOutput) {
 	w.Header().Set("Server-Timing", fmt.Sprintf("eval;dur=%.3f", float64(out.EvalTime)/float64(time.Millisecond)))
 	writeJSON(w, http.StatusCreated, map[string]string{
 		"transaction_id": out.TransactionID, "enc_total": out.EncTotal, "enc_balance": out.EncBalance,
 	})
+}
+
+type batchItemReq struct {
+	ProductID    *string `json:"product_id"`
+	DiscountCode *string `json:"discount_code"`
+}
+
+type transactBatchReq struct {
+	Items         *[]batchItemReq `json:"items"`
+	EncQuantities *string         `json:"enc_quantities"`
+	EncMetadata   *string         `json:"enc_metadata"`
+}
+
+func (a *api) transactBatch(w http.ResponseWriter, r *http.Request) {
+	id, ok := userIDParam(w, r)
+	if !ok {
+		return
+	}
+	var req transactBatchReq
+	if err := a.decode(w, r, &req); err != nil {
+		a.badRequest(w, err)
+		return
+	}
+	if req.Items == nil {
+		writeError(w, http.StatusBadRequest, service.CodeInvalidJSON, `missing field "items"`)
+		return
+	}
+	if err := required(map[string]*string{
+		"enc_quantities": req.EncQuantities, "enc_metadata": req.EncMetadata,
+	}, "enc_quantities", "enc_metadata"); err != nil {
+		a.badRequest(w, err)
+		return
+	}
+	items := make([]service.BatchItem, len(*req.Items))
+	for i, it := range *req.Items {
+		if it.ProductID == nil {
+			writeError(w, http.StatusBadRequest, service.CodeInvalidJSON, fmt.Sprintf("missing field \"items[%d].product_id\"", i))
+			return
+		}
+		items[i].ProductID = *it.ProductID
+		if it.DiscountCode != nil {
+			items[i].DiscountCode = *it.DiscountCode
+		}
+	}
+	out, err := a.svc.TransactBatch(r.Context(), service.TransactBatchInput{
+		UserID: id, Items: items, EncQuantities: *req.EncQuantities, EncMetadata: *req.EncMetadata,
+	})
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	writeTransaction(w, out)
 }
 
 type historyItem struct {

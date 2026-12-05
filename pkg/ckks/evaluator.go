@@ -3,6 +3,7 @@ package ckks
 import (
 	"fmt"
 
+	"github.com/filbertengyo/sisterpedia/pkg/util"
 	"github.com/tuneinsight/lattigo/v6/core/rlwe"
 	"github.com/tuneinsight/lattigo/v6/schemes/ckks"
 )
@@ -15,7 +16,8 @@ import (
 // a plain vector applied slot by slot, and the Single variants a ciphertext and
 // a plain constant applied to slot 0 only (the same as a Partial call with a
 // one-element vector). Multiplications rescale their result,
-// which costs one level; at level 0 they fail with ErrExhausted.
+// which costs one level; at level 0 they fail with ErrExhausted. Rotate and
+// InnerSum move values between slots with the rotation keys and cost no level.
 //
 // Create one with ServerCrypto.NewEvaluator.
 type Evaluator struct {
@@ -23,10 +25,11 @@ type Evaluator struct {
 	evaluator ckks.Evaluator
 }
 
-// NewEvaluator returns an Evaluator that uses sc's relinearization key.
+// NewEvaluator returns an Evaluator that uses sc's relinearization key and
+// rotation keys.
 func (sc ServerCrypto) NewEvaluator() Evaluator {
 	params := sc.PublicKeyset().Profile().params
-	evks := rlwe.NewMemEvaluationKeySet(&sc.pks.rlk.value)
+	evks := rlwe.NewMemEvaluationKeySet(&sc.pks.rlk.value, galoisKeyValues(sc.pks.gks)...)
 	evaluator := ckks.NewEvaluator(params, evks)
 
 	return Evaluator{
@@ -198,6 +201,65 @@ func (e Evaluator) MulSingle(a Ciphertext, b float64) (Ciphertext, error) {
 	}
 
 	return e.encode(*ciphertext), nil
+}
+
+// Rotate returns ciphertext a with its slots rotated left by k positions: slot i of the
+// result holds slot (i + k) mod Slots() of a. k must be in
+// [0, 2^Profile.GaloisKeyCount). Any other k returns
+// ErrInvalidArgument. The level and scale are unchanged.
+func (e Evaluator) Rotate(a Ciphertext, k int) (Ciphertext, error) {
+	err := e.ServerCrypto().Verify(a)
+	if err != nil {
+		return Ciphertext{}, err
+	}
+
+	if k < 0 || k >= 1<<e.sc.pks.profile.galoisKeyCount {
+		return Ciphertext{}, util.NewEmbeddedError("rotation is out of range of the rotation keys", ErrInvalidArgument)
+	}
+
+	result := *a.value.CopyNew()
+	for bit := 0; k>>bit != 0; bit++ {
+		if k&(1<<bit) == 0 {
+			continue
+		}
+
+		err = e.evaluator.Rotate(&result, 1<<bit, &result)
+		if err != nil {
+			return Ciphertext{}, fmt.Errorf("%w: %w", ErrEvaluation, err)
+		}
+	}
+
+	return e.encode(result), nil
+}
+
+// InnerSum returns a ciphertext whose slot 0 holds the sum of slots 0 to n-1
+// of a. n must be a power of two no larger than 2^Profile.GaloisKeyCount
+// (otherwise ErrInvalidArgument); it takes log2(n) rotations and additions.
+func (e Evaluator) InnerSum(a Ciphertext, n int) (Ciphertext, error) {
+	err := e.ServerCrypto().Verify(a)
+	if err != nil {
+		return Ciphertext{}, err
+	}
+
+	if n < 1 || n > 1<<e.sc.pks.profile.galoisKeyCount || n&(n-1) != 0 {
+		return Ciphertext{}, util.NewEmbeddedError("n must be a power of two covered by the rotation keys", ErrInvalidArgument)
+	}
+
+	result := *a.value.CopyNew()
+	rotated := ckks.NewCiphertext(e.sc.pks.profile.params, result.Degree(), result.Level())
+	for step := 1; step < n; step <<= 1 {
+		err = e.evaluator.Rotate(&result, step, rotated)
+		if err != nil {
+			return Ciphertext{}, fmt.Errorf("%w: %w", ErrEvaluation, err)
+		}
+
+		err = e.evaluator.Add(&result, rotated, &result)
+		if err != nil {
+			return Ciphertext{}, fmt.Errorf("%w: %w", ErrEvaluation, err)
+		}
+	}
+
+	return e.encode(result), nil
 }
 
 func (e Evaluator) fullTransform(a Ciphertext, b Ciphertext) (rlwe.Ciphertext, rlwe.Ciphertext, error) {

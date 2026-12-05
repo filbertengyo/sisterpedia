@@ -6,9 +6,9 @@
 
 Final project for IF4020 Cryptography (2026/2027): a simple online shop where balances, top-ups, quantities and bills stay **encrypted** end to end. The server computes the bill and updates the balance directly on ciphertexts using the CKKS homomorphic encryption scheme; decryption only ever happens in the user's browser.
 
-Five services: **Activate**, **CheckBalance**, **Topup**, **Transact**, **GetTransact**.
+Five services: **Activate**, **CheckBalance**, **Topup**, **Transact**, **GetTransact**. Transact also takes a whole cart (up to 16 products) in one request, billed with CKKS SIMD slots and rotations ([`docs/EVAL_FLOW.md`](docs/EVAL_FLOW.md)); in the GUI every purchase goes through the cart.
 
-> Status: all five services work end to end (browser crypto, server, GUI). Unit, end-to-end (U01-U12 + transaction chains, both profiles) and GUI tests pass; remaining work is tracked in the GitHub issues (epic #16).
+> Status: all five services work end to end (browser crypto, server, GUI). Unit, end-to-end (U01-U14 + transaction chains, both profiles) and GUI tests pass; remaining work is tracked in the GitHub issues (epic #16).
 
 ## Architecture
 
@@ -47,8 +47,10 @@ Local development (Linux/WSL for Go):
 make test     # go test (with -race when gcc is available)
 make lint     # golangci-lint
 make wasm     # build web/public/crypto.wasm (GOOS=js GOARCH=wasm)
-make test-e2e   # U01-U12 + transaction chains against the real server (writes tests/results)
+make test-e2e   # U01-U14 + transaction chains against the real server (writes tests/results)
 make test-web   # vitest, including the real WASM bridge
+make bench      # benchmarks of Table 2.7 and batch vs single purchase (writes bench/results)
+go run ./cmd/bench -batch-only   # only the batch (SIMD) vs single comparison, other results kept
 make run-server
 make web-dev  # builds the wasm bundle, then next dev
 make apidocs-dev  # API reference site on http://localhost:4321
@@ -81,7 +83,7 @@ make apidocs-dev  # API reference site on http://localhost:4321
 |---|---|---|
 | [REST API](https://filbertengyo.github.io/sisterpedia/api/) | every endpoint: fields, request and response examples, error codes | [`docs/openapi.yaml`](docs/openapi.yaml) |
 | [Go packages](https://filbertengyo.github.io/sisterpedia/go-packages/) | `ckks`, `codec`, `contract`, `monoclock`, `util`; every exported function with a runnable example | doc comments and `Example` tests in `pkg/` |
-| [Quickstart](https://filbertengyo.github.io/sisterpedia/guides/quickstart/) | one Go program: activate, top up, buy, read the history | `apidocs/src/content/docs/` |
+| [Quickstart](https://filbertengyo.github.io/sisterpedia/guides/quickstart/) | one Go program: activate, top up, buy one product and a cart, read the history | `apidocs/src/content/docs/` |
 
 Tools used:
 - [OpenAPI 3](https://spec.openapis.org/oas/latest.html) - `docs/openapi.yaml` is the hand-written description of the REST API

@@ -15,7 +15,7 @@ import { getHistory } from "../transactions";
 import { apply, newLedger, toReport, type AuditReport } from "./engine";
 import { deleteLedger, getLedger, putLedger } from "./store";
 
-export type { AuditCheck, AuditReport, Ledger, LedgerTransaction } from "./engine";
+export type { AuditCheck, AuditReport, Ledger, LedgerLine, LedgerTransaction } from "./engine";
 
 // Ledger updates of one user run one after the other, in the order they were queued.
 const queues = new Map<string, Promise<unknown>>();

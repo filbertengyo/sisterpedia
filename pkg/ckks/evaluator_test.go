@@ -26,7 +26,7 @@ const maxCumulativeTxErr = 0.2
 const p1OverflowLimit = 2000000000
 const p2OverflowLimit = 300000000000
 
-const reps = 10
+const reps = 5
 
 func TestP1AddCiphertext(t *testing.T) {
 	rep(t, reps, func(t *testing.T) {

@@ -25,6 +25,7 @@ import (
 const (
 	CodeInvalidJSON        = "invalid_json"
 	CodeInvalidPayload     = "invalid_payload"
+	CodeInvalidCart        = "invalid_cart"
 	CodeContextMismatch    = "context_mismatch"
 	CodePrivateKeyRejected = "secret_key_rejected"
 	CodeEvaluationFailed   = "evaluation_failed"
@@ -181,6 +182,8 @@ func (s *Service) marshal(ct ckks.Ciphertext) ([]byte, error) {
 // ActivateInput is the Activate request (Base64 fields).
 type ActivateInput struct {
 	UserID, Profile, PublicKey, RelinKey, EncBalance string
+	// GaloisKeys holds the profile's rotation keys in order (2^0, 2^1, ...).
+	GaloisKeys []string
 }
 
 // Activate registers an account with its public artifacts and Enc(0).
@@ -212,11 +215,23 @@ func (s *Service) Activate(ctx context.Context, in ActivateInput) (string, error
 		return "", err
 	}
 
+	if len(in.GaloisKeys) != profile.GaloisKeyCount() {
+		return "", fail(CodeInvalidPayload, "galois_keys: profile %q needs %d keys, got %d", profile.Name(), profile.GaloisKeyCount(), len(in.GaloisKeys))
+	}
+
+	gkBins := make([][]byte, len(in.GaloisKeys))
+	for i, gk := range in.GaloisKeys {
+		gkBins[i], err = s.decodeBlob(fmt.Sprintf("galois_keys[%d]", i), gk)
+		if err != nil {
+			return "", err
+		}
+	}
+
 	// The shape check inside NewPublicKeyset also rejects a secret key sent
-	// in either field.
-	_, err = profile.NewPublicKeyset(pkBin, rlkBin)
+	// in any key field.
+	_, err = profile.NewPublicKeyset(pkBin, rlkBin, gkBins)
 	if err != nil {
-		return "", mapLoadErr("public_key/relin_key", err)
+		return "", mapLoadErr("public_key/relin_key/galois_keys", err)
 	}
 
 	ct, err := s.loadCiphertext(profile, "enc_balance", in.EncBalance, false)
@@ -231,7 +246,7 @@ func (s *Service) Activate(ctx context.Context, in ActivateInput) (string, error
 
 	err = s.store.CreateAccount(ctx, store.Account{
 		UserID: in.UserID, Profile: profile.Name(),
-		PublicKey: pkBin, RelinKey: rlkBin, EncBalance: balBin, CreatedAt: s.now(),
+		PublicKey: pkBin, RelinKey: rlkBin, GaloisKeys: gkBins, EncBalance: balBin, CreatedAt: s.now(),
 	})
 	if errors.Is(err, store.ErrExists) {
 		return "", fail(CodeAccountExists, "account %q is already activated", in.UserID)
@@ -276,7 +291,7 @@ func (s *Service) account(ctx context.Context, userID string) (*account, error) 
 		return &account{profile: profile, eval: e, rec: rec}, nil
 	}
 
-	pks, err := profile.NewPublicKeyset(rec.PublicKey, rec.RelinKey)
+	pks, err := profile.NewPublicKeyset(rec.PublicKey, rec.RelinKey, rec.GaloisKeys)
 	if err != nil {
 		return nil, fail(CodeInternal, "stored public artifacts: %v", err)
 	}
@@ -373,8 +388,8 @@ type TransactOutput struct {
 	EvalTime      time.Duration
 }
 
-// Transact computes the bill homomorphically, debits the balance and appends
-// the history entry atomically.
+// Transact computes the bill of one product homomorphically, debits the
+// balance and appends the history entry atomically.
 func (s *Service) Transact(ctx context.Context, in TransactInput) (TransactOutput, error) {
 	unlock := s.lock(in.UserID)
 	defer unlock()
@@ -399,7 +414,85 @@ func (s *Service) Transact(ctx context.Context, in TransactInput) (TransactOutpu
 		return TransactOutput{}, err
 	}
 
-	cm, err := s.loadCiphertext(a.profile, "enc_metadata", in.EncMetadata, false)
+	terms := transact.Terms(product, discount)
+
+	return s.charge(ctx, a, in.UserID, in.EncMetadata, func(bal ckks.Ciphertext) (transact.Result, error) {
+		return transact.Transact(a.eval.sc, a.eval.ev, bal, cq, terms)
+	})
+}
+
+// BatchItem is one line of a TransactBatch cart (plaintext, like the single
+// product of Transact). An empty discount code means NONE.
+type BatchItem struct {
+	ProductID, DiscountCode string
+}
+
+// TransactBatchInput is the TransactBatch request: the cart in slot order,
+// the quantities as one vector ciphertext and the encrypted transaction log.
+type TransactBatchInput struct {
+	UserID        string
+	Items         []BatchItem
+	EncQuantities string
+	EncMetadata   string
+}
+
+// TransactBatch bills a cart of several products in one homomorphic pass
+// (slot i of EncQuantities is the quantity of Items[i]), debits the total
+// from the balance and appends one history entry atomically.
+func (s *Service) TransactBatch(ctx context.Context, in TransactBatchInput) (TransactOutput, error) {
+	unlock := s.lock(in.UserID)
+	defer unlock()
+
+	a, err := s.account(ctx, in.UserID)
+	if err != nil {
+		return TransactOutput{}, err
+	}
+
+	limit := transact.MaxCartItems(a.profile)
+
+	if len(in.Items) == 0 {
+		return TransactOutput{}, fail(CodeInvalidCart, "items: the cart is empty")
+	}
+
+	if len(in.Items) > limit {
+		return TransactOutput{}, fail(CodeInvalidCart, "items: %d items, profile %q allows at most %d", len(in.Items), a.profile.Name(), limit)
+	}
+
+	terms := make([]transact.BillTerms, len(in.Items))
+	seen := make(map[string]bool, len(in.Items))
+
+	for i, it := range in.Items {
+		if seen[it.ProductID] {
+			return TransactOutput{}, fail(CodeInvalidCart, "items[%d]: product %q is already in the cart", i, it.ProductID)
+		}
+
+		seen[it.ProductID] = true
+
+		product, err := s.catalog.Product(it.ProductID)
+		if err != nil {
+			return TransactOutput{}, fail(CodeProductNotFound, "items[%d]: product %q is not in the catalog", i, it.ProductID)
+		}
+
+		discount, err := s.catalog.Discount(it.DiscountCode)
+		if err != nil {
+			return TransactOutput{}, fail(CodeDiscountNotFound, "items[%d]: discount %q is not in the catalog", i, it.DiscountCode)
+		}
+
+		terms[i] = transact.Terms(product, discount)
+	}
+
+	cq, err := s.loadCiphertext(a.profile, "enc_quantities", in.EncQuantities, true)
+	if err != nil {
+		return TransactOutput{}, err
+	}
+
+	return s.charge(ctx, a, in.UserID, in.EncMetadata, func(bal ckks.Ciphertext) (transact.Result, error) {
+		return transact.TransactBatch(a.eval.sc, a.eval.ev, bal, cq, terms)
+	})
+}
+
+func (s *Service) charge(ctx context.Context, a *account, userID, encMetadata string, bill func(ckks.Ciphertext) (transact.Result, error)) (TransactOutput, error) {
+	cm, err := s.loadCiphertext(a.profile, "enc_metadata", encMetadata, false)
 	if err != nil {
 		return TransactOutput{}, err
 	}
@@ -411,7 +504,7 @@ func (s *Service) Transact(ctx context.Context, in TransactInput) (TransactOutpu
 
 	start := time.Now()
 
-	res, err := transact.Transact(a.eval.sc, a.eval.ev, bal, cq, transact.Terms(product, discount))
+	res, err := bill(bal)
 	if err != nil {
 		return TransactOutput{}, fail(CodeEvaluationFailed, "%v", err)
 	}
@@ -433,7 +526,7 @@ func (s *Service) Transact(ctx context.Context, in TransactInput) (TransactOutpu
 		return TransactOutput{}, err
 	}
 
-	t, err := s.store.ApplyTransaction(ctx, in.UserID, balBin, store.Transaction{
+	t, err := s.store.ApplyTransaction(ctx, userID, balBin, store.Transaction{
 		ID: ulid.Make().String(), EncMetadata: metaBin, EncTotal: totalBin, CreatedAt: s.now(),
 	})
 	if err != nil {

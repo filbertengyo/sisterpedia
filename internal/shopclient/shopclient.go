@@ -123,7 +123,7 @@ func LoadKeys(api *apiclient.Client, id, dir string) (*User, error) {
 
 // ActivateRequest builds the Activate payload (no secret key in it).
 func (u *User) ActivateRequest() (apiclient.ActivateRequest, error) {
-	pk, rlk, err := u.Keys.ExportPublic().Parts()
+	pk, rlk, gks, err := u.Keys.ExportPublic().Parts()
 	if err != nil {
 		return apiclient.ActivateRequest{}, err
 	}
@@ -138,11 +138,17 @@ func (u *User) ActivateRequest() (apiclient.ActivateRequest, error) {
 		return apiclient.ActivateRequest{}, err
 	}
 
+	galoisKeys := make([]string, len(gks))
+	for i, gk := range gks {
+		galoisKeys[i] = base64.StdEncoding.EncodeToString(gk)
+	}
+
 	return apiclient.ActivateRequest{
 		UserID:     u.ID,
 		Profile:    u.Profile,
 		PublicKey:  base64.StdEncoding.EncodeToString(pk),
 		RelinKey:   base64.StdEncoding.EncodeToString(rlk),
+		GaloisKeys: galoisKeys,
 		EncBalance: zb,
 	}, nil
 }
@@ -257,9 +263,7 @@ func (u *User) Transact(ctx context.Context, productID string, quantity int, dis
 		return TransactResult{}, err
 	}
 
-	meta, err := contract.EncryptTransactionLog(u.Crypto, contract.TransactionLog{
-		ProductNumber: productID, Quantity: quantity, DiscountNumber: discount,
-	})
+	meta, err := u.encryptMetadata(productID, quantity, discount)
 	if err != nil {
 		return TransactResult{}, err
 	}
@@ -298,15 +302,99 @@ func (u *User) Transact(ctx context.Context, productID string, quantity int, dis
 	return TransactResult{TransactionID: resp.TransactionID, Total: total, Balance: bal}, nil
 }
 
+// CartItem is one line of a batch purchase. An empty DiscountCode means NONE.
+type CartItem struct {
+	ProductID    string
+	Quantity     int
+	DiscountCode string
+}
+
+// TransactBatchRequest encrypts a cart without sending it: the quantities as
+// one vector (slot i = items[i]) and every item in one transaction log. The
+// cart is not checked here (size, duplicates): the server does that.
+func (u *User) TransactBatchRequest(items []CartItem) (apiclient.TransactBatchRequest, error) {
+	quantities := make([]float64, len(items))
+	lines := make([]contract.TransactionItem, len(items))
+	reqItems := make([]apiclient.TransactBatchItem, len(items))
+
+	for i, it := range items {
+		quantities[i] = float64(it.Quantity)
+		lines[i] = contract.TransactionItem{ProductNumber: it.ProductID, Quantity: it.Quantity, DiscountNumber: it.DiscountCode}
+		reqItems[i] = apiclient.TransactBatchItem{ProductID: it.ProductID}
+
+		if it.DiscountCode != "" {
+			code := it.DiscountCode
+			reqItems[i].DiscountCode = &code
+		}
+	}
+
+	encQ, err := u.EncryptB64(quantities...)
+	if err != nil {
+		return apiclient.TransactBatchRequest{}, err
+	}
+
+	meta, err := contract.EncryptTransactionLog(u.Crypto, contract.TransactionLog{Items: lines})
+	if err != nil {
+		return apiclient.TransactBatchRequest{}, err
+	}
+
+	encM, err := codec.CiphertextToB64(meta)
+	if err != nil {
+		return apiclient.TransactBatchRequest{}, err
+	}
+
+	return apiclient.TransactBatchRequest{Items: reqItems, EncQuantities: encQ, EncMetadata: encM}, nil
+}
+
+// TransactBatch buys a cart in one purchase (POST …/transactions/batch) and
+// decrypts slot 0 of the total and the new balance, the only meaningful
+// slots.
+func (u *User) TransactBatch(ctx context.Context, items []CartItem) (TransactResult, error) {
+	start := monoclock.Now()
+
+	req, err := u.TransactBatchRequest(items)
+	if err != nil {
+		return TransactResult{}, err
+	}
+
+	tEnc := monoclock.Since(start)
+
+	resp, err := u.API.TransactBatch(ctx, u.ID, req)
+	if err != nil {
+		return TransactResult{}, err
+	}
+
+	d := monoclock.Now()
+
+	total, err := u.DecryptB64(resp.EncTotal)
+	if err != nil {
+		return TransactResult{}, err
+	}
+
+	bal, err := u.DecryptB64(resp.EncBalance)
+	if err != nil {
+		return TransactResult{}, err
+	}
+
+	u.Last = Timings{Encrypt: tEnc, Decrypt: monoclock.Since(d), Total: monoclock.Since(start)}
+
+	return TransactResult{TransactionID: resp.TransactionID, Total: total, Balance: bal}, nil
+}
+
 // HistoryEntry is a decrypted GetTransact entry.
 type HistoryEntry struct {
 	TransactionID string
 	CreatedAt     string
-	ProductID     string
-	Quantity      int
-	DiscountCode  string
+	Items         []HistoryItem
 	Uncertain     bool
 	Total         float64 // raw
+}
+
+// HistoryItem is one line of a decrypted transaction log.
+type HistoryItem struct {
+	ProductID    string
+	Quantity     int
+	DiscountCode string // "NONE" when the log holds an empty code
 }
 
 // History calls GetTransact and decrypts metadata and totals. Uncertain is set
@@ -336,15 +424,19 @@ func (u *User) History(ctx context.Context) ([]HistoryEntry, error) {
 			return nil, err
 		}
 
-		code := log.DiscountNumber
-		if code == "" {
-			code = "NONE"
+		items := make([]HistoryItem, len(log.Items))
+		for i, it := range log.Items {
+			code := it.DiscountNumber
+			if code == "" {
+				code = "NONE"
+			}
+
+			items[i] = HistoryItem{ProductID: it.ProductNumber, Quantity: it.Quantity, DiscountCode: code}
 		}
 
 		out = append(out, HistoryEntry{
 			TransactionID: t.TransactionID, CreatedAt: t.CreatedAt,
-			ProductID: log.ProductNumber, Quantity: log.Quantity, DiscountCode: code,
-			Uncertain: log.IsNoisy, Total: total,
+			Items: items, Uncertain: log.IsNoisy, Total: total,
 		})
 	}
 
@@ -361,12 +453,16 @@ func IsCode(err error, status int, code string) bool {
 // EncryptMetadataB64 encrypts the transaction log (product ID, quantity and
 // discount code, an empty code meaning NONE) the same way Transact does.
 func (u *User) EncryptMetadataB64(productID string, quantity int, discount string) (string, error) {
-	meta, err := contract.EncryptTransactionLog(u.Crypto, contract.TransactionLog{
-		ProductNumber: productID, Quantity: quantity, DiscountNumber: discount,
-	})
+	meta, err := u.encryptMetadata(productID, quantity, discount)
 	if err != nil {
 		return "", err
 	}
 
 	return codec.CiphertextToB64(meta)
+}
+
+func (u *User) encryptMetadata(productID string, quantity int, discount string) (ckks.Ciphertext, error) {
+	return contract.EncryptTransactionLog(u.Crypto, contract.TransactionLog{
+		Items: []contract.TransactionItem{{ProductNumber: productID, Quantity: quantity, DiscountNumber: discount}},
+	})
 }

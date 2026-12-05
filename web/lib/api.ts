@@ -1,6 +1,7 @@
 // Single GUI-facing API. All CKKS work happens in the crypto worker
 // (lib/crypto/*); this module only picks the real shop or the mock and
 // offers a tiny public-data client (catalog, health) for the main thread.
+import { createCartStore, type CartStore } from "./cart";
 import { createMockShop } from "./mock";
 import { createShop } from "./shop";
 import { API_BASE_URL } from "./crypto/shop/config";
@@ -17,6 +18,14 @@ export function getShop(): Shop {
     shop = MOCK ? createMockShop() : createShop({ serverApi: SERVER_API });
   }
   return shop;
+}
+
+let cartStore: CartStore | null = null;
+
+/** The carts of the users of this browser, stored through the shop (with each user's keys). */
+export function getCartStore(): CartStore {
+  if (!cartStore) cartStore = createCartStore(getShop());
+  return cartStore;
 }
 
 /** Public, non-sensitive server endpoints callable from the main thread. */

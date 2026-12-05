@@ -1,0 +1,301 @@
+profile,metric,operation,run,ns
+p1,batch_server,batch.encrypt_prices,1,3882708
+p1,batch_server,batch.mul_1,1,4140074
+p1,batch_server,batch.encrypt_discounts,1,3917612
+p1,batch_server,batch.mul_2,1,3689965
+p1,batch_server,batch.encrypt_fixed,1,3182542
+p1,batch_server,batch.sub_fixed,1,37899
+p1,batch_server,batch.inner_sum (8 slot),1,4458617
+p1,batch_server,batch.sub_balance,1,204079
+p1,batch_server,batch.total,1,24413830
+p1,batch_server,single.total (8x Transact),1,162649866
+p1,batch_server,batch.encrypt_prices,2,3806598
+p1,batch_server,batch.mul_1,2,4129021
+p1,batch_server,batch.encrypt_discounts,2,3104247
+p1,batch_server,batch.mul_2,2,2644453
+p1,batch_server,batch.encrypt_fixed,2,2252327
+p1,batch_server,batch.sub_fixed,2,35015
+p1,batch_server,batch.inner_sum (8 slot),2,3145635
+p1,batch_server,batch.sub_balance,2,148090
+p1,batch_server,batch.total,2,19382760
+p1,batch_server,single.total (8x Transact),2,165218581
+p1,batch_server,batch.encrypt_prices,3,4936929
+p1,batch_server,batch.mul_1,3,4263580
+p1,batch_server,batch.encrypt_discounts,3,3179058
+p1,batch_server,batch.mul_2,3,2584144
+p1,batch_server,batch.encrypt_fixed,3,2228454
+p1,batch_server,batch.sub_fixed,3,28318
+p1,batch_server,batch.inner_sum (8 slot),3,3138686
+p1,batch_server,batch.sub_balance,3,159484
+p1,batch_server,batch.total,3,22208226
+p1,batch_server,single.total (8x Transact),3,157259930
+p1,batch_server,batch.encrypt_prices,4,4417943
+p1,batch_server,batch.mul_1,4,4584686
+p1,batch_server,batch.encrypt_discounts,4,3368477
+p1,batch_server,batch.mul_2,4,2851283
+p1,batch_server,batch.encrypt_fixed,4,3421223
+p1,batch_server,batch.sub_fixed,4,47002
+p1,batch_server,batch.inner_sum (8 slot),4,3861522
+p1,batch_server,batch.sub_balance,4,164103
+p1,batch_server,batch.total,4,26861431
+p1,batch_server,single.total (8x Transact),4,141545851
+p1,batch_server,batch.encrypt_prices,5,4793480
+p1,batch_server,batch.mul_1,5,5352840
+p1,batch_server,batch.encrypt_discounts,5,3311103
+p1,batch_server,batch.mul_2,5,3491940
+p1,batch_server,batch.encrypt_fixed,5,3871622
+p1,batch_server,batch.sub_fixed,5,45983
+p1,batch_server,batch.inner_sum (8 slot),5,5253147
+p1,batch_server,batch.sub_balance,5,166054
+p1,batch_server,batch.total,5,22193059
+p1,batch_server,single.total (8x Transact),5,155968888
+p1,batch_server,batch.encrypt_prices,6,3965938
+p1,batch_server,batch.mul_1,6,4110778
+p1,batch_server,batch.encrypt_discounts,6,3076695
+p1,batch_server,batch.mul_2,6,2583390
+p1,batch_server,batch.encrypt_fixed,6,2236600
+p1,batch_server,batch.sub_fixed,6,25399
+p1,batch_server,batch.inner_sum (8 slot),6,3076651
+p1,batch_server,batch.sub_balance,6,142940
+p1,batch_server,batch.total,6,19061347
+p1,batch_server,single.total (8x Transact),6,132455494
+p1,batch_server,batch.encrypt_prices,7,3819795
+p1,batch_server,batch.mul_1,7,4116104
+p1,batch_server,batch.encrypt_discounts,7,3061452
+p1,batch_server,batch.mul_2,7,2580439
+p1,batch_server,batch.encrypt_fixed,7,2246863
+p1,batch_server,batch.sub_fixed,7,26364
+p1,batch_server,batch.inner_sum (8 slot),7,3079713
+p1,batch_server,batch.sub_balance,7,156912
+p1,batch_server,batch.total,7,19051092
+p1,batch_server,single.total (8x Transact),7,143509583
+p1,batch_server,batch.encrypt_prices,8,4139249
+p1,batch_server,batch.mul_1,8,4764183
+p1,batch_server,batch.encrypt_discounts,8,4009292
+p1,batch_server,batch.mul_2,8,3380438
+p1,batch_server,batch.encrypt_fixed,8,2892728
+p1,batch_server,batch.sub_fixed,8,35263
+p1,batch_server,batch.inner_sum (8 slot),8,3798929
+p1,batch_server,batch.sub_balance,8,156745
+p1,batch_server,batch.total,8,19437570
+p1,batch_server,single.total (8x Transact),8,159887873
+p1,batch_server,batch.encrypt_prices,9,4258874
+p1,batch_server,batch.mul_1,9,4680740
+p1,batch_server,batch.encrypt_discounts,9,3522121
+p1,batch_server,batch.mul_2,9,3019826
+p1,batch_server,batch.encrypt_fixed,9,2706307
+p1,batch_server,batch.sub_fixed,9,33383
+p1,batch_server,batch.inner_sum (8 slot),9,3658519
+p1,batch_server,batch.sub_balance,9,156904
+p1,batch_server,batch.total,9,21769138
+p1,batch_server,single.total (8x Transact),9,128542533
+p1,batch_server,batch.encrypt_prices,10,3833136
+p1,batch_server,batch.mul_1,10,4106738
+p1,batch_server,batch.encrypt_discounts,10,3086946
+p1,batch_server,batch.mul_2,10,2578844
+p1,batch_server,batch.encrypt_fixed,10,2243187
+p1,batch_server,batch.sub_fixed,10,29217
+p1,batch_server,batch.inner_sum (8 slot),10,3095343
+p1,batch_server,batch.sub_balance,10,144833
+p1,batch_server,batch.total,10,19160548
+p1,batch_server,single.total (8x Transact),10,157495687
+p1,batch_server,batch.encrypt_prices,11,3835066
+p1,batch_server,batch.mul_1,11,4200877
+p1,batch_server,batch.encrypt_discounts,11,3162346
+p1,batch_server,batch.mul_2,11,2720209
+p1,batch_server,batch.encrypt_fixed,11,2397407
+p1,batch_server,batch.sub_fixed,11,27107
+p1,batch_server,batch.inner_sum (8 slot),11,3328561
+p1,batch_server,batch.sub_balance,11,166012
+p1,batch_server,batch.total,11,24115155
+p1,batch_server,single.total (8x Transact),11,160811959
+p1,batch_server,batch.encrypt_prices,12,3873742
+p1,batch_server,batch.mul_1,12,4844910
+p1,batch_server,batch.encrypt_discounts,12,3343335
+p1,batch_server,batch.mul_2,12,2645894
+p1,batch_server,batch.encrypt_fixed,12,2484021
+p1,batch_server,batch.sub_fixed,12,27920
+p1,batch_server,batch.inner_sum (8 slot),12,3085937
+p1,batch_server,batch.sub_balance,12,145326
+p1,batch_server,batch.total,12,23560474
+p1,batch_server,single.total (8x Transact),12,136086518
+p1,batch_server,batch.encrypt_prices,13,3846876
+p1,batch_server,batch.mul_1,13,4140455
+p1,batch_server,batch.encrypt_discounts,13,3151321
+p1,batch_server,batch.mul_2,13,2603405
+p1,batch_server,batch.encrypt_fixed,13,2242291
+p1,batch_server,batch.sub_fixed,13,26246
+p1,batch_server,batch.inner_sum (8 slot),13,3153012
+p1,batch_server,batch.sub_balance,13,158603
+p1,batch_server,batch.total,13,19201883
+p1,batch_server,single.total (8x Transact),13,135785976
+p1,batch_server,batch.encrypt_prices,14,4989333
+p1,batch_server,batch.mul_1,14,4112764
+p1,batch_server,batch.encrypt_discounts,14,3158300
+p1,batch_server,batch.mul_2,14,3167210
+p1,batch_server,batch.encrypt_fixed,14,3007593
+p1,batch_server,batch.sub_fixed,14,29650
+p1,batch_server,batch.inner_sum (8 slot),14,4152748
+p1,batch_server,batch.sub_balance,14,205514
+p1,batch_server,batch.total,14,22205786
+p1,batch_server,single.total (8x Transact),14,182951354
+p1,batch_server,batch.encrypt_prices,15,4090183
+p1,batch_server,batch.mul_1,15,4370309
+p1,batch_server,batch.encrypt_discounts,15,3310250
+p1,batch_server,batch.mul_2,15,2637684
+p1,batch_server,batch.encrypt_fixed,15,2317459
+p1,batch_server,batch.sub_fixed,15,28127
+p1,batch_server,batch.inner_sum (8 slot),15,3179383
+p1,batch_server,batch.sub_balance,15,151097
+p1,batch_server,batch.total,15,24121226
+p1,batch_server,single.total (8x Transact),15,140291807
+p1,batch_server,batch.encrypt_prices,16,3792374
+p1,batch_server,batch.mul_1,16,4129261
+p1,batch_server,batch.encrypt_discounts,16,3060453
+p1,batch_server,batch.mul_2,16,2577582
+p1,batch_server,batch.encrypt_fixed,16,2223585
+p1,batch_server,batch.sub_fixed,16,25903
+p1,batch_server,batch.inner_sum (8 slot),16,3079197
+p1,batch_server,batch.sub_balance,16,153993
+p1,batch_server,batch.total,16,19538013
+p1,batch_server,single.total (8x Transact),16,137036878
+p1,batch_server,batch.encrypt_prices,17,4264224
+p1,batch_server,batch.mul_1,17,4571503
+p1,batch_server,batch.encrypt_discounts,17,3415141
+p1,batch_server,batch.mul_2,17,2830771
+p1,batch_server,batch.encrypt_fixed,17,2441227
+p1,batch_server,batch.sub_fixed,17,27803
+p1,batch_server,batch.inner_sum (8 slot),17,3412191
+p1,batch_server,batch.sub_balance,17,157457
+p1,batch_server,batch.total,17,21244935
+p1,batch_server,single.total (8x Transact),17,125603593
+p1,batch_server,batch.encrypt_prices,18,3717361
+p1,batch_server,batch.mul_1,18,4126317
+p1,batch_server,batch.encrypt_discounts,18,3045885
+p1,batch_server,batch.mul_2,18,2831963
+p1,batch_server,batch.encrypt_fixed,18,2255595
+p1,batch_server,batch.sub_fixed,18,29234
+p1,batch_server,batch.inner_sum (8 slot),18,3135141
+p1,batch_server,batch.sub_balance,18,148725
+p1,batch_server,batch.total,18,19115061
+p1,batch_server,single.total (8x Transact),18,118645339
+p1,batch_server,batch.encrypt_prices,19,4176155
+p1,batch_server,batch.mul_1,19,4079974
+p1,batch_server,batch.encrypt_discounts,19,2845737
+p1,batch_server,batch.mul_2,19,2454492
+p1,batch_server,batch.encrypt_fixed,19,2049306
+p1,batch_server,batch.sub_fixed,19,24728
+p1,batch_server,batch.inner_sum (8 slot),19,2866911
+p1,batch_server,batch.sub_balance,19,162385
+p1,batch_server,batch.total,19,17625214
+p1,batch_server,single.total (8x Transact),19,126204763
+p1,batch_server,batch.encrypt_prices,20,4220396
+p1,batch_server,batch.mul_1,20,4644723
+p1,batch_server,batch.encrypt_discounts,20,3416932
+p1,batch_server,batch.mul_2,20,2806893
+p1,batch_server,batch.encrypt_fixed,20,2457060
+p1,batch_server,batch.sub_fixed,20,32200
+p1,batch_server,batch.inner_sum (8 slot),20,3381065
+p1,batch_server,batch.sub_balance,20,162632
+p1,batch_server,batch.total,20,21210354
+p1,batch_server,single.total (8x Transact),20,132058717
+p1,batch_server,batch.encrypt_prices,21,3736377
+p1,batch_server,batch.mul_1,21,4002952
+p1,batch_server,batch.encrypt_discounts,21,2996656
+p1,batch_server,batch.mul_2,21,2520350
+p1,batch_server,batch.encrypt_fixed,21,2161063
+p1,batch_server,batch.sub_fixed,21,24186
+p1,batch_server,batch.inner_sum (8 slot),21,3244113
+p1,batch_server,batch.sub_balance,21,143134
+p1,batch_server,batch.total,21,18478281
+p1,batch_server,single.total (8x Transact),21,115771725
+p1,batch_server,batch.encrypt_prices,22,3615957
+p1,batch_server,batch.mul_1,22,3874540
+p1,batch_server,batch.encrypt_discounts,22,2908876
+p1,batch_server,batch.mul_2,22,2475302
+p1,batch_server,batch.encrypt_fixed,22,2157413
+p1,batch_server,batch.sub_fixed,22,26172
+p1,batch_server,batch.inner_sum (8 slot),22,3109199
+p1,batch_server,batch.sub_balance,22,150980
+p1,batch_server,batch.total,22,20341491
+p1,batch_server,single.total (8x Transact),22,138216061
+p1,batch_server,batch.encrypt_prices,23,4186893
+p1,batch_server,batch.mul_1,23,4355614
+p1,batch_server,batch.encrypt_discounts,23,3481363
+p1,batch_server,batch.mul_2,23,2657115
+p1,batch_server,batch.encrypt_fixed,23,2227098
+p1,batch_server,batch.sub_fixed,23,25646
+p1,batch_server,batch.inner_sum (8 slot),23,2985026
+p1,batch_server,batch.sub_balance,23,137581
+p1,batch_server,batch.total,23,17572810
+p1,batch_server,single.total (8x Transact),23,126865773
+p1,batch_server,batch.encrypt_prices,24,4102927
+p1,batch_server,batch.mul_1,24,4501170
+p1,batch_server,batch.encrypt_discounts,24,3411149
+p1,batch_server,batch.mul_2,24,2844183
+p1,batch_server,batch.encrypt_fixed,24,2488964
+p1,batch_server,batch.sub_fixed,24,27613
+p1,batch_server,batch.inner_sum (8 slot),24,3380947
+p1,batch_server,batch.sub_balance,24,160308
+p1,batch_server,batch.total,24,21190095
+p1,batch_server,single.total (8x Transact),24,116768820
+p1,batch_server,batch.encrypt_prices,25,3578945
+p1,batch_server,batch.mul_1,25,3738146
+p1,batch_server,batch.encrypt_discounts,25,2931645
+p1,batch_server,batch.mul_2,25,2429245
+p1,batch_server,batch.encrypt_fixed,25,2056688
+p1,batch_server,batch.sub_fixed,25,24361
+p1,batch_server,batch.inner_sum (8 slot),25,2865111
+p1,batch_server,batch.sub_balance,25,139133
+p1,batch_server,batch.total,25,17600461
+p1,batch_server,single.total (8x Transact),25,116886214
+p1,batch_server,batch.encrypt_prices,26,3413963
+p1,batch_server,batch.mul_1,26,3744053
+p1,batch_server,batch.encrypt_discounts,26,2766016
+p1,batch_server,batch.mul_2,26,2408824
+p1,batch_server,batch.encrypt_fixed,26,2066559
+p1,batch_server,batch.sub_fixed,26,28910
+p1,batch_server,batch.inner_sum (8 slot),26,2846777
+p1,batch_server,batch.sub_balance,26,133239
+p1,batch_server,batch.total,26,18833946
+p1,batch_server,single.total (8x Transact),26,123510618
+p1,batch_server,batch.encrypt_prices,27,3574715
+p1,batch_server,batch.mul_1,27,3694667
+p1,batch_server,batch.encrypt_discounts,27,2738574
+p1,batch_server,batch.mul_2,27,2360818
+p1,batch_server,batch.encrypt_fixed,27,2035259
+p1,batch_server,batch.sub_fixed,27,23666
+p1,batch_server,batch.inner_sum (8 slot),27,2762094
+p1,batch_server,batch.sub_balance,27,541167
+p1,batch_server,batch.total,27,17803807
+p1,batch_server,single.total (8x Transact),27,125253044
+p1,batch_server,batch.encrypt_prices,28,3609154
+p1,batch_server,batch.mul_1,28,3793426
+p1,batch_server,batch.encrypt_discounts,28,2881085
+p1,batch_server,batch.mul_2,28,2412118
+p1,batch_server,batch.encrypt_fixed,28,2168868
+p1,batch_server,batch.sub_fixed,28,24915
+p1,batch_server,batch.inner_sum (8 slot),28,2991771
+p1,batch_server,batch.sub_balance,28,161559
+p1,batch_server,batch.total,28,20315226
+p1,batch_server,single.total (8x Transact),28,148144930
+p1,batch_server,batch.encrypt_prices,29,4792833
+p1,batch_server,batch.mul_1,29,4268769
+p1,batch_server,batch.encrypt_discounts,29,4108973
+p1,batch_server,batch.mul_2,29,3705807
+p1,batch_server,batch.encrypt_fixed,29,3217881
+p1,batch_server,batch.sub_fixed,29,37469
+p1,batch_server,batch.inner_sum (8 slot),29,4452968
+p1,batch_server,batch.sub_balance,29,205544
+p1,batch_server,batch.total,29,25651709
+p1,batch_server,single.total (8x Transact),29,153968279
+p1,batch_server,batch.encrypt_prices,30,5644795
+p1,batch_server,batch.mul_1,30,5355956
+p1,batch_server,batch.encrypt_discounts,30,4812771
+p1,batch_server,batch.mul_2,30,3340735
+p1,batch_server,batch.encrypt_fixed,30,2400683
+p1,batch_server,batch.sub_fixed,30,27963
+p1,batch_server,batch.inner_sum (8 slot),30,3187039
+p1,batch_server,batch.sub_balance,30,149715
+p1,batch_server,batch.total,30,19332949
+p1,batch_server,single.total (8x Transact),30,162172795

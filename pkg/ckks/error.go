@@ -9,6 +9,7 @@ var (
 	ErrInvalidSecretKey    = util.NewError("invalid secret key")
 	ErrInvalidPublicKey    = util.NewError("invalid public key")
 	ErrInvalidRelinKey     = util.NewError("invalid relinearization key")
+	ErrInvalidGaloisKey    = util.NewError("invalid galois key")
 	ErrInvalidPublicKeyset = util.NewError("invalid public keyset")
 	ErrInvalidKeyset       = util.NewError("invalid keyset")
 	ErrInvalidCiphertext   = util.NewError("invalid ciphertext")

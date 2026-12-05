@@ -23,6 +23,7 @@ type Profile struct {
 	logQ            []int
 	logP            []int
 	logDefaultScale int
+	galoisKeyCount  int
 	params          ckks.Parameters
 }
 
@@ -52,6 +53,12 @@ func (p Profile) LogP() []int {
 // (40, i.e. 2^40, for both built-in profiles).
 func (p Profile) LogDefaultScale() int {
 	return p.logDefaultScale
+}
+
+// GaloisKeyCount returns the number of rotation (Galois) keys a keyset of
+// this profile holds. The keys rotate by 1, 2, 4, ..., 2^(count-1) slots.
+func (p Profile) GaloisKeyCount() int {
+	return p.galoisKeyCount
 }
 
 // MaxLevel returns the level of a fresh ciphertext, which is also the number
@@ -86,6 +93,7 @@ func (p *Profile) UnmarshalBinary(data []byte) error {
 	p.logQ = profile.LogQ()
 	p.logP = profile.LogP()
 	p.logDefaultScale = profile.LogDefaultScale()
+	p.galoisKeyCount = profile.GaloisKeyCount()
 	p.params = profile.params
 
 	return nil
@@ -116,6 +124,7 @@ func (p *Profile) UnmarshalJSON(data []byte) error {
 	p.logQ = profile.LogQ()
 	p.logP = profile.LogP()
 	p.logDefaultScale = profile.LogDefaultScale()
+	p.galoisKeyCount = profile.GaloisKeyCount()
 	p.params = profile.params
 
 	return nil
@@ -126,6 +135,7 @@ type profileConfig struct {
 	LogQ            []int `yaml:"log_q"`
 	LogP            []int `yaml:"log_p"`
 	LogDefaultScale int   `yaml:"log_default_scale"`
+	GaloisKeyCount  int   `yaml:"galois_key_count"`
 }
 
 type profilesConfig struct {
@@ -154,12 +164,18 @@ func init() {
 			panic(err)
 		}
 
+		if profile.GaloisKeyCount < 0 || profile.GaloisKeyCount > params.LogMaxSlots() {
+			panic(fmt.Sprintf("ckks profile %q: galois_key_count %d is out of range [0, %d]",
+				name, profile.GaloisKeyCount, params.LogMaxSlots()))
+		}
+
 		profiles[name] = Profile{
 			name:            name,
 			logN:            profile.LogN,
 			logQ:            profile.LogQ,
 			logP:            profile.LogP,
 			logDefaultScale: profile.LogDefaultScale,
+			galoisKeyCount:  profile.GaloisKeyCount,
 			params:          params,
 		}
 	}

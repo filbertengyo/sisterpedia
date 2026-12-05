@@ -23,12 +23,16 @@ export interface TransactResult extends BalanceView {
   warnings: "insufficient_balance"[];
 }
 
-export interface HistoryItem {
-  transaction_id: string;
-  created_at: string;
+export interface HistoryLine {
   product_id: string;
   quantity: number;
   discount_code: string;
+}
+
+export interface HistoryItem {
+  transaction_id: string;
+  created_at: string;
+  lines: HistoryLine[];
   total: number;
   total_raw: number;
   enc_total: CipherView;
@@ -54,7 +58,16 @@ export interface ShopConfig {
 export interface ActivateResult extends BalanceView {
   status: "activated";
   profile: string;
-  artifact_bytes: { public_key: number; relin_key: number };
+  artifact_bytes: { public_key: number; relin_key: number; galois_keys: number };
+}
+
+/** One line of a batch purchase (the same shape as a stored cart line). */
+export type { CartLine as CartItem } from "../cart";
+import type { CartLine as CartItem } from "../cart";
+
+export interface TransactBatchInput {
+  userId: string;
+  items: CartItem[];
 }
 
 export interface TransactInput {

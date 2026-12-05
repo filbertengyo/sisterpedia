@@ -3,10 +3,17 @@ import { ShopError } from "../protocol";
 import { b64ToBytes, bytesToB64 } from "./base64";
 import type { KeyRecord, StoredKeyset } from "./keystore";
 
-const MAX_BUNDLE_BYTES = 16 << 20;
+// A p2 bundle (sk, pk, rlk and four full-level galois keys) is about 27 MiB.
+const MAX_BUNDLE_BYTES = 48 << 20;
+const MAX_BUNDLE_MIB = MAX_BUNDLE_BYTES >> 20;
 const BUNDLE_FORMAT = "sisterpedia-keys";
-const BUNDLE_VERSION = 1;
+const BUNDLE_VERSION = 2;
 const BUNDLE_FILES = ["metadata.json", "secret.key", "public.key", "relin.key"] as const;
+const GALOIS_FILE = /^galois-(0|[1-9][0-9]?)\.key$/;
+
+function galoisFile(index: number): string {
+  return `galois-${index}.key`;
+}
 
 export function createBundle(record: KeyRecord): Promise<Blob> {
   const metadata = {
@@ -22,6 +29,7 @@ export function createBundle(record: KeyRecord): Promise<Blob> {
   zip.file("secret.key", b64ToBytes(record.keyset.sk));
   zip.file("public.key", b64ToBytes(record.keyset.pk));
   zip.file("relin.key", b64ToBytes(record.keyset.rlk));
+  record.keyset.gks.forEach((gk, i) => zip.file(galoisFile(i), b64ToBytes(gk)));
 
   return zip.generateAsync({ type: "blob", compression: "STORE" });
 }
@@ -31,9 +39,9 @@ export function createBundle(record: KeyRecord): Promise<Blob> {
  * validated here, loading them into the bridge does that.
  */
 export async function parseBundle(file: Blob): Promise<{ keyset: StoredKeyset; createdAt?: string }> {
-  if (file.size > MAX_BUNDLE_BYTES) throw new ShopError("invalid_input", "key bundle is larger than 16 MiB");
+  if (file.size > MAX_BUNDLE_BYTES) throw new ShopError("invalid_input", `key bundle is larger than ${MAX_BUNDLE_MIB} MiB`);
 
-  const files = await readBundle(file);
+  const { files, galoisCount } = await readBundle(file);
 
   let metadata: { format?: unknown; version?: unknown; profile?: unknown; created_at?: unknown };
   try {
@@ -51,12 +59,13 @@ export async function parseBundle(file: Blob): Promise<{ keyset: StoredKeyset; c
       sk: bytesToB64(files.get("secret.key")!),
       pk: bytesToB64(files.get("public.key")!),
       rlk: bytesToB64(files.get("relin.key")!),
+      gks: Array.from({ length: galoisCount }, (_, i) => bytesToB64(files.get(galoisFile(i))!)),
     },
     createdAt: typeof metadata.created_at === "string" ? metadata.created_at : undefined,
   };
 }
 
-async function readBundle(file: Blob): Promise<Map<string, Uint8Array>> {
+async function readBundle(file: Blob): Promise<{ files: Map<string, Uint8Array>; galoisCount: number }> {
   let zip: JSZip;
   try {
     zip = await JSZip.loadAsync(await file.arrayBuffer());
@@ -65,18 +74,27 @@ async function readBundle(file: Blob): Promise<Map<string, Uint8Array>> {
   }
 
   const entries = Object.values(zip.files);
+  const names = new Set(entries.map((e) => e.name));
+  const galoisCount = entries.filter((e) => GALOIS_FILE.test(e.name)).length;
+  const expected = [...BUNDLE_FILES, ...Array.from({ length: galoisCount }, (_, i) => galoisFile(i))];
   if (
-    entries.length !== BUNDLE_FILES.length ||
-    entries.some((e) => e.dir || !(BUNDLE_FILES as readonly string[]).includes(e.name))
+    galoisCount === 0 ||
+    entries.some((e) => e.dir) ||
+    entries.length !== expected.length ||
+    names.size !== expected.length ||
+    expected.some((name) => !names.has(name))
   ) {
-    throw new ShopError("keys_corrupt", `key bundle must contain exactly ${BUNDLE_FILES.join(", ")}`);
+    throw new ShopError(
+      "keys_corrupt",
+      `key bundle must contain exactly ${BUNDLE_FILES.join(", ")} and galois-0.key ... galois-n.key`,
+    );
   }
 
   const files = new Map<string, Uint8Array>();
   for (const entry of entries) {
     files.set(entry.name, await readEntry(entry, MAX_BUNDLE_BYTES));
   }
-  return files;
+  return { files, galoisCount };
 }
 
 interface StreamableZipObject {
@@ -93,7 +111,7 @@ function readEntry(entry: JSZip.JSZipObject, maxBytes: number): Promise<Uint8Arr
         total += chunk.length;
         if (total > maxBytes) {
           stream.pause();
-          reject(new ShopError("keys_corrupt", `${entry.name} is larger than 16 MiB`));
+          reject(new ShopError("keys_corrupt", `${entry.name} is larger than ${MAX_BUNDLE_MIB} MiB`));
           return;
         }
         chunks.push(chunk);

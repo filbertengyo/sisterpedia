@@ -1,6 +1,8 @@
 // Mock shop (NEXT_PUBLIC_MOCK=1): same interface as the real shop module but
 // with fake ciphertext previews and in-memory state, so the GUI can be
 // developed and demoed without the server or the WASM bundle. No crypto.
+import { checkoutWith } from "./checkout";
+import { checkCartLines, readCartLines } from "./crypto/cart";
 import { apply as auditApply, newLedger, toReport, type Ledger } from "./crypto/shop/audit/engine";
 import type { Operation } from "./crypto/shop/operations";
 import { round2 } from "./format";
@@ -8,6 +10,7 @@ import {
   ShopError,
   type ActivateResult,
   type BalanceView,
+  type CartItem,
   type Catalog,
   type CipherView,
   type HistoryItem,
@@ -17,9 +20,10 @@ import {
   type Meta,
   type Shop,
   type ShopConfig,
+  type TransactBatchResult,
   type TransactResult,
 } from "./types";
-import { checkBillBound, checkTopupBound, DEFAULT_MAX_VALUE, validateAmount, validateQuantity, validateUserId } from "./validate";
+import { checkBillBound, checkCartBound, checkTopupBound, DEFAULT_MAX_VALUE, validateAmount, validateQuantity, validateUserId } from "./validate";
 
 const CATALOG: Catalog = {
   products: [
@@ -59,8 +63,8 @@ const CATALOG: Catalog = {
 };
 
 const PROFILES = [
-  { name: "p1", logN: 13, maxLevel: 2, slots: 4096, logDefaultScale: 40, logQP: 201, maxValue: 524287 },
-  { name: "p2", logN: 14, maxLevel: 3, slots: 8192, logDefaultScale: 40, logQP: 241, maxValue: 524287 },
+  { name: "p1", logN: 13, maxLevel: 2, slots: 4096, logDefaultScale: 40, logQP: 201, maxValue: 524287, maxCartItems: 16 },
+  { name: "p2", logN: 14, maxLevel: 3, slots: 8192, logDefaultScale: 40, logQP: 241, maxValue: 524287, maxCartItems: 16 },
 ];
 
 // binary sizes measured for the real profiles (per level)
@@ -77,15 +81,20 @@ function fakeB64(n = 80): string {
 interface MockAccount {
   profile: string;
   balance: number;
-  history: { id: string; created_at: string; product_id: string; quantity: number; discount_code: string; total: number }[];
+  history: {
+    id: string;
+    created_at: string;
+    lines: { product_id: string; quantity: number; discount_code: string }[];
+    total: number;
+  }[];
 }
 
 export function createMockShop(): Shop {
   const catalog = CATALOG;
   const local = new Map<string, LocalUser>();
+  const carts = new Map<string, CartItem[]>();
   const server = new Map<string, MockAccount>();
   const cts = new Map<string, string>();
-  // audit ledgers, in memory; same engine as the real shop
   const ledgers = new Map<string, Ledger>();
   const audited = (operation: Operation) => {
     const ledger = ledgers.get(operation.userId);
@@ -120,7 +129,7 @@ export function createMockShop(): Shop {
     return { user_id: userId, balance: round2(raw), balance_raw: raw, negative: round2(raw) < 0, enc_balance: ct(a.profile, level), meta: meta(path, method) };
   }
 
-  return {
+  const shop: Shop = {
     async init() {},
     async getConfig(): Promise<ShopConfig> {
       return { profiles: PROFILES, default_profile: "p1", max_value: DEFAULT_MAX_VALUE, tolerance: 0.25, server_api: "mock", mock: true, bridge_version: "mock" };
@@ -146,7 +155,11 @@ export function createMockShop(): Shop {
         ...b,
         status: "activated",
         profile,
-        artifact_bytes: { public_key: big ? 524_350 : 1_310_830, relin_key: big ? 1_573_150 : 5_243_170 },
+        artifact_bytes: {
+          public_key: big ? 524_350 : 1_310_830,
+          relin_key: big ? 1_573_150 : 5_243_170,
+          galois_keys: big ? 4 * 1_573_150 : 4 * 5_243_170,
+        },
       };
     },
     async getBalance(userId) {
@@ -183,7 +196,7 @@ export function createMockShop(): Shop {
       const total = p.base_price * quantity * (1 - d.percent) - d.fixed;
       a.balance -= total;
       const id = `MOCK${Date.now()}${++seq}`;
-      a.history.push({ id, created_at: new Date().toISOString(), product_id: productId, quantity, discount_code: code, total });
+      a.history.push({ id, created_at: new Date().toISOString(), lines: [{ product_id: productId, quantity, discount_code: code }], total });
       const b = bv(userId, a, `/accounts/${userId}/transactions`, "POST");
       const maxL = a.profile === "p1" ? 2 : 3;
       const raw = total + noise();
@@ -191,10 +204,9 @@ export function createMockShop(): Shop {
         op: "transact",
         userId,
         transactionId: id,
-        productId,
-        quantity,
-        basePrice: p.base_price,
-        discount: { code: d.code, percent: d.percent, fixed: d.fixed },
+        lines: [
+          { productId, quantity, basePrice: p.base_price, discount: { code: d.code, percent: d.percent, fixed: d.fixed } },
+        ],
         totalRaw: raw,
         balanceRaw: b.balance_raw,
       });
@@ -212,6 +224,66 @@ export function createMockShop(): Shop {
         warnings: b.negative ? ["insufficient_balance"] : [],
       };
     },
+    checkout: (userId, items) => checkoutWith(shop, userId, items),
+
+    async transactBatch(userId, items): Promise<TransactBatchResult> {
+      const a = need(userId);
+      const limit = PROFILES.find((p) => p.name === a.profile)!.maxCartItems;
+      if (!Array.isArray(items) || items.length === 0) throw new ShopError("invalid_input", "the cart is empty");
+      if (items.length > limit) {
+        throw new ShopError("invalid_input", `the cart holds at most ${limit} items, got ${items.length}`);
+      }
+      const seen = new Set<string>();
+      const lines = items.map((it, i) => {
+        const vq = validateQuantity(it.quantity);
+        if (!vq.ok) throw new ShopError("invalid_input", `items[${i}]: ${vq.message}`);
+        const p = catalog.products.find((x) => x.product_id === it.productId);
+        if (!p) throw new ShopError("product_not_found", `items[${i}]: unknown product ${it.productId}`, 404);
+        if (seen.has(p.product_id)) {
+          throw new ShopError("invalid_input", `items[${i}]: product ${p.product_id} is already in the cart`);
+        }
+        seen.add(p.product_id);
+        const code = it.discountCode || "NONE";
+        const d = catalog.discounts.find((x) => x.code === code);
+        if (!d) throw new ShopError("discount_not_found", `items[${i}]: unknown discount ${code}`, 404);
+        return { p, d, quantity: it.quantity };
+      });
+      const g = checkCartBound(lines.map((l) => ({ price: l.p.base_price, quantity: l.quantity })), a.balance);
+      if (!g.ok) throw new ShopError("value_out_of_range", g.message);
+      await delay(250);
+      const total = lines.reduce((sum, l) => sum + l.p.base_price * l.quantity * (1 - l.d.percent) - l.d.fixed, 0);
+      a.balance -= total;
+      const id = `MOCK${Date.now()}${++seq}`;
+      const bought = lines.map((l) => ({ product_id: l.p.product_id, quantity: l.quantity, discount_code: l.d.code }));
+      a.history.push({ id, created_at: new Date().toISOString(), lines: bought, total });
+      const b = bv(userId, a, `/accounts/${userId}/transactions/batch`, "POST");
+      const maxL = a.profile === "p1" ? 2 : 3;
+      const raw = total + noise();
+      audited({
+        op: "transact",
+        userId,
+        transactionId: id,
+        lines: lines.map((l) => ({
+          productId: l.p.product_id,
+          quantity: l.quantity,
+          basePrice: l.p.base_price,
+          discount: { code: l.d.code, percent: l.d.percent, fixed: l.d.fixed },
+        })),
+        totalRaw: raw,
+        balanceRaw: b.balance_raw,
+      });
+      return {
+        ...b,
+        transaction_id: id,
+        lines: bought,
+        total: round2(raw),
+        total_raw: raw,
+        enc_total: ct(a.profile, maxL - 2),
+        enc_quantities: ct(a.profile, maxL),
+        enc_metadata: ct(a.profile, maxL),
+        warnings: b.negative ? ["insufficient_balance"] : [],
+      };
+    },
     async getHistory(userId): Promise<HistoryResult> {
       const a = need(userId);
       await delay();
@@ -221,9 +293,7 @@ export function createMockShop(): Shop {
         return {
           transaction_id: h.id,
           created_at: h.created_at,
-          product_id: h.product_id,
-          quantity: h.quantity,
-          discount_code: h.discount_code,
+          lines: h.lines,
           total: round2(raw),
           total_raw: raw,
           enc_total: ct(a.profile, maxL - 2),
@@ -237,9 +307,7 @@ export function createMockShop(): Shop {
         items: items.map((it) => ({
           transactionId: it.transaction_id,
           createdAt: it.created_at,
-          productId: it.product_id,
-          quantity: it.quantity,
-          discountCode: it.discount_code,
+          lines: it.lines.map((l) => ({ productId: l.product_id, quantity: l.quantity, discountCode: l.discount_code })),
           totalRaw: it.total_raw,
         })),
       });
@@ -257,7 +325,20 @@ export function createMockShop(): Shop {
     },
     async deleteLocalKeys(userId) {
       local.delete(userId);
+      carts.delete(userId);
       ledgers.delete(userId);
+    },
+    async getCart(userId) {
+      if (!local.has(userId)) throw new ShopError("keys_not_found", `no local keys for ${userId}`);
+      return readCartLines(carts.get(userId));
+    },
+    async saveCart(userId, items) {
+      const user = local.get(userId);
+      if (!user) throw new ShopError("keys_not_found", `no local keys for ${userId}`);
+      const limit = PROFILES.find((p) => p.name === user.profile)!.maxCartItems;
+      const cart = checkCartLines(items, limit);
+      carts.set(userId, cart);
+      return readCartLines(cart);
     },
     async getCiphertext(ref) {
       const v = cts.get(ref);
@@ -291,4 +372,5 @@ export function createMockShop(): Shop {
       },
     },
   };
+  return shop;
 }

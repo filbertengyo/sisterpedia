@@ -40,7 +40,7 @@ export function ActivateForm({ profiles, defaultProfile, run, onActivated }: { p
       <h2>Buat akun belanja</h2>
       <p className={s.hint}>
         {dev
-          ? "Browser membangkitkan secret key, public key, dan relinearization key, mengenkripsi saldo awal 0, lalu mengirim parameter publik, pk, rlk, dan Enc(0) ke server."
+          ? "Browser membangkitkan secret key, public key, relinearization key, dan galois key (rotasi), mengenkripsi saldo awal 0, lalu mengirim parameter publik, pk, rlk, galois key, dan Enc(0) ke server."
           : "Kunci akun dibuat dan disimpan di browser ini. Simpan cadangannya lewat bagian Kunci."}
       </p>
       <form className={s.form} onSubmit={submit}>
@@ -82,6 +82,8 @@ export function ActivateForm({ profiles, defaultProfile, run, onActivated }: { p
             <dd>{formatBytes(result.artifact_bytes.public_key)}</dd>
             <dt>Relinearization key (dikirim)</dt>
             <dd>{formatBytes(result.artifact_bytes.relin_key)}</dd>
+            <dt>Galois key (dikirim)</dt>
+            <dd>{formatBytes(result.artifact_bytes.galois_keys)}</dd>
           </dl>
         </>
       )}

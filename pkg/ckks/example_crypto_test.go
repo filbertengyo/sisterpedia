@@ -256,7 +256,7 @@ func ExampleServerCrypto_EncryptVector() {
 	profile, _ := ckks.GetProfile("p1")
 	keys, _ := profile.GenKeys()
 	client, _ := keys.NewClientCrypto()
-	// [product_num, quantity, discount_num], as in enc_metadata.
+	// One value per slot, e.g. the quantities of a cart.
 	ct, err := client.EncryptVector([]float64{1, 2, 3})
 	if err != nil {
 		log.Fatal(err)
@@ -348,4 +348,23 @@ func ExampleServerCrypto_NewEvaluator() {
 	value, _ := client.DecryptScalar(sum)
 	fmt.Printf("%.2f\n", value)
 	// Output: 2.00
+}
+
+func ExampleServerCrypto_EncryptVectorForMul() {
+	profile, _ := ckks.GetProfile("p1")
+	keys, _ := profile.GenKeys()
+	client, _ := keys.NewClientCrypto()
+	eval := client.NewEvaluator()
+
+	// One quantity per slot, multiplied by one price per slot.
+	quantities, _ := client.EncryptVector([]float64{2, 1, 3})
+	prices, err := client.EncryptVectorForMul([]float64{12500, 15000, 9000}, quantities.Level())
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	subtotals, _ := eval.MulFull(quantities, prices)
+	values, _ := client.DecryptVector(subtotals, 3)
+	fmt.Printf("%.2f %.2f %.2f %v\n", values[0], values[1], values[2], subtotals.HasDefaultScale())
+	// Output: 25000.00 15000.00 27000.00 true
 }

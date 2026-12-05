@@ -46,7 +46,7 @@ describe.each(["p1", "p2"])("TEST ONLY %s bundle", (profile) => {
   it("decrypts a ciphertext after the keys are unloaded and the bundle is loaded again", async () => {
     await handlers.importKeys("fixture-user", fixture(bundleName));
     const scalar = await handlers.encryptScalar("fixture-user", 4321.5);
-    const tx = await handlers.encryptTransaction("fixture-user", { pid: "P001", qty: 3, dsc: "COMBO" });
+    const tx = await handlers.encryptTransaction("fixture-user", { items: [{ pid: "P001", qty: 3, dsc: "COMBO" }] });
 
     await handlers.deleteKeys("fixture-user");
     await expect(handlers.decryptScalar("fixture-user", scalar)).rejects.toMatchObject({ code: "keys_not_found" });
@@ -56,9 +56,7 @@ describe.each(["p1", "p2"])("TEST ONLY %s bundle", (profile) => {
 
     expect(await handlers.decryptScalar("fixture-user", scalar)).toBeCloseTo(4321.5, 4);
     expect(await handlers.decryptTransaction("fixture-user", tx)).toEqual({
-      productId: "P001",
-      quantity: 3,
-      discountId: "COMBO",
+      items: [{ productId: "P001", quantity: 3, discountId: "COMBO" }],
       warning: null,
     });
   }, 30_000);

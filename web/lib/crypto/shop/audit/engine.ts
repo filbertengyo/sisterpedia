@@ -10,7 +10,7 @@ import type { Operation } from "../operations";
 import { bill, errorOf, fromNoisyCents, fromNumber, fromText, toText } from "./exact";
 import type { AuditCheck, Ledger } from "./store";
 
-export type { AuditCheck, Ledger, LedgerTransaction } from "./store";
+export type { AuditCheck, Ledger, LedgerLine, LedgerTransaction } from "./store";
 
 export interface AuditReport {
   user_id: string;
@@ -115,23 +115,29 @@ export function apply(ledger: Ledger, operation: Operation): void {
     }
 
     case "transact": {
-      const price = fromNumber(operation.basePrice);
-      const percent = fromNumber(operation.discount.percent);
-      const fixed = fromNumber(operation.discount.fixed);
-      const total = bill(price.units, operation.quantity, percent.units, fixed.units);
-      if (!price.exact || !percent.exact || !fixed.exact || !total.exact) {
-        inexact(ledger, "transact", `bill of ${operation.productId} x${operation.quantity} ${operation.discount.code}`);
+      let total = BigInt(0);
+      for (const line of operation.lines) {
+        const price = fromNumber(line.basePrice);
+        const percent = fromNumber(line.discount.percent);
+        const fixed = fromNumber(line.discount.fixed);
+        const lineBill = bill(price.units, line.quantity, percent.units, fixed.units);
+        if (!price.exact || !percent.exact || !fixed.exact || !lineBill.exact) {
+          inexact(ledger, "transact", `bill of ${line.productId} x${line.quantity} ${line.discount.code}`);
+        }
+        total += lineBill.units;
       }
-      const balance = fromText(ledger.balance) - total.units;
+      const balance = fromText(ledger.balance) - total;
       ledger.balance = toText(balance);
       ledger.transactions.push({
         transaction_id: operation.transactionId,
-        product_id: operation.productId,
-        quantity: operation.quantity,
-        discount_code: operation.discount.code,
-        total: toText(total.units),
+        lines: operation.lines.map((l) => ({
+          product_id: l.productId,
+          quantity: l.quantity,
+          discount_code: l.discount.code,
+        })),
+        total: toText(total),
       });
-      compare(ledger, "transact", "total", total.units, operation.totalRaw, operation.transactionId);
+      compare(ledger, "transact", "total", total, operation.totalRaw, operation.transactionId);
       compare(ledger, "transact", "balance", balance, operation.balanceRaw, operation.transactionId);
       return;
     }
@@ -160,8 +166,8 @@ export function apply(ledger: Ledger, operation: Operation): void {
           continue;
         }
         compare(ledger, "history", "total", fromText(tx.total), item.totalRaw, tx.transaction_id);
-        const expected = `${tx.product_id} x${tx.quantity} ${tx.discount_code}`;
-        const got = `${item.productId} x${item.quantity} ${item.discountCode}`;
+        const expected = tx.lines.map((l) => `${l.product_id} x${l.quantity} ${l.discount_code}`).join(", ");
+        const got = item.lines.map((l) => `${l.productId} x${l.quantity} ${l.discountCode}`).join(", ");
         addCheck(ledger, {
           op: "history",
           field: "metadata",
@@ -206,4 +212,3 @@ export function toReport(ledger: Ledger): AuditReport {
     tolerance: TOLERANCE,
   };
 }
-

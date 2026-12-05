@@ -1,6 +1,8 @@
 // Package transact implements the homomorphic business logic of the shop on
-// ciphertexts only: Topup (c_b (+) c_amount) and Transact (bill evaluation
-// with two ciphertext-ciphertext multiplications, then c_b (-) c_t).
+// ciphertexts only: Topup (c_b (+) c_amount), Transact (bill evaluation
+// with two ciphertext-ciphertext multiplications, then c_b (-) c_t) and
+// TransactBatch (the same bill on every slot of a cart, summed with
+// rotations).
 // It never has access to a secret key and never decrypts.
 package transact
 

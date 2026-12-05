@@ -4,8 +4,8 @@
 //
 // The roles are split by what each side may hold:
 //
-//   - The client owns a Keyset (secret, public and relinearization key) and
-//     uses a ClientCrypto to encrypt and decrypt.
+//   - The client owns a Keyset (secret, public, relinearization and rotation
+//     keys) and uses a ClientCrypto to encrypt and decrypt.
 //   - The server only ever sees the PublicKeyset. With a ServerCrypto it can
 //     encrypt and, through an Evaluator, add and multiply ciphertexts, but it
 //     cannot decrypt.

@@ -1,6 +1,6 @@
 # Ringkasan benchmark (Tabel 2.7)
 
-Dibuat otomatis oleh `go run ./cmd/bench -report` pada 2026-12-02T04:17:05Z dari data mentah di `bench/results/raw/`.
+Dibuat otomatis oleh `go run ./cmd/bench -report` pada 2026-12-05T00:51:46Z dari data mentah di `bench/results/raw/`.
 
 **Prosedur.** Untuk setiap profil: 5 pengulangan pemanasan (tidak dicatat) lalu 30 pengukuran dengan masukan dan rangkaian operasi yang sama. Waktu diukur dengan jam monotonik (`time.Now`/`time.Since` di Go, `performance.now()` di Node). Median = nilai tengah (rata-rata dua nilai tengah bila n genap). **P95 nearest-rank** = elemen ke-⌈0,95·n⌉ dari data terurut dengan posisi mulai 1 (n = 30 → elemen ke-29).
 
@@ -126,6 +126,61 @@ Ukuran biner = keluaran `MarshalBinary`/`MarshalJSON` Lattigo; Base64 = panjang 
 | json_topup_request | 524905 | 512.6 | 524905 | 512.6 | 1398737 | 1366.0 | 1398737 | 1366.0 |
 | json_transact_request | 1049857 | 1025.3 | 1049857 | 1025.3 | 2797521 | 2732.0 | 2797521 | 2732.0 |
 | json_transact_response | 350719 | 342.5 | 350719 | 342.5 | 1399335 | 1366.5 | 1399335 | 1366.5 |
+
+## Batch (SIMD) vs satu per satu: keranjang 8 baris
+
+Keranjang yang sama (`K8` di `tests/data/functional.json`, juga diuji kebenarannya di U14) dibeli sebagai **satu permintaan batch** (`POST .../transactions/batch`: satu ciphertext kuantitas, InnerSum dengan rotasi) dan **satu per satu** (8 × `POST .../transactions`). Rasio = satu per satu ÷ batch (lebih dari 1 berarti batch lebih hemat). Waktu = median dari 30 pengukuran setelah 5 pemanasan. Setiap pembelian batch yang diukur memakai **akun baru** (aktivasi dan topup tidak diukur), karena slot 1+ saldo tidak di-mask dan akan overflow bila keranjang dibeli berulang kali pada satu akun; saldo hasil dekripsi setiap run diperiksa. Ukuran dihitung dari badan permintaan/respons HTTP yang sebenarnya (JSON dengan ciphertext Base64). Hasilnya bergantung pada ukuran keranjang: waktu batch hampir tidak bertambah dengan jumlah baris, sedangkan cara satu per satu tumbuh linear, sehingga rasionya kira-kira sebanding dengan jumlah baris (di sini 8).
+
+| Besaran | p1 batch | p1 satu per satu | p1 rasio | p2 batch | p2 satu per satu | p2 rasio |
+|---|---|---|---|---|---|---|
+| evaluasi server, tanpa jaringan/DB (ms) | 19.927 | 137.6 | 6.91x | 76.947 | 490.4 | 6.37x |
+| end-to-end per keranjang (ms) | 73.790 | 524.1 | 7.10x | 275.4 | 1677.7 | 6.09x |
+| enkripsi klien per keranjang (ms) | 17.570 | 131.4 | 7.48x | 43.153 | 313.8 | 7.27x |
+| dekripsi klien per keranjang (ms) | 1.630 | 12.485 | 7.66x | 26.252 | 214.3 | 8.16x |
+| permintaan HTTP per keranjang | 1 | 8 | 8.00x | 1 | 8 | 8.00x |
+| data dikirim per keranjang (KiB) | 1025.6 | 8202.0 | 8.00x | 2732.3 | 21855.6 | 8.00x |
+| data diterima per keranjang (KiB) | 342.5 | 2740.0 | 8.00x | 1366.5 | 10932.3 | 8.00x |
+| total data per keranjang (KiB) | 1368.1 | 10942.0 | 8.00x | 4098.8 | 32787.9 | 8.00x |
+| riwayat tersimpan: respons GetTransact (KiB) | 684.0 | 5471.3 | 8.00x | 2049.3 | 16394.3 | 8.00x |
+
+Diukur pada 2026-12-05T00:48:46Z (UTC) di 11th Gen Intel(R) Core(TM) i3-1125G4 @ 2.00GHz, 8 core logis, Linux 6.18.54-gentoo, go1.27.3-X:nodwarf5.
+
+**Biaya sekali per akun.** Batch membutuhkan Galois key, yang dikirim sekali saat Activate. Titik impas = berapa keranjang sampai penghematan data per keranjang menutup biaya itu:
+
+| Profil | `galois_keys` di Activate (KiB) | hemat per keranjang (KiB) | impas setelah |
+|---|---|---|---|
+| p1 | 8193.9 | 9573.9 | 1 keranjang |
+| p2 | 27309.5 | 28689.1 | 1 keranjang |
+
+### Rincian evaluasi server batch (tanpa jaringan dan basis data)
+
+Langkah yang sama dengan `transact.TransactBatch`, diukur satu per satu; `batch.total` = satu panggilan `TransactBatch`, `single.total` = baris yang sama lewat `Transact` berturut-turut (saldo diteruskan). `inner_sum` = log2(lebar) rotasi + penjumlahan.
+
+| Operasi | p1 median (ms) | p1 P95 (ms) | n | p2 median (ms) | p2 P95 (ms) | n |
+|---|---|---|---|---|---|---|
+| batch.encrypt_prices | 3.924 | 4.989 | 30 | 12.594 | 16.819 | 30 |
+| batch.mul_1 | 4.140 | 5.353 | 30 | 16.172 | 24.648 | 30 |
+| batch.encrypt_discounts | 3.160 | 4.109 | 30 | 10.744 | 14.516 | 30 |
+| batch.mul_2 | 2.645 | 3.690 | 30 | 11.082 | 15.868 | 30 |
+| batch.encrypt_fixed | 2.254 | 3.421 | 30 | 8.256 | 12.614 | 30 |
+| batch.sub_fixed | 0.0279 | 0.0460 | 30 | 0.1203 | 0.1527 | 30 |
+| batch.inner_sum (8 slot) | 3.149 | 4.459 | 30 | 16.683 | 20.609 | 30 |
+| batch.sub_balance | 0.1569 | 0.2055 | 30 | 0.5065 | 0.6792 | 30 |
+| batch.total | 19.927 | 25.652 | 30 | 76.947 | 94.133 | 30 |
+| single.total (8x Transact) | 137.6 | 165.2 | 30 | 490.4 | 560.4 | 30 |
+
+### Rincian end-to-end batch vs satu per satu
+
+Klien Go native terhadap biner server nyata melalui HTTP lokal; termasuk enkripsi klien, HTTP, evaluasi + SQLite, dan dekripsi. Baris `single` = seluruh baris keranjang berturut-turut (waktu enkripsi/dekripsi klien dijumlahkan).
+
+| Operasi | p1 median (ms) | p1 P95 (ms) | n | p2 median (ms) | p2 P95 (ms) | n |
+|---|---|---|---|---|---|---|
+| batch | 73.790 | 98.818 | 30 | 275.4 | 510.0 | 30 |
+| batch.client_encrypt | 17.570 | 21.466 | 30 | 43.153 | 63.964 | 30 |
+| batch.client_decrypt | 1.630 | 2.543 | 30 | 26.252 | 44.666 | 30 |
+| single (8x) | 524.1 | 592.1 | 30 | 1677.7 | 2168.3 | 30 |
+| single (8x).client_encrypt | 131.4 | 162.3 | 30 | 313.8 | 378.2 | 30 |
+| single (8x).client_decrypt | 12.485 | 14.908 | 30 | 214.3 | 269.8 | 30 |
 
 ## Perbandingan otomatis p2 terhadap p1 (rasio median)
 

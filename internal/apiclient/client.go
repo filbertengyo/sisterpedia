@@ -92,11 +92,12 @@ func (c *Client) doJSON(ctx context.Context, method, path string, in, out any) (
 
 // ActivateRequest is the body of POST /accounts.
 type ActivateRequest struct {
-	UserID     string `json:"user_id"`
-	Profile    string `json:"profile"`
-	PublicKey  string `json:"public_key"`
-	RelinKey   string `json:"relin_key"`
-	EncBalance string `json:"enc_balance"`
+	UserID     string   `json:"user_id"`
+	Profile    string   `json:"profile"`
+	PublicKey  string   `json:"public_key"`
+	RelinKey   string   `json:"relin_key"`
+	GaloisKeys []string `json:"galois_keys"`
+	EncBalance string   `json:"enc_balance"`
 }
 
 // ActivateResponse is the 201 body of POST /accounts.
@@ -120,7 +121,22 @@ type TransactRequest struct {
 	EncMetadata  string  `json:"enc_metadata"`
 }
 
-// TransactResponse is the 201 body of a transaction.
+// TransactBatchItem is one cart line of TransactBatchRequest.
+type TransactBatchItem struct {
+	ProductID    string  `json:"product_id"`
+	DiscountCode *string `json:"discount_code,omitempty"`
+}
+
+// TransactBatchRequest is the body of POST /accounts/{id}/transactions/batch.
+// Items are in slot order: slot i of EncQuantities is the quantity of
+// Items[i].
+type TransactBatchRequest struct {
+	Items         []TransactBatchItem `json:"items"`
+	EncQuantities string              `json:"enc_quantities"`
+	EncMetadata   string              `json:"enc_metadata"`
+}
+
+// TransactResponse is the 201 body of a transaction (single or batch).
 type TransactResponse struct {
 	TransactionID string `json:"transaction_id"`
 	EncTotal      string `json:"enc_total"`
@@ -210,6 +226,13 @@ func (c *Client) Topup(ctx context.Context, userID, encAmount string) (BalanceRe
 func (c *Client) Transact(ctx context.Context, userID string, req TransactRequest) (TransactResponse, error) {
 	var out TransactResponse
 	_, err := c.doJSON(ctx, http.MethodPost, "/accounts/"+userID+"/transactions", req, &out)
+	return out, err
+}
+
+// TransactBatch calls POST /accounts/{id}/transactions/batch.
+func (c *Client) TransactBatch(ctx context.Context, userID string, req TransactBatchRequest) (TransactResponse, error) {
+	var out TransactResponse
+	_, err := c.doJSON(ctx, http.MethodPost, "/accounts/"+userID+"/transactions/batch", req, &out)
 	return out, err
 }
 

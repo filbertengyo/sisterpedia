@@ -1,0 +1,11 @@
+profile,artifact,binary_bytes,base64_bytes
+p2,batch: cart lines,8,8
+p2,"batch: galois_keys bytes (Activate, once)",27964928,27964928
+p2,batch: requests,1,1
+p2,batch: request bytes,2797861,2797861
+p2,batch: response bytes,1399336,1399336
+p2,batch: history bytes,2098518,2098518
+p2,single: requests,8,8
+p2,single: request bytes,22380172,22380172
+p2,single: response bytes,11194688,11194688
+p2,single: history bytes,16787773,16787773

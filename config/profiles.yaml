@@ -8,8 +8,10 @@ profiles:
     log_q: [60, 40, 40]      # level 2 => exactly two chained multiplications
     log_p: [61]
     log_default_scale: 40
+    galois_key_count: 4
   p2:
     log_n: 14
     log_q: [60, 40, 40, 40]  # level 3 => one spare level
     log_p: [61]
     log_default_scale: 40
+    galois_key_count: 4

@@ -1,5 +1,6 @@
 // Package store is the server's persistent storage (SQLite). It stores only
-// public artifacts (profile name, public key, relinearization key) and
+// public artifacts (profile name, public key, relinearization key, rotation
+// keys) and
 // ciphertexts (balance, transaction metadata and totals), as binary BLOBs.
 package store
 
@@ -27,6 +28,7 @@ type Account struct {
 	Profile    string
 	PublicKey  []byte
 	RelinKey   []byte
+	GaloisKeys [][]byte // in rotation order (2^0, 2^1, ...)
 	EncBalance []byte
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
@@ -69,10 +71,20 @@ CREATE TABLE IF NOT EXISTS transactions (
 	UNIQUE (user_id, seq)
 );
 CREATE INDEX IF NOT EXISTS idx_transactions_user ON transactions(user_id, seq);
+CREATE TABLE IF NOT EXISTS galois_keys (
+	user_id    TEXT NOT NULL REFERENCES accounts(user_id),
+	idx        INTEGER NOT NULL,
+	galois_key BLOB NOT NULL,
+	PRIMARY KEY (user_id, idx)
+);
 `
 
 // SchemaVersion is the current database schema version.
-const SchemaVersion = 1
+const SchemaVersion = 2
+
+// ErrSchemaVersion is returned by Open for a database of another schema
+// version. Delete the database file to start over.
+var ErrSchemaVersion = errors.New("database schema version mismatch")
 
 // Open opens (creating if needed) the database at path and applies the schema.
 func Open(path string) (*Store, error) {
@@ -102,6 +114,16 @@ func Open(path string) (*Store, error) {
 			_ = db.Close()
 			return nil, err
 		}
+	} else {
+		var version int
+		if err := db.QueryRow(`SELECT MAX(version) FROM schema_version`).Scan(&version); err != nil {
+			_ = db.Close()
+			return nil, err
+		}
+		if version != SchemaVersion {
+			_ = db.Close()
+			return nil, fmt.Errorf("%w: %s has version %d, this server needs %d (delete it to start over)", ErrSchemaVersion, path, version, SchemaVersion)
+		}
 	}
 	return &Store{db: db}, nil
 }
@@ -126,17 +148,33 @@ func (s *Store) Exists(ctx context.Context, userID string) (bool, error) {
 	return err == nil, err
 }
 
-// CreateAccount inserts a new account; ErrExists if the user_id is taken.
+// CreateAccount inserts a new account and its rotation keys atomically;
+// ErrExists if the user_id is taken.
 func (s *Store) CreateAccount(ctx context.Context, a Account) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
 	now := ts(a.CreatedAt)
-	_, err := s.db.ExecContext(ctx,
+	_, err = tx.ExecContext(ctx,
 		`INSERT INTO accounts(user_id, profile, public_key, relin_key, enc_balance, created_at, updated_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
 		a.UserID, a.Profile, a.PublicKey, a.RelinKey, a.EncBalance, now, now)
 	if err != nil && strings.Contains(strings.ToLower(err.Error()), "unique") {
 		return ErrExists
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	for i, gk := range a.GaloisKeys {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO galois_keys(user_id, idx, galois_key) VALUES (?, ?, ?)`, a.UserID, i, gk); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // GetAccount loads an account with its keys and balance.
@@ -154,6 +192,22 @@ func (s *Store) GetAccount(ctx context.Context, userID string) (Account, error) 
 		return Account{}, err
 	}
 	a.CreatedAt, a.UpdatedAt = parseTS(created), parseTS(updated)
+
+	rows, err := s.db.QueryContext(ctx, `SELECT galois_key FROM galois_keys WHERE user_id = ? ORDER BY idx`, userID)
+	if err != nil {
+		return Account{}, err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var gk []byte
+		if err := rows.Scan(&gk); err != nil {
+			return Account{}, err
+		}
+		a.GaloisKeys = append(a.GaloisKeys, gk)
+	}
+	if err := rows.Err(); err != nil {
+		return Account{}, err
+	}
 	return a, nil
 }
 

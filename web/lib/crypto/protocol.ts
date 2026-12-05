@@ -1,3 +1,4 @@
+import type { CartLine } from "./cart";
 export type ShopErrorCode =
   | "invalid_input"
   | "value_out_of_range"
@@ -45,8 +46,8 @@ export interface ProfileInfo {
   slots: number;
   logDefaultScale: number;
   logQP: number;
-  /** Largest absolute value that does not overflow at the lowest level. */
   maxValue: number;
+  maxCartItems: number;
 }
 
 /** Public artifacts of a keyset, safe to send to the server. */
@@ -54,13 +55,27 @@ export interface PublicArtifacts {
   profile: string;
   public_key: string; // b64
   relin_key: string; // b64
+  galois_keys: string[]; // b64 each
 }
 
-export interface TransactionPlain {
+/** One line of a decrypted transaction log. */
+export interface TransactionItemPlain {
   productId: string;
   quantity: number;
   discountId: string;
+}
+
+/** A decrypted transaction log: every item of one order. */
+export interface TransactionPlain {
+  items: TransactionItemPlain[];
   warning: "metadata_uncertain" | null;
+}
+
+/** One line of a transaction log to encrypt. */
+export interface TransactionItemInput {
+  pid: string;
+  qty: number;
+  dsc: string;
 }
 
 export interface LocalUser {
@@ -80,12 +95,12 @@ export interface WorkerApi {
   createKeys(userId: string, profile: string): PublicArtifacts;
   deleteKeys(userId: string): void;
   encryptScalar(userId: string, x: number): string;
+  encryptVector(userId: string, values: number[]): string;
   decryptScalar(userId: string, ciphertext: string): number;
-  encryptTransaction(
-    userId: string,
-    tx: { pid: string; qty: number; dsc: string },
-  ): string;
+  encryptTransaction(userId: string, tx: { items: TransactionItemInput[] }): string;
   decryptTransaction(userId: string, ciphertext: string): TransactionPlain;
+  getCart(userId: string): CartLine[];
+  saveCart(userId: string, lines: CartLine[]): CartLine[];
   exportKeys(userId: string): Blob;
   importKeys(userId: string, file: Blob): { profile: string };
 }

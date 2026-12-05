@@ -17,11 +17,7 @@ export type Operation =
       op: "transact";
       userId: string;
       transactionId: string;
-      productId: string;
-      quantity: number;
-      /** Catalog values the bill was computed from. */
-      basePrice: number;
-      discount: DiscountRule;
+      lines: PurchaseLine[];
       totalRaw: number;
       balanceRaw: number;
     }
@@ -31,12 +27,18 @@ export type Operation =
       items: {
         transactionId: string;
         createdAt: string;
-        productId: string;
-        quantity: number;
-        discountCode: string;
+        lines: { productId: string; quantity: number; discountCode: string }[];
         totalRaw: number;
       }[];
     };
+
+/** One purchased item with the catalog values its bill was computed from. */
+export interface PurchaseLine {
+  productId: string;
+  quantity: number;
+  basePrice: number;
+  discount: DiscountRule;
+}
 
 type OperationListener = (operation: Operation) => void | Promise<void>;
 

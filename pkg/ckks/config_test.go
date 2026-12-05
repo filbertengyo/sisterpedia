@@ -127,3 +127,38 @@ func TestProfileJsonMarshal(t *testing.T) {
 		return
 	}
 }
+
+func TestGaloisKeyCount(t *testing.T) {
+	for _, profile := range Profiles() {
+		count := profile.GaloisKeyCount()
+		if count < 1 {
+			t.Errorf("profile %s has galois_key_count %d, expected at least 1", profile.Name(), count)
+		}
+
+		if 1<<count > profile.Slots() {
+			t.Errorf("profile %s: 2^galois_key_count (%d) exceeds the slot count %d", profile.Name(), 1<<count, profile.Slots())
+		}
+	}
+}
+
+func TestGaloisKeyCountSurvivesUnmarshal(t *testing.T) {
+	profile, err := GetProfile("p1")
+	if err != nil {
+		t.Fatalf("GetProfile(\"p1\") returned an error: %v", err)
+	}
+
+	payload, err := json.Marshal(profile)
+	if err != nil {
+		t.Fatalf("error while encoding profile: %v", err)
+	}
+
+	var decoded Profile
+	err = json.Unmarshal(payload, &decoded)
+	if err != nil {
+		t.Fatalf("error while decoding profile: %v", err)
+	}
+
+	if decoded.GaloisKeyCount() != profile.GaloisKeyCount() {
+		t.Errorf("decoded GaloisKeyCount is %d, expected %d", decoded.GaloisKeyCount(), profile.GaloisKeyCount())
+	}
+}

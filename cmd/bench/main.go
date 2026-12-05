@@ -7,6 +7,7 @@
 //
 //	go run ./cmd/bench                 # both profiles, then the summary
 //	go run ./cmd/bench -report         # only regenerate summary.md/ENVIRONMENT.md
+//	go run ./cmd/bench -batch-only     # only the batch (SIMD) vs single comparison (batch.go)
 //	node bench/wasm/bench.mjs          # WASM client metrics (uses fixtures written here)
 package main
 
@@ -69,6 +70,7 @@ func main() {
 	flag.BoolVar(&o.skipE2E, "skip-e2e", false, "skip the end-to-end metric")
 	flag.StringVar(&o.fixtures, "fixtures", filepath.Join(os.TempDir(), "sisterpedia-bench"), "directory for WASM benchmark fixtures (TEST ONLY keys)")
 	reportOnly := flag.Bool("report", false, "only regenerate the summary from raw data")
+	batchOnly := flag.Bool("batch-only", false, "only run the batch (SIMD) vs single comparison, keep the other raw data")
 	flag.Parse()
 
 	benchDir := filepath.Dir(filepath.Clean(o.out))
@@ -92,8 +94,14 @@ func main() {
 		log.Fatal(err)
 	}
 	env := bench.CaptureEnvironment()
-	if err := bench.WriteJSON(filepath.Join(raw, "environment_native.json"), env); err != nil {
-		log.Fatal(err)
+	envFiles := []string{"environment_batch.json"}
+	if !*batchOnly {
+		envFiles = append(envFiles, "environment_native.json")
+	}
+	for _, f := range envFiles {
+		if err := bench.WriteJSON(filepath.Join(raw, f), env); err != nil {
+			log.Fatal(err)
+		}
 	}
 	log.Printf("environment: %s, %d cores, %s, %s", env.CPU, env.Cores, env.OSVersion, env.GoVersion)
 
@@ -112,12 +120,19 @@ func main() {
 	}
 
 	for _, p := range o.profiles {
-		if err := runProfile(p, o, raw, api); err != nil {
-			log.Fatalf("%s: %v", p, err)
+		if !*batchOnly {
+			if err := runProfile(p, o, raw, api); err != nil {
+				log.Fatalf("%s: %v", p, err)
+			}
+		}
+		if err := runBatch(p, o, raw, api); err != nil {
+			log.Fatalf("%s batch: %v", p, err)
 		}
 	}
-	if err := wasmSizes(raw); err != nil {
-		log.Printf("wasm size: %v (run `make wasm` first)", err)
+	if !*batchOnly {
+		if err := wasmSizes(raw); err != nil {
+			log.Printf("wasm size: %v (run `make wasm` first)", err)
+		}
 	}
 	if err := bench.WriteReport(o.out, benchDir); err != nil {
 		log.Fatal(err)
@@ -447,7 +462,7 @@ func newLibCrypto(p ckks.Profile, ks ckks.Keyset) (*libCrypto, error) {
 	if err != nil {
 		return nil, err
 	}
-	skBin, pkBin, _, err := ks.Parts()
+	skBin, pkBin, _, _, err := ks.Parts()
 	if err != nil {
 		return nil, err
 	}
@@ -500,15 +515,21 @@ func (l *libCrypto) rawCiphertext(ct ckks.Ciphertext) (*rlwe.Ciphertext, error) 
 func b64Size(n int) int { return base64.StdEncoding.EncodedLen(n) }
 
 func sizes(raw, profile string, ks ckks.Keyset, cc ckks.ClientCrypto, res transact.Result, cmeta, amt, cq ckks.Ciphertext) error {
-	skBin, pkBin, rlkBin, err := ks.Parts()
+	skBin, pkBin, rlkBin, gkBins, err := ks.Parts()
 	if err != nil {
 		return err
+	}
+	gkSize, gkB64Size := 0, 0
+	for _, gk := range gkBins {
+		gkSize += len(gk)
+		gkB64Size += b64Size(len(gk))
 	}
 	rows := []bench.SizeRow{
 		{Profile: profile, Artifact: "profile (name)", Binary: len(profile), Base64: b64Size(len(profile))},
 		{Profile: profile, Artifact: "secret_key", Binary: len(skBin), Base64: b64Size(len(skBin))},
 		{Profile: profile, Artifact: "public_key", Binary: len(pkBin), Base64: b64Size(len(pkBin))},
 		{Profile: profile, Artifact: "relin_key", Binary: len(rlkBin), Base64: b64Size(len(rlkBin))},
+		{Profile: profile, Artifact: "galois_keys (all)", Binary: gkSize, Base64: gkB64Size},
 	}
 	fresh, err := cc.EncryptScalar(0)
 	if err != nil {
