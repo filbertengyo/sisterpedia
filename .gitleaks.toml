@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Key-bundle file names (galois-<i>.key) in tests: the generic-api-key rule reads `key\", \"galois-1.key` as an assignment. Matches only a value that is exactly such a name."
+regexes = ['''^galois-\d+\.key$''']
