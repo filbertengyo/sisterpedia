@@ -84,6 +84,12 @@ export interface TransactBatchResult extends BalanceView {
   warnings: TransactWarning[];
 }
 
+/** Result of checking out a cart */
+export interface CheckoutResult extends TransactBatchResult {
+  endpoint: "transact" | "transactBatch";
+  enc_quantities: CipherView;
+}
+
 export interface HistoryLine {
   product_id: string;
   quantity: number;
@@ -173,6 +179,7 @@ export interface Shop {
   topup(userId: string, amount: number): Promise<BalanceView>;
   transact(userId: string, productId: string, quantity: number, discountCode?: string): Promise<TransactResult>;
   transactBatch(userId: string, items: CartItem[]): Promise<TransactBatchResult>;
+  checkout(userId: string, items: readonly CartItem[]): Promise<CheckoutResult>;
   getHistory(userId: string): Promise<HistoryResult>;
   getCart(userId: string): Promise<CartItem[]>;
   saveCart(userId: string, items: CartItem[]): Promise<CartItem[]>;

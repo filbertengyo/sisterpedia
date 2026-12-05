@@ -109,6 +109,24 @@ describe("GUI adapter transactBatch", () => {
     expect(core.transactBatch).not.toHaveBeenCalled();
   });
 
+  it("is what checkout uses for a cart of several lines", async () => {
+    core.transactBatch.mockImplementation(async () => {
+      emit(
+        { items: [], enc_quantities: core.b64("Q"), enc_metadata: core.b64("M") },
+        { transaction_id: "tx1", enc_total: core.b64("T"), enc_balance: core.b64("B") },
+      );
+      return { user_id: "alice", balance: 1, balance_raw: 1, negative: false, transaction_id: "tx1", total: 1, total_raw: 1, warnings: [] };
+    });
+    const shop = createShop({ serverApi: "http://x" });
+    const r = await shop.checkout("alice", [
+      { productId: "P001", quantity: 1 },
+      { productId: "P006", quantity: 1 },
+    ]);
+    expect(r.endpoint).toBe("transactBatch");
+    expect(r.enc_quantities.preview.startsWith("QAAA")).toBe(true);
+    expect(core.transactBatch).toHaveBeenCalledOnce();
+  });
+
   it("leaves unknown products to the core shop, which names the item", async () => {
     core.transactBatch.mockRejectedValue(Object.assign(new Error("items[1]: unknown product P099"), { code: "product_not_found" }));
     const shop = createShop({ serverApi: "http://x" });

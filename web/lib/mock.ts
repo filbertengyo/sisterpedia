@@ -1,6 +1,7 @@
 // Mock shop (NEXT_PUBLIC_MOCK=1): same interface as the real shop module but
 // with fake ciphertext previews and in-memory state, so the GUI can be
 // developed and demoed without the server or the WASM bundle. No crypto.
+import { checkoutWith } from "./checkout";
 import { checkCartLines, readCartLines } from "./crypto/cart";
 import { apply as auditApply, newLedger, toReport, type Ledger } from "./crypto/shop/audit/engine";
 import type { Operation } from "./crypto/shop/operations";
@@ -128,7 +129,7 @@ export function createMockShop(): Shop {
     return { user_id: userId, balance: round2(raw), balance_raw: raw, negative: round2(raw) < 0, enc_balance: ct(a.profile, level), meta: meta(path, method) };
   }
 
-  return {
+  const shop: Shop = {
     async init() {},
     async getConfig(): Promise<ShopConfig> {
       return { profiles: PROFILES, default_profile: "p1", max_value: DEFAULT_MAX_VALUE, tolerance: 0.25, server_api: "mock", mock: true, bridge_version: "mock" };
@@ -223,6 +224,8 @@ export function createMockShop(): Shop {
         warnings: b.negative ? ["insufficient_balance"] : [],
       };
     },
+    checkout: (userId, items) => checkoutWith(shop, userId, items),
+
     async transactBatch(userId, items): Promise<TransactBatchResult> {
       const a = need(userId);
       const limit = PROFILES.find((p) => p.name === a.profile)!.maxCartItems;
@@ -369,4 +372,5 @@ export function createMockShop(): Shop {
       },
     },
   };
+  return shop;
 }

@@ -3,6 +3,7 @@
 // shapes its results for the GUI: it builds ciphertext previews (and keeps the
 // full Base64 so the GUI can copy it) and records the requests and timings of
 // each operation for the log panel. It never touches keys or the raw bridge.
+import { checkoutWith } from "./checkout";
 import * as core from "./crypto/shop";
 import { checkBillBound, checkCartBound, checkTopupBound, DEFAULT_MAX_VALUE } from "./validate";
 import type {
@@ -106,7 +107,7 @@ export function createShop(options: ShopOptions): Shop {
     return remember({ ...b, enc_balance: view(field(exchanges, "enc_balance")), meta });
   }
 
-  return {
+  const shop: Shop = {
     init: () => core.init(),
 
     async getConfig(): Promise<ShopConfig> {
@@ -166,6 +167,8 @@ export function createShop(options: ShopOptions): Shop {
         warnings: value.warnings,
       };
     },
+
+    checkout: (userId, items) => checkoutWith(shop, userId, items),
 
     async transactBatch(userId, items): Promise<TransactBatchResult> {
       const catalog = await core.getCatalog();
@@ -240,4 +243,5 @@ export function createShop(options: ShopOptions): Shop {
       report: (userId) => core.audit.report(userId),
     },
   };
+  return shop;
 }
