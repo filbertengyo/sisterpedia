@@ -1,0 +1,14 @@
+{
+  "timestamp": "2026-12-05T00:48:46Z",
+  "os": "linux",
+  "os_version": "Linux 6.18.54-gentoo",
+  "arch": "amd64",
+  "cpu": "11th Gen Intel(R) Core(TM) i3-1125G4 @ 2.00GHz",
+  "logical_cores": 8,
+  "ram_bytes": 16523567104,
+  "go_version": "go1.27.3-X:nodwarf5",
+  "lattigo": "github.com/tuneinsight/lattigo/v6 v6.2.0",
+  "git_commit": "8b07f3b",
+  "git_dirty": true,
+  "gomaxprocs": 8
+}

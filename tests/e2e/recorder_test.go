@@ -70,6 +70,9 @@ var rec = struct {
 	chainRows []ChainRow
 	totalRows []ChainRow
 	summaries []ChainSummary
+
+	batchRows      []BatchRow
+	batchSummaries []BatchSummary
 }{}
 
 func fmtE(f float64) string { return strconv.FormatFloat(f, 'e', 3, 64) }
@@ -122,7 +125,7 @@ func writeResults() error {
 	js, err := json.MarshalIndent(map[string]any{
 		"generated_at": time.Now().UTC().Format(time.RFC3339), "tolerance_money": ToleranceMoney,
 		"tolerance_metadata": ToleranceMetadata, "profiles": env.profiles, "library": ckks.LibraryVersion,
-		"records": rec.records, "chains": rec.summaries,
+		"records": rec.records, "chains": rec.summaries, "batch_sizes": batchJSON(),
 	}, "", "  ")
 	if err != nil {
 		return err
@@ -134,6 +137,9 @@ func writeResults() error {
 		return err
 	}
 	if err := writeChainCSV("chains_totals.csv", rec.totalRows); err != nil {
+		return err
+	}
+	if err := writeBatchCSV("batch.csv", rec.batchRows); err != nil {
 		return err
 	}
 	if err := samples.write(); err != nil {
@@ -158,6 +164,55 @@ func writeChainCSV(name string, rows []ChainRow) error {
 	return w.Error()
 }
 
+func writeBatchCSV(name string, rows []BatchRow) error {
+	if len(rows) == 0 {
+		return nil
+	}
+	sort.SliceStable(rows, func(i, j int) bool {
+		if rows[i].Profile != rows[j].Profile {
+			return rows[i].Profile < rows[j].Profile
+		}
+		return rows[i].Lines < rows[j].Lines
+	})
+	f, err := os.Create(filepath.Join(env.results, name)) // #nosec G304 -- results dir
+	if err != nil {
+		return err
+	}
+	defer func() { _ = f.Close() }()
+	w := csv.NewWriter(f)
+	_ = w.Write([]string{"profile", "cart", "lines", "mode", "value", "expected", "actual", "e_abs", "e_rel"})
+	for _, r := range rows {
+		_ = w.Write([]string{r.Profile, r.Cart, strconv.Itoa(r.Lines), r.Mode, r.Value, r.Expected.FloatString(2),
+			strconv.FormatFloat(r.Actual, 'f', 10, 64), fmtE(r.Err.Abs), r.Err.RelString()})
+	}
+	w.Flush()
+	return w.Error()
+}
+
+// batchJSON is the U14 table for results.json (caller holds rec).
+func batchJSON() []map[string]any {
+	out := []map[string]any{}
+	for _, s := range sortedBatch() {
+		out = append(out, map[string]any{
+			"profile": s.Profile, "cart": s.Cart, "lines": s.Lines, "inner_sum_width": s.Width, "discounts": s.Discounts,
+			"expected_total": s.Expected.FloatString(2), "batch_total_e_abs": s.BatchTotal.Abs, "single_total_e_abs": s.SingleTotal.Abs,
+			"batch_balance_e_abs": s.BatchBalance.Abs, "single_balance_e_abs": s.SingleBalance.Abs, "history_ok": s.HistoryOK, "pass": s.Pass,
+		})
+	}
+	return out
+}
+
+func sortedBatch() []BatchSummary {
+	s := append([]BatchSummary(nil), rec.batchSummaries...)
+	sort.SliceStable(s, func(i, j int) bool {
+		if s[i].Profile != s[j].Profile {
+			return s[i].Profile < s[j].Profile
+		}
+		return s[i].Lines < s[j].Lines
+	})
+	return s
+}
+
 func esc(s string) string { return strings.ReplaceAll(strings.ReplaceAll(s, "|", "\\|"), "\n", " ") }
 
 func markdown() string {
@@ -169,7 +224,7 @@ func markdown() string {
 			pass++
 		}
 	}
-	fmt.Fprintf(&b, "# Hasil pengujian U01-U13 dan rangkaian transaksi\n\n")
+	fmt.Fprintf(&b, "# Hasil pengujian U01-U14 dan rangkaian transaksi\n\n")
 	fmt.Fprintf(&b, "Dibuat otomatis oleh `go test -tags e2e ./tests/e2e/` pada %s.\n\n", time.Now().UTC().Format(time.RFC3339))
 	fmt.Fprintf(&b, "- Profil: %s; pustaka %s; Go %s, %s/%s\n", strings.Join(env.profiles, ", "), ckks.LibraryVersion, runtime.Version(), runtime.GOOS, runtime.GOARCH)
 	fmt.Fprintf(&b, "- Server: biner `cmd/server` sebagai proses terpisah, SQLite sementara; klien: `pkg/ckks` (kode yang sama dengan WASM di browser) di proses uji.\n")
@@ -194,6 +249,21 @@ func markdown() string {
 			mark = "**TIDAK**"
 		}
 		fmt.Fprintf(&b, "| %s | %s | %d | %d | %d | %d | %s | %s | %s |\n", s.Profile, s.Chain, s.Ops, s.Topups, s.NoDiscount, s.WithDiscnt, fmtE(s.MaxAbs), fmtE(s.MaxRel), mark)
+	}
+
+	if len(rec.batchSummaries) > 0 {
+		b.WriteString("\n## Transaksi batch per ukuran keranjang (U14)\n\n")
+		b.WriteString("Setiap keranjang dibeli dua kali dari saldo awal yang sama, masing-masing dengan akun baru: sekali sebagai **batch** (satu ciphertext kuantitas, `POST .../transactions/batch`) dan sekali **satu per satu** (satu `POST .../transactions` per baris; totalnya = jumlah tagihan terdekripsi). ")
+		b.WriteString("Lebar InnerSum = pangkat dua terkecil >= jumlah baris; keranjang 3 baris menjumlahkan 4 slot, satu di antaranya tidak terpakai. Data mentah: `batch.csv`.\n\n")
+		b.WriteString("| Profil | Keranjang | Baris | Lebar InnerSum | Diskon | Acuan total | e_abs total batch | e_abs total satu per satu | e_abs saldo batch | e_abs saldo satu per satu | Riwayat batch cocok | Lulus |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n")
+		for _, s := range sortedBatch() {
+			mark := "ya"
+			if !s.Pass {
+				mark = "**TIDAK**"
+			}
+			fmt.Fprintf(&b, "| %s | %s | %d | %d | %s | %s | %s | %s | %s | %s | %v | %s |\n", s.Profile, s.Cart, s.Lines, s.Width, s.Discounts, s.Expected.FloatString(2),
+				fmtE(s.BatchTotal.Abs), fmtE(s.SingleTotal.Abs), fmtE(s.BatchBalance.Abs), fmtE(s.SingleBalance.Abs), s.HistoryOK, mark)
+		}
 	}
 
 	b.WriteString("\n## Detail skenario\n")

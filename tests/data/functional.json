@@ -1,5 +1,5 @@
 {
-  "_comment": "Inputs of the functional scenarios (U04, U05, U06, U13). Amounts are decimal strings so the reference uses exact rational arithmetic (math/big).",
+  "_comment": "Inputs of the functional scenarios (U04, U05, U06, U13, U14). Amounts are decimal strings so the reference uses exact rational arithmetic (math/big).",
   "u04_topups": ["100000", "2500.75", "0.5", "33333.33", "1", "12345.67"],
   "u05_initial_topup": "100000",
   "u05_transactions": [
@@ -17,5 +17,49 @@
     { "product_id": "P003", "quantity": 3, "discount_code": "DISC10",  "kind": "diskon persentase" },
     { "product_id": "P004", "quantity": 1, "discount_code": "FLAT500", "kind": "potongan tetap" },
     { "product_id": "P005", "quantity": 4, "discount_code": "NONE",    "kind": "tanpa diskon" }
+  ],
+  "_u14_comment": "U14: carts of 2, 3, 4 and 8 lines (3 is not a power of two: the inner sum runs over 4 slots, one of them unused). Every discount kind, quantities 1 to 5. K8 is also the cart of the batch benchmark (cmd/bench).",
+  "u14_carts": [
+    {
+      "name": "K2",
+      "initial_topup": "100000",
+      "items": [
+        { "product_id": "P006", "quantity": 1, "discount_code": "COMBO",   "kind": "kombinasi" },
+        { "product_id": "P005", "quantity": 5, "discount_code": "NONE",    "kind": "tanpa diskon" }
+      ]
+    },
+    {
+      "name": "K3",
+      "initial_topup": "150000",
+      "items": [
+        { "product_id": "P002", "quantity": 2, "discount_code": "DISC10",  "kind": "diskon persentase" },
+        { "product_id": "P004", "quantity": 3, "discount_code": "FLAT500", "kind": "potongan tetap" },
+        { "product_id": "P009", "quantity": 1, "discount_code": "NONE",    "kind": "tanpa diskon" }
+      ]
+    },
+    {
+      "name": "K4",
+      "initial_topup": "200000",
+      "items": [
+        { "product_id": "P001", "quantity": 2, "discount_code": "COMBO",   "kind": "kombinasi" },
+        { "product_id": "P003", "quantity": 1, "discount_code": "FLAT500", "kind": "potongan tetap" },
+        { "product_id": "P007", "quantity": 4, "discount_code": "DISC10",  "kind": "diskon persentase" },
+        { "product_id": "P010", "quantity": 1, "discount_code": "NONE",    "kind": "tanpa diskon" }
+      ]
+    },
+    {
+      "name": "K8",
+      "initial_topup": "400000",
+      "items": [
+        { "product_id": "P011", "quantity": 1, "discount_code": "NONE",    "kind": "tanpa diskon" },
+        { "product_id": "P012", "quantity": 2, "discount_code": "COMBO",   "kind": "kombinasi" },
+        { "product_id": "P013", "quantity": 1, "discount_code": "DISC10",  "kind": "diskon persentase" },
+        { "product_id": "P014", "quantity": 3, "discount_code": "FLAT500", "kind": "potongan tetap" },
+        { "product_id": "P015", "quantity": 1, "discount_code": "COMBO",   "kind": "kombinasi" },
+        { "product_id": "P016", "quantity": 2, "discount_code": "NONE",    "kind": "tanpa diskon" },
+        { "product_id": "P017", "quantity": 1, "discount_code": "FLAT500", "kind": "potongan tetap" },
+        { "product_id": "P018", "quantity": 4, "discount_code": "DISC10",  "kind": "diskon persentase" }
+      ]
+    }
   ]
 }
