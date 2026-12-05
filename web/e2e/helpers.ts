@@ -59,6 +59,7 @@ const CONTRACT: Record<string, { plain: string[]; cipher: string[]; cipherList?:
   "/accounts": { plain: ["user_id", "profile"], cipher: ["public_key", "relin_key", "enc_balance"], cipherList: ["galois_keys"] },
   topup: { plain: [], cipher: ["enc_amount"] },
   transactions: { plain: ["product_id", "discount_code"], cipher: ["enc_quantity", "enc_metadata"] },
+  batch: { plain: ["items"], cipher: ["enc_quantities", "enc_metadata"] },
 };
 
 /** Asserts the trust-boundary rules on everything sent to the server. */
@@ -68,7 +69,8 @@ export function assertOnlyCiphertext(reqs: Captured[]) {
   expect(posts.length).toBeGreaterThan(0);
   for (const r of posts) {
     const p = new URL(r.url).pathname;
-    const rule = p === "/accounts" ? CONTRACT["/accounts"] : p.endsWith("/topup") ? CONTRACT.topup : CONTRACT.transactions;
+    const rule =
+      p === "/accounts" ? CONTRACT["/accounts"] : p.endsWith("/topup") ? CONTRACT.topup : p.endsWith("/transactions/batch") ? CONTRACT.batch : CONTRACT.transactions;
     const body = JSON.parse(r.body ?? "{}") as Record<string, unknown>;
     const allowed = [...rule.plain, ...rule.cipher, ...(rule.cipherList ?? []), ...(rule.publicB64 ?? [])];
     expect(Object.keys(body).every((k) => allowed.includes(k)), `unexpected field in ${p}: ${Object.keys(body)}`).toBe(true);
@@ -90,6 +92,15 @@ export function assertOnlyCiphertext(reqs: Captured[]) {
     }
     for (const k of rule.publicB64 ?? []) expect(B64.test(String(body[k]))).toBe(true);
     for (const v of Object.values(body)) expect(typeof v).not.toBe("number"); // no plaintext numbers at all
+    if (rule === CONTRACT.batch) {
+      const items = body.items as Record<string, unknown>[];
+      expect(Array.isArray(items) && items.length >= 2, `${p}.items must list the cart`).toBe(true);
+      for (const it of items) {
+        expect(Object.keys(it).every((k) => k === "product_id" || k === "discount_code"), `unexpected field in ${p}.items[]: ${Object.keys(it)}`).toBe(true);
+        expect(typeof it.product_id).toBe("string");
+        expect(it.discount_code === null || typeof it.discount_code === "string").toBe(true); // no quantity in the clear
+      }
+    }
   }
 }
 
@@ -106,6 +117,7 @@ const SECTION = {
   balance: "nav-wallet",
   topup: "nav-wallet",
   activate: "nav-account",
+  cart: "nav-cart",
   keys: "nav-account",
 } as const;
 
@@ -162,13 +174,27 @@ export async function topup(page: Page, amount: string) {
   if (prev !== null) await expect(v).not.toHaveText(prev);
 }
 
-/** Catalog -> product page (quantity) -> checkout (discount) -> pay. */
-export async function transact(page: Page, product: string, qty: string, discount: string) {
+/** Catalog -> product page (quantity) -> add to cart. */
+export async function addToCart(page: Page, product: string, qty: string) {
   await nav(page, "transact");
   await page.getByTestId(`product-${product}`).click();
   await page.getByTestId("transact-qty").fill(qty);
-  await page.getByTestId("product-checkout").click();
-  await page.getByTestId("transact-discount").selectOption(discount);
+  await page.getByTestId("add-to-cart").click();
+  await expect(page.getByTestId("cart-added")).toContainText("Dimasukkan ke keranjang");
+}
+
+/** Sets the discount of a cart line and waits until it is stored. */
+export async function setCartDiscount(page: Page, product: string, discount: string) {
+  const select = page.getByTestId(`cart-discount-${product}`);
+  await select.selectOption(discount);
+  await expect(select).toHaveValue(discount);
+}
+
+/** A one-product purchase: add to cart -> cart (discount) -> pay. */
+export async function transact(page: Page, product: string, qty: string, discount: string) {
+  await addToCart(page, product, qty);
+  await nav(page, "cart");
+  await setCartDiscount(page, product, discount);
   await page.getByTestId("transact-submit").click();
   await expect(page.getByTestId("transact-status")).toBeVisible();
   await expect(page.getByTestId("transact-total-value")).toBeVisible();

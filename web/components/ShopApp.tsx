@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { getShop, MOCK, SERVER_API, serverApi } from "@/lib/api";
+import { getCartStore, getShop, MOCK, SERVER_API, serverApi } from "@/lib/api";
+import { addLine, useCart } from "@/lib/cart";
 import { describeError, type DisplayError } from "@/lib/errors";
 import type { Catalog, LocalUser, Meta, RequestLog, ShopConfig } from "@/lib/types";
 import { ActivateForm } from "./ActivateForm";
 import { BalancePanel } from "./BalancePanel";
-import { Checkout } from "./Checkout";
+import { Cart } from "./Cart";
 import { ErrorBanner } from "./ErrorBanner";
 import { HistoryTable } from "./HistoryTable";
 import { KeysPanel } from "./KeysPanel";
@@ -28,7 +29,7 @@ const SECTIONS = [
 
 type Section = (typeof SECTIONS)[number]["id"];
 
-type Step = { name: "catalog" } | { name: "product"; id: string } | { name: "checkout"; id: string };
+type Step = { name: "catalog" } | { name: "product"; id: string } | { name: "cart" };
 
 const ACTIVE_KEY = "sisterpedia.activeUser";
 const EMPTY_CATALOG: Catalog = { products: [], discounts: [] };
@@ -46,6 +47,11 @@ export function ShopApp() {
   const [online, setOnline] = useState<boolean | null>(null);
   const [initError, setInitError] = useState<DisplayError | null>(null);
   const dev = usePref(DEV_KEY) === "1";
+  const cartStore = getCartStore();
+  const cart = useCart(cartStore, active);
+  const activeProfile = users.find((u) => u.user_id === active)?.profile;
+  const cartLimit =
+    config?.profiles.find((p) => p.name === activeProfile)?.maxCartItems ?? Math.max(1, ...(config?.profiles.map((p) => p.maxCartItems) ?? [1]));
 
   const addLogs = useCallback((action: string, user: string, requests: RequestLog[] | undefined) => {
     if (!requests?.length) return;
@@ -132,12 +138,24 @@ export function ShopApp() {
   }
 
   function openProduct(id: string) {
-    if (step.name === "catalog" || step.id !== id) setQtyText("1");
+    if (step.name !== "product" || step.id !== id) setQtyText("1");
     setStep({ name: "product", id });
     window.scrollTo({ top: 0 });
   }
 
-  const product = step.name === "catalog" ? undefined : catalog.products.find((p) => p.product_id === step.id);
+  function openCart() {
+    setSection("shop");
+    setError(null);
+    setStep({ name: "cart" });
+    window.scrollTo({ top: 0 });
+  }
+
+  async function addToCart(productId: string, quantity: number): Promise<boolean> {
+    const r = await run("Masukkan ke keranjang", () => cartStore.change(active, (l) => addLine(l, { productId, quantity }, cartLimit)));
+    return r !== undefined;
+  }
+
+  const product = step.name !== "product" ? undefined : catalog.products.find((p) => p.product_id === step.id);
 
   return (
     <DevContext.Provider value={dev}>
@@ -172,6 +190,25 @@ export function ShopApp() {
             ))}
           </nav>
           <div className={s.headerRight}>
+            <button
+              type="button"
+              className={s.cartTag}
+              onClick={openCart}
+              aria-label={active ? `Keranjang, ${cart.length} produk` : "Keranjang"}
+              aria-current={section === "shop" && step.name === "cart" ? "page" : undefined}
+              data-testid="nav-cart"
+            >
+              <svg className={s.cartIcon} viewBox="0 0 44 36" aria-hidden="true">
+                <path d="M13 15 C13 4, 31 4, 31 15" />
+                <path d="M4 15 H40 L35.5 32 H8.5 Z" />
+                <path d="M15.5 19.5 L16.5 28 M22 19.5 V28 M28.5 19.5 L27.5 28" />
+              </svg>
+              {active && (
+                <span className={s.cartCount} data-testid="cart-count">
+                  {cart.length}
+                </span>
+              )}
+            </button>
             <button type="button" className={s.wallet} onClick={() => go("account")} data-testid="active-user">
               <span className={s.walletLabel}>{active ? "Halo, saya" : "Belum punya akun?"}</span>
               <b className={s.walletName}>{active || "Buat akun"}</b>
@@ -192,9 +229,9 @@ export function ShopApp() {
         </div>
 
         <main className={s.main}>
-          {/* Shop: catalog -> product -> checkout */}
+          {/* Shop: catalog -> product -> cart (checkout) */}
           <div hidden={section !== "shop"}>
-            {step.name !== "catalog" && product && (
+            {step.name === "cart" && (
               <nav aria-label="Breadcrumb" className={s.crumbs}>
                 <ol>
                   <li>
@@ -203,19 +240,22 @@ export function ShopApp() {
                     </button>
                   </li>
                   <li>
-                    {step.name === "product" ? (
-                      <span aria-current="page">{product.name}</span>
-                    ) : (
-                      <button type="button" onClick={() => setStep({ name: "product", id: product.product_id })}>
-                        {product.name}
-                      </button>
-                    )}
+                    <span aria-current="page">Keranjang</span>
                   </li>
-                  {step.name === "checkout" && (
-                    <li>
-                      <span aria-current="page">Checkout</span>
-                    </li>
-                  )}
+                </ol>
+              </nav>
+            )}
+            {step.name === "product" && product && (
+              <nav aria-label="Breadcrumb" className={s.crumbs}>
+                <ol>
+                  <li>
+                    <button type="button" onClick={() => setStep({ name: "catalog" })} data-testid="crumb-catalog">
+                      Katalog
+                    </button>
+                  </li>
+                  <li>
+                    <span aria-current="page">{product.name}</span>
+                  </li>
                 </ol>
               </nav>
             )}
@@ -239,25 +279,26 @@ export function ShopApp() {
                 product={product}
                 others={catalog.products.filter((p) => p.product_id !== product.product_id)}
                 qtyText={qtyText}
+                inCart={cart.find((l) => l.productId === product.product_id)?.quantity ?? 0}
+                hasAccount={active !== ""}
                 onQtyChange={setQtyText}
                 onOpen={openProduct}
-                onCheckout={() => {
-                  setStep({ name: "checkout", id: product.product_id });
-                  window.scrollTo({ top: 0 });
-                }}
+                onAdd={(q) => addToCart(product.product_id, q)}
+                onOpenCart={openCart}
+                onNeedAccount={() => go("account")}
               />
             )}
 
-            {step.name === "checkout" && product && (
-              <Checkout
-                key={`${active}-${product.product_id}`}
+            {step.name === "cart" && (
+              <Cart
+                key={`cart-${active}`}
                 userId={active}
-                product={product}
-                qtyText={qtyText}
+                lines={cart}
+                limit={cartLimit}
                 catalog={catalog}
+                store={cartStore}
                 run={run}
-                onEdit={() => setStep({ name: "product", id: product.product_id })}
-                onContinue={() => go("shop")}
+                onShop={() => go("shop")}
                 onOrders={() => go("orders")}
                 onNeedAccount={() => go("account")}
               />

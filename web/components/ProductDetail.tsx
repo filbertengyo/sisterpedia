@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { formatRupiah } from "@/lib/format";
 import type { Product } from "@/lib/types";
 import { validateQuantity } from "@/lib/validate";
@@ -7,29 +8,52 @@ import { useDev } from "./prefs";
 import { ProductImage, Storefront } from "./Storefront";
 import s from "./shop.module.css";
 
-/** Product page: picture, price and quantity; continues to checkout. */
+/** Product page: picture, price and quantity; puts the product in the cart. */
 export function ProductDetail({
   product,
   others,
   qtyText,
+  inCart,
+  hasAccount,
   onQtyChange,
-  onCheckout,
+  onAdd,
+  onOpenCart,
+  onNeedAccount,
   onOpen,
 }: {
   product: Product;
   others: Product[];
   qtyText: string;
+  inCart: number;
+  hasAccount: boolean;
   onQtyChange: (text: string) => void;
-  onCheckout: () => void;
+  onAdd: (quantity: number) => Promise<boolean>;
+  onOpenCart: () => void;
+  onNeedAccount: () => void;
   onOpen: (productId: string) => void;
 }) {
   const dev = useDev();
+  const [busy, setBusy] = useState(false);
+  const [added, setAdded] = useState(false);
   const quantity = Number(qtyText);
   const vq = validateQuantity(quantity);
 
   function step(delta: number) {
     const next = (Number.isFinite(quantity) ? Math.trunc(quantity) : 1) + delta;
     if (next >= 1) onQtyChange(String(next));
+  }
+
+  async function add(e: React.FormEvent) {
+    e.preventDefault();
+    if (!vq.ok || busy) return;
+    setBusy(true);
+    setAdded(false);
+    const ok = await onAdd(quantity);
+    setBusy(false);
+    if (ok) {
+      setAdded(true);
+      onQtyChange("1");
+    }
   }
 
   return (
@@ -44,20 +68,23 @@ export function ProductDetail({
           <p className={s.detailPrice}>{formatRupiah(product.base_price)}</p>
           {dev && <p className={s.small}>ID produk {product.product_id}, ID numerik {product.numeric_id} (dikemas ke metadata terenkripsi).</p>}
 
-          <form
-            className={s.buyBox}
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (vq.ok) onCheckout();
-            }}
-          >
+          <form className={s.buyBox} onSubmit={add}>
             <label className={s.field}>
               Jumlah
               <span className={s.stepper}>
                 <button type="button" onClick={() => step(-1)} aria-label="Kurangi" disabled={!(quantity > 1)}>
                   −
                 </button>
-                <input value={qtyText} onChange={(e) => onQtyChange(e.target.value)} inputMode="numeric" data-testid="transact-qty" aria-describedby="qty-error" />
+                <input
+                  value={qtyText}
+                  onChange={(e) => {
+                    setAdded(false);
+                    onQtyChange(e.target.value);
+                  }}
+                  inputMode="numeric"
+                  data-testid="transact-qty"
+                  aria-describedby="qty-error"
+                />
                 <button type="button" onClick={() => step(1)} aria-label="Tambah">
                   +
                 </button>
@@ -71,9 +98,27 @@ export function ProductDetail({
             <p className={s.subtotal}>
               Subtotal <b>{vq.ok ? formatRupiah(product.base_price * quantity) : "–"}</b>
             </p>
-            <button className={s.button} disabled={!vq.ok} data-testid="product-checkout">
-              Lanjut ke checkout
-            </button>
+            {hasAccount ? (
+              <button className={s.button} disabled={!vq.ok || busy} data-testid="add-to-cart">
+                {busy ? "Menyimpan..." : "Masukkan ke keranjang"}
+              </button>
+            ) : (
+              <div className={s.notice} data-testid="cart-need-account">
+                Keranjang tersimpan bersama kunci akun Anda, jadi Anda perlu akun untuk berbelanja.{" "}
+                <button type="button" className={s.linkButton} onClick={onNeedAccount}>
+                  Buat akun
+                </button>
+              </div>
+            )}
+            {(added || inCart > 0) && hasAccount && (
+              <p className={s.small} role="status" data-testid="cart-added">
+                {added ? "Dimasukkan ke keranjang. " : ""}
+                Di keranjang: {inCart}.{" "}
+                <button type="button" className={s.linkButton} onClick={onOpenCart} data-testid="go-cart">
+                  Lihat keranjang
+                </button>
+              </p>
+            )}
           </form>
         </div>
       </div>
