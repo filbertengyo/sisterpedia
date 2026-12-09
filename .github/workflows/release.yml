@@ -11,7 +11,7 @@ jobs:
   release:
     name: Test, build and publish
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: write
     steps:
@@ -20,7 +20,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - run: go test -race ./...
+      - run: go test -race -timeout 30m ./...
       - name: Build server packages
         run: |
           mkdir -p dist

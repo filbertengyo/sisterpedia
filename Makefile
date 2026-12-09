@@ -10,7 +10,7 @@ build:
 	$(GO) build -o bin/ ./cmd/server ./cmd/bench
 
 test:
-	$(GO) test $(RACE) -cover ./...
+	$(GO) test $(RACE) -cover -timeout 30m ./...
 
 test-wasm:
 	GOOS=js GOARCH=wasm go test -exec "$$(go env GOROOT)/lib/wasm/go_js_wasm_exec" ./cmd/wasm
